@@ -21,7 +21,7 @@ from typing import Callable
 
 # Reuse the event-to-range helper already used by the path-select job.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ci.test_select import ZERO_SHA, range_from_env  # noqa: E402
+from ci.test_select import ZERO_SHA, range_from_env  # noqa: E402  # import after sys.path insert
 
 SOURCE_SUFFIXES = (".py", ".pyi", ".c", ".h", ".go", ".rs", ".js", ".ts", ".tsx")
 

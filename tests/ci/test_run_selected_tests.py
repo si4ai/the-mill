@@ -12,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from ci.run_selected_tests import decide, run  # noqa: E402
+from ci.run_selected_tests import decide, run  # noqa: E402  # import after sys.path insert
 
 
 def test_docs_only_runs_nothing():
