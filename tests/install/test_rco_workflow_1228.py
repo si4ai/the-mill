@@ -1,7 +1,7 @@
 """Card 1228: the rco report job stays a report, and its metrics stay readable.
 
-rco.yml runs rco diff, tests, drift and the cross-PR notice on pull
-requests and rco update on a push to main. It must never become a gate:
+rco.yml runs rco diff, tests and merge-check on pull
+requests and rco map --preload on a push to main. It must never become a gate:
 no merge_group trigger, not called by release.yml, not in the
 test-selection map, nothing in pre-commit. rco is the exact PyPI release
 in the hash lock. Each pull request uploads rco-report with
@@ -66,9 +66,9 @@ def test_report_job_is_not_selected_or_in_precommit() -> None:
 
 
 def test_rco_is_the_exact_release_from_the_hash_lock() -> None:
-    assert "repo-context-optimizer==0.1.7" in (LOCK / "rco.in").read_text(encoding="utf-8")
+    assert "repo-context-optimizer==0.1.9" in (LOCK / "rco.in").read_text(encoding="utf-8")
     lock = (LOCK / "rco.txt").read_text(encoding="utf-8")
-    assert re.search(r"(?m)^repo-context-optimizer==0\.1\.7 \\\n\s+--hash=sha256:[0-9a-f]{64}", lock)
+    assert re.search(r"(?m)^repo-context-optimizer==0\.1\.9 \\\n\s+--hash=sha256:[0-9a-f]{64}", lock)
     code = _code(RCO)
     assert "python -m pip install --require-hashes -r tools/ci-lock/rco.txt" in code
     assert len(re.findall(r"pip install", code)) == 2, "only the pip bootstrap and the lock"
@@ -87,11 +87,10 @@ def test_permissions_are_read_only() -> None:
 def test_pull_request_report_is_advisory() -> None:
     step = _step(_code(RCO), "Contract report")
     assert "if: github.event_name == 'pull_request'" in step
-    for cmd in ('rco diff "$base" "$PR_HEAD"',
-                'python -m rco tests "$base" "$PR_HEAD"',
-                'rco drift pins --at "$PR_HEAD"', "python -m rco.notice_report"):
+    for cmd in ('rco diff "$base" "$PR_HEAD" --format markdown',
+                'rco tests "$base" "$PR_HEAD" --format markdown',
+                "rco merge-check"):
         assert cmd in step, cmd
-    assert "PYTHONPATH=.rco-src/src" in step
     assert '-ge 2 ]; then worst=$code' in step and 'exit "$worst"' in step
     assert "GITHUB_STEP_SUMMARY" in step and "GH_TOKEN: ${{ github.token }}" in step
 
@@ -99,7 +98,7 @@ def test_pull_request_report_is_advisory() -> None:
 def test_push_updates_the_store_and_passes_on_findings() -> None:
     step = _step(_code(RCO), "Update the store")
     assert "if: github.event_name == 'push'" in step
-    assert 'rco update --name "$REF_NAME"' in step
+    assert 'rco map --preload --name "$REF_NAME"' in step
     assert "0|1) exit 0 ;;" in step
 
 

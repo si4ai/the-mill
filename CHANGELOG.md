@@ -12,6 +12,9 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 0.8.20 (upcoming)
 
+- CI pins repo-context-optimizer 0.1.9 (hash-locked). Pytest jobs install
+  the wheel; the report job uses `rco tests`, `rco merge-check` and
+  `rco map --preload` in place of the 0.1.7 command names.
 - CI pytest runs the tests `rco tests` selects, keeping the sql / not-sql
   marker split, and falls back to the full suite if rco errors. The full
   suites also run once on the fold of a release branch into main. An
