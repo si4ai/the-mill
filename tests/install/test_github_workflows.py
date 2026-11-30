@@ -371,6 +371,17 @@ def test_validator_pass_runs_in_the_queue_outside_ci() -> None:
     assert "secrets." not in code and "pip" not in code
     assert "validator_pass" not in _code(WF / "ci.yml")
 
+def test_validator_pass_skips_unless_the_base_is_main() -> None:
+    """Card PRs onto a release branch have no Validator Pass. The job still
+    triggers on pull_request and merge_group so the main queue keeps the
+    check, but a job-level if skips it unless the base is main, so ci_gate
+    does not fail the release queue."""
+    job = _job(_code(WF / "validator.yml"), "validator_pass")
+    assert "github.base_ref == 'main'" in job
+    assert "github.event.merge_group.base_ref == 'refs/heads/main'" in job
+    assert "github.event_name == 'pull_request'" in job
+    assert "github.event_name == 'merge_group'" in job
+
 def test_release_verify_requires_tag_on_main() -> None:
     """#762: a v* tag whose commit is not an ancestor of origin/main must fail
     verify before publish. fetch-depth 0 is already set; verify fetches main and

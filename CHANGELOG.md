@@ -16,6 +16,9 @@ Upcoming changes are our current plan, not a promise; they can change or move at
   marker split, and falls back to the full suite if rco errors. The full
   suites also run once on the fold of a release branch into main. An
   always-running ci_gate fails on a failed or cancelled job.
+- validator_pass runs only when the base is main, so card PRs onto a
+  release branch do not fail ci_gate. Validator still gates the fold
+  into main.
 
 0.8.19 (2026-11-27)
 

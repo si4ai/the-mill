@@ -1,7 +1,11 @@
-# The Validator gate (#810, F110). The merge queue requires the validator_pass
-# check: on merge_group it passes only when every PR in the queue entry has a
-# `validator` success status on its head sha. On pull_request it reports the
-# state and passes, so a PR can wait for its PASS without a red check.
+# The Validator gate (#810, F110). On main, the merge queue requires
+# validator_pass: on merge_group it passes only when every PR in the
+# queue entry has a `validator` success status on its head sha. On
+# pull_request it reports the state and passes, so a PR can wait for
+# its PASS without a red check.
+# Card PRs onto a release branch have no Validator Pass. This job
+# skips unless the base is main, so ci_gate does not fail the release
+# queue. Validator still gates the fold into main.
 # Kept out of ci.yml: release.yml calls ci.yml with contents read only.
 # Card 1336: the job lives in the shared si4ai/.github validator workflow,
 # called at a full commit sha; it checks its script out at that same sha.
@@ -21,6 +25,9 @@ concurrency:
 
 jobs:
   validator_pass:
+    if: >-
+      (github.event_name == 'pull_request' && github.base_ref == 'main')
+      || (github.event_name == 'merge_group' && github.event.merge_group.base_ref == 'refs/heads/main')
     permissions:
       contents: read
       pull-requests: read
