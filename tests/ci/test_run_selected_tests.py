@@ -1,0 +1,113 @@
+"""ci/run_selected_tests.py: rco tests picks the pytest subset."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from ci.run_selected_tests import decide, run  # noqa: E402  # import after sys.path insert
+
+
+def test_docs_only_runs_nothing():
+    mode, tests, reason = decide(
+        {"select": "none", "tests": [], "changed": ["README.md"], "docs": ["README.md"]}
+    )
+    assert mode == "none" and tests == []
+    assert "no tests" in reason
+
+
+def test_source_change_with_empty_list_falls_back_to_all():
+    mode, tests, reason = decide(
+        {"select": "none", "tests": [], "changed": ["src/rco/cli.py"], "docs": []}
+    )
+    assert mode == "all" and tests == []
+    assert "source change" in reason
+
+
+def test_unknown_or_missing_select_falls_back_to_all():
+    mode, _, reason = decide({"select": "maybe", "tests": ["tests/test_a.py"]})
+    assert mode == "all" and "unknown select" in reason
+    mode, _, reason = decide({"tests": ["tests/test_a.py"]})
+    assert mode == "all"
+
+
+def test_named_tests_are_a_subset():
+    mode, tests, reason = decide(
+        {
+            "select": "tests",
+            "tests": ["tests/test_cli.py"],
+            "changed": ["src/rco/cli.py"],
+        }
+    )
+    assert mode == "tests" and tests == ["tests/test_cli.py"]
+    assert "1 test file" in reason
+
+
+def test_run_all_from_infra_reason():
+    mode, tests, reason = decide(
+        {
+            "select": "all",
+            "tests": [],
+            "reasons": ["pyproject.toml: test config or infra, so every test may see it"],
+            "changed": ["pyproject.toml"],
+        }
+    )
+    assert mode == "all" and tests == []
+    assert "every test" in reason
+    assert "pyproject.toml" in reason
+
+
+def test_planted_failure_in_one_module_is_caught_by_the_subset(tmp_path):
+    """A one-module change runs a subset and still catches a planted failure."""
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_target.py").write_text(
+        "def test_planted_failure():\n    assert False, 'planted'\n",
+        encoding="utf-8",
+    )
+    (tests / "test_other.py").write_text(
+        "def test_other_also_fails():\n    assert False, 'should not run'\n",
+        encoding="utf-8",
+    )
+    report = {
+        "select": "tests",
+        "tests": ["tests/test_target.py"],
+        "changed": ["src/target.py"],
+        "docs": [],
+    }
+
+    def loader(_base, _head, _repo):
+        return report, ""
+
+    # The subset must run, fail on the planted assertion, and not collect the other file.
+    collect = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "tests/test_target.py"],
+        cwd=tmp_path,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert collect.returncode == 0, collect.stdout + collect.stderr
+    assert "test_target.py" in collect.stdout
+    assert "test_other.py" not in collect.stdout
+
+    rc = run("aa", "bb", tmp_path, ["-q"], loader=loader)
+    assert rc == 1
+
+
+def test_loader_error_falls_back_and_runs_pytest(tmp_path):
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_ok.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+
+    def loader(_base, _head, _repo):
+        return None, "rco tests failed (boom); running every test"
+
+    rc = run("aa", "bb", tmp_path, ["-q"], loader=loader)
+    assert rc == 0

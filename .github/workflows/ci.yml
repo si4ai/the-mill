@@ -311,7 +311,25 @@ jobs:
           python -m pip install --require-hashes -r tools/ci-lock/ci.txt
       - run: python -m pip install --no-deps --no-build-isolation dist/the_mill-*.tar.gz
       - run: python -m pip check
-      - run: python -m pytest tests -m "not sql"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # rco tests ships in 0.1.9, not yet on PyPI. Pin the #179 land
+          # on release/0.1.9 until the wheel is published.
+          repository: si4ai/repo-context-optimizer
+          ref: 3015473a29fe9582c6420e048ce75e5e7229743d
+          path: .rco-src
+          persist-credentials: false
+      - name: Run the tests rco tests selects
+        env:
+          PYTHONPATH: .rco-src/src
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MQ_BASE: ${{ github.event.merge_group.base_sha }}
+          MQ_HEAD: ${{ github.event.merge_group.head_sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: python ci/run_selected_tests.py --from-env -- tests -m "not sql"
 
   pytest_sql_run:
     needs: [select, build_pack]
@@ -384,7 +402,25 @@ jobs:
                   last = e
                   time.sleep(2)
           sys.exit("mysql not ready: %s" % last)
-      - run: python -m pytest tests -m sql -n 2 --dist loadgroup --durations=50 --junitxml=pytest-sql-junit.xml
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # rco tests ships in 0.1.9, not yet on PyPI. Pin the #179 land
+          # on release/0.1.9 until the wheel is published.
+          repository: si4ai/repo-context-optimizer
+          ref: 3015473a29fe9582c6420e048ce75e5e7229743d
+          path: .rco-src
+          persist-credentials: false
+      - name: Run the tests rco tests selects
+        env:
+          PYTHONPATH: .rco-src/src
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MQ_BASE: ${{ github.event.merge_group.base_sha }}
+          MQ_HEAD: ${{ github.event.merge_group.head_sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: python ci/run_selected_tests.py --from-env -- tests -m sql -n 2 --dist loadgroup --durations=50 --junitxml=pytest-sql-junit.xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -476,3 +512,118 @@ jobs:
             base="origin/$BASE_REF"
           fi
           ./tools/precheck.sh HEAD --skip-pack --base "$base"
+
+  # Full suites run once per fold of a release branch into main, or on
+  # workflow_dispatch. Card pull requests onto a release branch use the
+  # selected pytest jobs above instead.
+  pytest_full_no_sql:
+    needs: build_pack
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' &&
+       github.base_ref == 'main' &&
+       startsWith(github.head_ref, 'release/'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NODE_VERSION: v24.21.0
+      NODE_SHA256: fd8e59d5a511510f6a298afb548f18c7d2b1be404d8b4a27d94fbe49f56cb2d6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: ${{ !startsWith(github.ref, 'refs/tags/') && 'pip' || '' }}
+          cache-dependency-path: tools/ci-lock/*.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: Install Node (official tarball, sha256 checked)
+        run: |
+          set -eu
+          test "$(uname -m)" = "x86_64"
+          tarball="$RUNNER_TEMP/node.tar.xz"
+          curl -fsSL --retry 5 --retry-all-errors -o "$tarball" \
+            "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-x64.tar.xz"
+          echo "${NODE_SHA256}  ${tarball}" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/node"
+          tar -xJf "$tarball" -C "$RUNNER_TEMP/node" --strip-components=1
+          echo "$RUNNER_TEMP/node/bin" >> "$GITHUB_PATH"
+      - run: test "$(node -v)" = "$NODE_VERSION"
+      - run: npm ci --prefix tools/wall-validators
+      - run: |
+          python -m pip install "pip @ https://files.pythonhosted.org/packages/3f/06/3e4420302363fbb71be3c7f35ce042f54bfca330e3e66b3a2e3c4cca579f/pip-26.2.2-py3-none-any.whl#sha256=fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70"
+          python -m pip install --require-hashes -r tools/ci-lock/ci.txt
+      - run: python -m pip install --no-deps --no-build-isolation dist/the_mill-*.tar.gz
+      - run: python -m pip check
+      - run: python -m pytest tests -m "not sql"
+
+  pytest_full_sql:
+    needs: build_pack
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' &&
+       github.base_ref == 'main' &&
+       startsWith(github.head_ref, 'release/'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      mysql:
+        image: mysql:8.4@sha256:a0225d1ea6631c8bc2385dc4c2faba17bbf1834ecf369e1659a9a382bd8d5dd7
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_ROOT_HOST: "%"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      AGENT_COORD_HOST: 127.0.0.1
+      AGENT_COORD_USER: root
+      AGENT_COORD_PASSWORD: root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: ${{ !startsWith(github.ref, 'refs/tags/') && 'pip' || '' }}
+          cache-dependency-path: tools/ci-lock/*.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - run: |
+          python -m pip install "pip @ https://files.pythonhosted.org/packages/3f/06/3e4420302363fbb71be3c7f35ce042f54bfca330e3e66b3a2e3c4cca579f/pip-26.2.2-py3-none-any.whl#sha256=fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70"
+          python -m pip install --require-hashes -r tools/ci-lock/ci.txt
+      - run: python -m pip install --no-deps --no-build-isolation dist/the_mill-*.tar.gz
+      - run: python -m pip check
+      - name: Wait for MySQL
+        shell: python
+        run: |
+          import sys, time, mysql.connector
+          last = None
+          for _ in range(30):
+              try:
+                  mysql.connector.connect(host="127.0.0.1", user="root", password="root", connection_timeout=5).close()
+                  sys.exit(0)
+              except Exception as e:
+                  last = e
+                  time.sleep(2)
+          sys.exit("mysql not ready: %s" % last)
+      - run: python -m pytest tests -m sql -n 2 --dist loadgroup --durations=50 --junitxml=pytest-sql-full-junit.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pytest-sql-full-junit
+          path: pytest-sql-full-junit.xml
+          if-no-files-found: warn

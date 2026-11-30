@@ -63,8 +63,11 @@ def test_history_jobs_clone_full_history() -> None:
     text = (WF / "ci.yml").read_text(encoding="utf-8")
     for name in ("check_pack", "select", "pytest_no_sql_run", "pytest_sql_run"):
         job = _job(text, name)
-        # The si4ai/.github checkout (card 1336) holds scripts only, no history.
-        own = job.count("actions/checkout@") - job.count("repository: si4ai/.github")
+        # The si4ai/.github checkout (card 1336) and the rco pin checkout
+        # hold a tool tree only, no mill history.
+        own = (job.count("actions/checkout@")
+               - job.count("repository: si4ai/.github")
+               - job.count("repository: si4ai/repo-context-optimizer"))
         assert job.count("fetch-depth: 0") == own, name
         assert "fetch-depth: 0" in job, name
 
@@ -257,7 +260,8 @@ def test_permissions_are_minimal() -> None:
                      ("codeql.yml", "analyze"): {"contents": "read", "security-events": "write"},
                      ("pr_text.yml", "pr_text"): {"contents": "read", "issues": "read", "pull-requests": "read"},
                      ("validator.yml", "validator_pass"): {"contents": "read", "pull-requests": "read", "statuses": "read"},
-                     ("rco.yml", "rco"): {"contents": "read", "pull-requests": "read"}}
+                     ("rco.yml", "rco"): {"contents": "read", "pull-requests": "read"},
+                     ("ci_gate.yml", "ci_gate"): {"contents": "read", "actions": "read", "checks": "read"}}
     for p in _workflows():
         text = _code(p)
         top = _perm_block(text.split("\njobs:\n", 1)[0])
@@ -453,7 +457,7 @@ def test_pytest_sql_runs_two_xdist_workers() -> None:
     """
     text = (WF / "ci.yml").read_text(encoding="utf-8")
     job = _job(text, "pytest_sql_run")
-    assert re.search(r"pytest tests -m sql -n 2 --dist loadgroup\b", job), job
+    assert re.search(r"run_selected_tests.py --from-env -- tests -m sql -n 2 --dist loadgroup\b", job), job
     assert "-n 2" in job and "--dist loadgroup" in job
     assert "--durations=50" in job and "junitxml=pytest-sql-junit.xml" in job
     lines = [
@@ -484,7 +488,7 @@ def test_pytest_runners_are_conditional_and_gates_keep_required_names() -> None:
         run = _job(text, name + "_run")
         assert "needs: [select, build_pack]" in run
         assert f"if: needs.select.outputs.{name}_run == 'true'" in run
-        assert "python -m pytest tests" in run
+        assert "python ci/run_selected_tests.py --from-env -- tests" in run
         gate = _job(text, name)
         assert f"needs: [select, {name}_run]" in gate
         assert "if: always() && !cancelled()" in gate

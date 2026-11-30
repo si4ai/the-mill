@@ -2,6 +2,12 @@
 # workflow files themselves.
 # Card 1336: the job lives in the shared si4ai/.github codeql workflow,
 # called at a full commit sha, with this repo's config file.
+# This job stays always-on: it is a required check on main and on
+# release/* under the names `analyze / analyze (python)` and
+# `analyze / analyze (actions)`. Skipping the reusable workflow at
+# job level would leave those matrix names pending, not skipped. A
+# shared-workflow change would be needed to skip one language and
+# still report the other as skipped. Typical runtime is about 152s.
 name: codeql
 
 on:

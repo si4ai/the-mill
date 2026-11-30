@@ -48,6 +48,23 @@ VERSION_LINE_RE = re.compile(r'version = "[^"]*"')
 QUEUE_REF_RE = re.compile(r"(?:refs/heads/)?gh-readonly-queue/.+/pr-([0-9]+)-[0-9a-f]{40}")
 
 
+def range_from_env(env: dict[str, str] | None = None) -> tuple[str, str] | None:
+    """Return (base, head) from GitHub event env, or None when there is no range.
+
+    workflow_dispatch has no commit range. A zero base (first push of a
+    branch) is returned as-is so the caller can run every test.
+    """
+    env = os.environ if env is None else env
+    event = env.get("EVENT_NAME", "")
+    if event == "pull_request":
+        return env.get("PR_BASE", ""), env.get("PR_HEAD", "")
+    if event == "merge_group":
+        return env.get("MQ_BASE", ""), env.get("MQ_HEAD", "")
+    if event == "push":
+        return env.get("PUSH_BEFORE", ""), env.get("PUSH_AFTER", "")
+    return None
+
+
 class MapError(Exception):
     """The map file is unreadable, malformed or names an unknown job."""
 
