@@ -10,6 +10,13 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 ## New changes
 
+0.8.20 (upcoming)
+
+- CI pytest runs the tests `rco tests` selects, keeping the sql / not-sql
+  marker split, and falls back to the full suite if rco errors. The full
+  suites also run once on the fold of a release branch into main. An
+  always-running ci_gate fails on a failed or cancelled job.
+
 0.8.19 (2026-11-27)
 
 - card 1293: record the 0.8.18 failure-class list

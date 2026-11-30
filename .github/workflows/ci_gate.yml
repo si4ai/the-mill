@@ -1,0 +1,36 @@
+# Always-running merge gate. It lives in its own workflow so a skip or
+# failure in ci.yml cannot hide it. It waits for every PR workflow on
+# this sha, then fails if any job is failure or cancelled. skipped and
+# success are ok. The required check name is ci_gate.
+name: ci_gate
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  ci_gate:
+    if: always()
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Wait for every PR job and fail on failure or cancelled
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: python3 ci/ci_gate.py --wait

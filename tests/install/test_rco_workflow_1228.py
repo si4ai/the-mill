@@ -1,6 +1,6 @@
 """Card 1228: the rco report job stays a report, and its metrics stay readable.
 
-rco.yml runs rco diff, affected, drift and the cross-PR notice on pull
+rco.yml runs rco diff, tests, drift and the cross-PR notice on pull
 requests and rco update on a push to main. It must never become a gate:
 no merge_group trigger, not called by release.yml, not in the
 test-selection map, nothing in pre-commit. rco is the exact PyPI release
@@ -87,9 +87,11 @@ def test_permissions_are_read_only() -> None:
 def test_pull_request_report_is_advisory() -> None:
     step = _step(_code(RCO), "Contract report")
     assert "if: github.event_name == 'pull_request'" in step
-    for cmd in ('rco diff "$base" "$PR_HEAD"', 'rco affected "$base" "$PR_HEAD"',
+    for cmd in ('rco diff "$base" "$PR_HEAD"',
+                'python -m rco tests "$base" "$PR_HEAD"',
                 'rco drift pins --at "$PR_HEAD"', "python -m rco.notice_report"):
         assert cmd in step, cmd
+    assert "PYTHONPATH=.rco-src/src" in step
     assert '-ge 2 ]; then worst=$code' in step and 'exit "$worst"' in step
     assert "GITHUB_STEP_SUMMARY" in step and "GH_TOKEN: ${{ github.token }}" in step
 
