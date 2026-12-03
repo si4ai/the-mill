@@ -340,18 +340,17 @@ new version. Every gate runs again on the exact tagged commit first.
 ### `rco.yml`
 
 The rco report (card 1228). rco is the PyPI release pinned in
-`tools/ci-lock/rco.txt` (`repo-context-optimizer==0.1.7`, hash-checked).
+`tools/ci-lock/rco.txt` (`repo-context-optimizer==0.2.0`, hash-checked).
 
-- On a pull request: `rco diff`, `rco affected`, `rco drift pins`
-  (the pin files under `pins/`) and the cross-PR notice
-  (`python -m rco.notice_report`, which needs `pull-requests: read`).
+- On a pull request: `rco diff`, `rco tests` and `rco merge-check` for
+  other open PRs into the same base (`pull-requests: read`).
   Each report goes to the job summary and in full to the `rco-report`
   artifact, with `rco-metrics.json`: bytes and tokens an agent reads
   without rco (changed files plus their imports, one hop) and with
-  `rco pack --for` on the same files (`tools/rco_metrics.py`). The job
+  `rco map --for` on the same files (`tools/rco_metrics.py`). The job
   fails if that file is missing.
-- On a push to `main`: `rco update --name main` refreshes the cached
-  store (`.rco`, through `actions/cache`).
+- On a push to `main`: `rco map --preload --name main` refreshes the
+  cached store (`.rco`, through `actions/cache`).
 - Exit 1 from rco (findings) passes. Exit 2 or 3 (usage error, crash)
   fails this job only.
 

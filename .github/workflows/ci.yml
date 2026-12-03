@@ -311,17 +311,10 @@ jobs:
           python -m pip install --require-hashes -r tools/ci-lock/ci.txt
       - run: python -m pip install --no-deps --no-build-isolation dist/the_mill-*.tar.gz
       - run: python -m pip check
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # rco tests ships in 0.1.9, not yet on PyPI. Pin the #179 land
-          # on release/0.1.9 until the wheel is published.
-          repository: si4ai/repo-context-optimizer
-          ref: 3015473a29fe9582c6420e048ce75e5e7229743d
-          path: .rco-src
-          persist-credentials: false
+      - name: Install rco (hash-locked 0.2.0)
+        run: python -m pip install --require-hashes -r tools/ci-lock/rco.txt
       - name: Run the tests rco tests selects
         env:
-          PYTHONPATH: .rco-src/src
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
@@ -402,17 +395,10 @@ jobs:
                   last = e
                   time.sleep(2)
           sys.exit("mysql not ready: %s" % last)
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # rco tests ships in 0.1.9, not yet on PyPI. Pin the #179 land
-          # on release/0.1.9 until the wheel is published.
-          repository: si4ai/repo-context-optimizer
-          ref: 3015473a29fe9582c6420e048ce75e5e7229743d
-          path: .rco-src
-          persist-credentials: false
+      - name: Install rco (hash-locked 0.2.0)
+        run: python -m pip install --require-hashes -r tools/ci-lock/rco.txt
       - name: Run the tests rco tests selects
         env:
-          PYTHONPATH: .rco-src/src
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
