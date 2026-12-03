@@ -132,7 +132,7 @@ def changed_paths(base: str, head: str) -> list[str]:
 
 def _measure_cmd(a: argparse.Namespace) -> int:
     from rco import __version__ as rco_version
-    from rco.imports import file_graph
+    from rco.core.imports import file_graph
 
     tree = _tree(a.head)
     changed = changed_paths(a.base, a.head)
