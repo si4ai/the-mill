@@ -12,6 +12,9 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 0.8.20 (upcoming)
 
+- CI pins repo-context-optimizer 0.2.0 (hash-locked). pytest jobs install
+  the wheel; the report job uses `rco tests`, `rco merge-check` and
+  `rco map --preload` in place of the 0.1.7 command names.
 - cards 1291 and 1305: the rco report tests pin the contract report
   `run()` exit mapping, and the token-metrics tests cover pack footers
   over, equal to and under budget so the threshold, overrun, and
