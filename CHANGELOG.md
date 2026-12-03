@@ -12,6 +12,10 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 0.8.20 (upcoming)
 
+- cards 1291 and 1305: the rco report tests pin the contract report
+  `run()` exit mapping, and the token-metrics tests cover pack footers
+  over, equal to and under budget so the threshold, overrun, and
+  `pack_overrun` mutants fail. `check` now requires `pack_overrun`.
 - CI pytest runs the tests `rco tests` selects, keeping the sql / not-sql
   marker split, and falls back to the full suite if rco errors. The full
   suites also run once on the fold of a release branch into main. An

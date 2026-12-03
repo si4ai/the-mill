@@ -123,3 +123,4 @@ typical
 ring
 minimal
 changelog
+contract
