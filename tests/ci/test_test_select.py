@@ -453,3 +453,49 @@ def test_queue_gate_jobs_cannot_swallow_a_failure(name: str) -> None:
     assert not re.search(r"\|\|\s*(true|:|exit 0)\b", job), name
     if name == "select":
         assert re.search(r"^        run: python3 ci/test_select.py --github$", job, re.M), job
+
+
+def _stacked(repo: Path, b_files: dict[str, str]) -> tuple[dict, str]:
+    """Two PRs tested on the main tip; B is queued behind A, so B's base_sha
+    is A's queue commit, not the tip (merge-queue batching, card 1477)."""
+    tip = _commit(repo, {"README.md": "a\n"})
+    _git(repo, "switch", "-q", "-c", "a")
+    a_head = _commit(repo, {"agent_coord/a.py": "a = 1\n"})
+    _git(repo, "switch", "-q", "-c", "b", tip)
+    b_head = _commit(repo, b_files)
+    _git(repo, "switch", "-q", "main")
+    queued_a = _queued_squash(repo, tip, a_head)
+    queued_b = _queued_squash(repo, queued_a, b_head)
+    event = _queue(repo, 12, b_head, queued_b, queued_a)
+    event["merge_group"]["base_ref"] = "refs/heads/main"
+    return event, tip
+
+
+def test_merge_group_stacked_behind_a_queue_entry_passes(repo: Path, rules: ts.Rules) -> None:
+    """The entry ahead changes other files: B passes with no suite, it is not bumped."""
+    event, tip = _stacked(repo, {"agent_coord/b.py": "b = 1\n"})
+    chosen, reason = ts.github_selection(rules, "merge_group", event)
+    assert chosen == set()
+    assert "#12" in reason and tip[:12] in reason
+
+
+def test_merge_group_stacked_on_a_shared_file_fails(repo: Path, rules: ts.Rules) -> None:
+    """The entry ahead changes a file B changes: untested together, so it fails."""
+    event, _ = _stacked(repo, {"agent_coord/a.py": "a = 2\n"})
+    with pytest.raises(ts.QueueCheckFailed, match="shares 1 file"):
+        ts.github_selection(rules, "merge_group", event)
+
+
+def test_merge_group_stacked_without_base_ref_fails(repo: Path, rules: ts.Rules) -> None:
+    event, _ = _stacked(repo, {"agent_coord/b.py": "b = 1\n"})
+    del event["merge_group"]["base_ref"]
+    with pytest.raises(ts.QueueCheckFailed, match=re.escape(ts.MOVED)):
+        ts.github_selection(rules, "merge_group", event)
+
+
+def test_merge_group_stacked_after_main_moved_fails(repo: Path, rules: ts.Rules) -> None:
+    """Main moved past the commit B was tested on: still the old failure."""
+    event, _ = _stacked(repo, {"agent_coord/b.py": "b = 1\n"})
+    _commit(repo, {"docs/late.md": "x\n"})
+    with pytest.raises(ts.QueueCheckFailed, match=re.escape(ts.MOVED)):
+        ts.github_selection(rules, "merge_group", event)
