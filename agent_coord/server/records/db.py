@@ -694,6 +694,33 @@ def call(cn, name: str, args: list | tuple = ()) -> list[dict[str, Any]]:
     raise RuntimeError("call produced no result")
 
 
+def edge_refused(cn, proc: str, n: int | None = None) -> int:
+    """card 1099: how many rows the call just made skipped because mill_transition_put refused
+    their edge. The procedures count them in @mill_edge_refused (n is given when the procedure
+    returns the count itself). A non-zero count is one line in mill-backchannel.log, the line
+    the Wall counter mill-wall.edge_refused reads; the rows stay untaken or undeleted."""
+    if n is None:
+        try:
+            cur = _cursor(cn)
+            try:
+                cur.execute("SELECT IFNULL(@mill_edge_refused, 0)")
+                rec = cur.fetchone()
+                n = int(rec[0]) if rec else 0
+            finally:
+                cur.close()
+        except Exception:
+            return 0
+    n = int(n or 0)
+    if n > 0:
+        try:
+            from agent_coord.server.push import dest_log
+
+            dest_log("mill-backchannel.log", f"transition refused proc={proc} n={n}")
+        except Exception:
+            pass
+    return n
+
+
 def _cursor(cn):
     """Cursor with optional buffered from config (safe default False)."""
     try:
