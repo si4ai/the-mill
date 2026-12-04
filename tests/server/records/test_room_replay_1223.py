@@ -97,7 +97,7 @@ def _stamp(cn, mid):
     return st
 
 
-def _replay_after(cn) -> tuple[list[int], int]:
+def _replay_after(cn, name: str = "tw-1223-after") -> tuple[list[int], int]:
     """The same decisions as a planned room. Returns (letter ids, final room body version)."""
     book = _Book(cn)
     head = "room: tw-1223  opener: grok-tui  kind: problem-solve  state: open  now: auditor\n"
@@ -109,7 +109,7 @@ def _replay_after(cn) -> tuple[list[int], int]:
 
     root = rpc._h_send(
         book,
-        {"project": "unit", "src": "grok-tui", "mail_tos": ["auditor"], "name": "tw-1223-after",
+        {"project": "unit", "src": "grok-tui", "mail_tos": ["auditor"], "name": name,
          "copy_desks": ["builder", "gardener", "validator", "wall-ui"], "body": pad(3850, head)},
         "unit", "grok-tui",
     )
@@ -162,6 +162,6 @@ def test_the_1223_room_before_and_after(office, capsys) -> None:
 
 def test_the_done_room_refuses_a_late_letter(office) -> None:
     cn, _posts = office
-    ids, _v = _replay_after(cn)
+    ids, _v = _replay_after(cn, "tw-1223-late")
     with pytest.raises(CoordError, match="is done"):
         rpc._h_reply(_Book(cn), {"project": "unit", "mail_id": ids[0], "mail_tos": ["grok-tui"], "body": "late"}, "unit", "validator")

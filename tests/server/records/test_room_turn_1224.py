@@ -85,13 +85,16 @@ def test_a_named_desk_stays_named_and_a_copy_needs_a_room(cn, rings) -> None:
 def test_unread_copy_is_never_a_reason_to_ring_again(cn, rings) -> None:
     rec = _send(cn, "opener", ["auditor"], "topic", name="r-unread", copy_desks=["builder"])
     mid = int(rec["id"])
-    assert push.unread_mail_frames(cn, "auditor") and push.unread_mail_frames(cn, "auditor")[0]["id"] == mid
-    assert push.unread_mail_frames(cn, "builder") == []
+    def mine(desk):
+        return [f["id"] for f in push.unread_mail_frames(cn, desk) if int(f["id"]) == mid]  # the db is shared
+
+    assert mine("auditor") == [mid]
+    assert mine("builder") == []
     # a receipt copy still rings
     cur = cn.cursor()
     cur.execute("UPDATE mail_to SET receipt=1 WHERE id=%s AND desk_id=(SELECT id FROM name WHERE name='builder')", (mid,))
     cur.close()
-    assert [f["id"] for f in push.unread_mail_frames(cn, "builder")] == [mid]
+    assert mine("builder") == [mid]
 
 
 def test_done_room_refuses_letters_and_reopens_by_body(cn, rings) -> None:
@@ -163,7 +166,7 @@ def test_expiry_rings_the_opener_once_and_never_the_desk_again(cn, rings, monkey
     assert _rows(cn, rid)["auditor"] == (0, True, "expired")  # a copy now: no ring, no waiting on it
     assert room_turn.sweep(cn) == [] and len(sent) == 1  # once
     assert _rows(cn, rid)["builder"] == (0, False, None)  # a copy never held a lease
-    assert push.unread_mail_frames(cn, "auditor") == []
+    assert [f for f in push.unread_mail_frames(cn, "auditor") if int(f["id"]) == rid] == []  # the db is shared
 
 
 def test_a_lapsed_turn_in_a_done_room_ends_with_no_ring(cn, rings, monkeypatch) -> None:
@@ -179,7 +182,7 @@ def test_a_lapsed_turn_in_a_done_room_ends_with_no_ring(cn, rings, monkeypatch) 
 def test_mail_thread_prints_turn_version_and_named_vs_copied(cn, rings) -> None:
     root = _send(cn, "opener", ["auditor"], "state: open\ndone when: ok", name="r-read", copy_desks=["builder"])
     rid = int(root["id"])
-    rep = _reply(cn, rid, "auditor", "answer", to=["opener"])
+    rep = _reply(cn, rid, "builder", "a copy speaks", to=["opener"])  # a copy answering ends no lease
     stamp = _stamp(cn, rid)
     rec_body.replace(cn, "mail", rid, "opener", "state: open\ndone when: ok\nsummary v2", stamp)
     got = rpc._h_mail_thread(_Book(cn), {"scope": "room", "mail_id": rid, "full": True}, "unit", "opener")
@@ -201,3 +204,38 @@ def test_parse_duration() -> None:
     for bad in ("", "0m", "m", "30", "1d", "-5m"):
         with pytest.raises(room_turn.TurnError):
             room_turn.parse_duration(bad)
+
+
+# Card 1464 D (with 1448 Part A: one socket runs a desk's calls at the same time, so two children of one
+# desk can reply while the opener replaces the room body). The replace lands between the reply's read of
+# the room body and its write: the reply must stay tied to the text it read.
+def test_a_reply_racing_replace_body_stays_tied_to_the_text_it_read(cn, rings, monkeypatch) -> None:
+    root = _send(cn, "opener", ["auditor"], "state: open\ndone when: ok\nv1 text", name="r-race")
+    rid = int(root["id"])
+    real_insert = rec_mail.insert
+    fired = []
+
+    def insert_after_a_replace(*a, **k):
+        if not fired:
+            fired.append(1)
+            rec_body.replace(cn, "mail", rid, "opener", "state: open\ndone when: ok\nv2 text", _stamp(cn, rid))
+        return real_insert(*a, **k)
+
+    monkeypatch.setattr(rec_mail, "insert", insert_after_a_replace)
+    rep = _reply(cn, rid, "auditor", "answer to what I read", to=["opener"])
+    stamp = rec_mail.read_stamps(cn, [int(rep["id"])])[int(rep["id"])]
+    assert "v1 text" in rec_mail.text_at_stamp(cn, rid, stamp)  # still resolves to the text it answered
+    got = rpc._h_mail_thread(_Book(cn), {"scope": "room", "mail_id": rid}, "unit", "opener")
+    by_id = {int(m["id"]): m for m in got["chain"]}
+    assert by_id[int(rep["id"])]["answers"] == "v1 (now v2)"
+
+
+def test_two_children_of_one_desk_reach_the_opener_once_each(cn, rings) -> None:
+    root = _send(cn, "opener", ["auditor", "builder"], "state: open\ndone when: ok", name="r-kids", copy_desks=["gardener"])
+    rid = int(root["id"])
+    rings.clear()
+    first = _reply(cn, rid, "builder", "child one", to=["opener"])
+    second = _reply(cn, rid, "builder", "child two", to=["opener"])
+    for letter in (first, second):
+        assert _rows(cn, letter["id"]) == {"opener": (1, False, None)}  # one row per desk per letter
+    assert rings == [("opener", "addressed"), ("opener", "addressed")]  # one ring per letter, none for the copy
