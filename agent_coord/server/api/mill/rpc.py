@@ -1634,16 +1634,15 @@ def _h_send(
     # (mail_to.asked 0, the same split a reply-all makes). Named desks win.
     room_only = _copy_desks(c, body, resolved, src, room_only, parent_t and parent_id, notes)
 
+    # Card 1224: refuse a done room or a bad --turn before any write.
+    if not (parent_t and parent_id):
+        _send_room_free(c, body)
+    turn_s = _turn_plan(c, body, src, raw, parent_t, parent_id, notes)
+
     rec_name.ensure_roster(c._cn, project, CONST_ROSTER)
     for dst_kind, to in resolved:
         if dst_kind == CONST_ROSTER:
             rec_name.ensure_roster(c._cn, to, dst_kind)
-
-    # Room name already taken: refuse before the letter is written, and name the fix.
-    if not (parent_t and parent_id):
-        _send_room_free(c, body)
-    # Card 1224: a done room refuses letters; --turn / a planned room starts a lease per named desk.
-    turn_s = _turn_plan(c, body, src, raw, parent_t, parent_id, notes)
 
     # One mail row; first dest via insert; remaining via mill_mail_to_put.
     first_kind, first_to = resolved[0]
@@ -2073,6 +2072,10 @@ def _h_reply(c: Book, body: dict[str, Any], project: str, owner: str | None) -> 
             f"reply: you are the only desk on it, so reply-all reaches no one; "
             f"name a desk with mill reply {mail_id} --to-desk DESK --body-file PATH"
         )
+
+    # Card 1224: a bad --turn must refuse before a hidden tree is opened for a
+    # parent that was not yet in a room (the matrix test: nothing stored).
+    _turn_plan(c, body, str(body.get("src") or owner or ""), raw, "mail", mail_id, [])
 
     # If parent is not on a TREE, open a room: parent becomes root, reply nests under it.
     if not rec_tree.on_tree(c._cn, "mail", mail_id):
