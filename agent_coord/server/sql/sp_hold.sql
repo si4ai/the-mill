@@ -220,10 +220,9 @@ CREATE PROCEDURE mill_hold_free_transition(
   IN p_by   BIGINT UNSIGNED
 )
 BEGIN
-  DECLARE v_ids JSON;
   DECLARE v_id BIGINT UNSIGNED;
-  DECLARE v_i INT DEFAULT 0;
-  DECLARE v_n INT DEFAULT 0;
+  DECLARE v_next BIGINT UNSIGNED;
+  DECLARE v_hdesk BIGINT UNSIGNED;
   DECLARE v_lock BIGINT UNSIGNED;
   DECLARE v_reason VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin;
   DECLARE v_meta JSON;
@@ -234,22 +233,25 @@ BEGIN
   SET v_reason = IF(p_by <=> p_desk OR p_by IS NULL, 'hold_drop', 'hold_force');
   SET v_meta = IF(p_by <=> p_desk OR p_by IS NULL, NULL, JSON_OBJECT('by', p_by));
   SELECT COUNT(*) INTO v_lock FROM seat WHERE desk_id = p_desk FOR SHARE;
-  -- Ascending ids (the old INSERT ... SELECT had ORDER BY h.id); the derived table keeps it.
-  SELECT JSON_ARRAYAGG(o.id) INTO v_ids FROM (
-    SELECT h.id FROM hold h WHERE h.desk_id = p_desk ORDER BY h.id LIMIT 18446744073709551615) AS o;
-  IF v_ids IS NOT NULL THEN
-    SET v_n = JSON_LENGTH(v_ids);
-    WHILE v_i < v_n DO
-      SET v_id = CAST(JSON_UNQUOTE(JSON_EXTRACT(v_ids, CONCAT('$[', v_i, ']'))) AS UNSIGNED);
-      IF v_id IS NOT NULL AND v_id <> 0 THEN
-        SELECT COUNT(*) INTO v_lock FROM hold WHERE id = v_id FOR UPDATE;
-        CALL mill_transition_put(
-          'hold', v_id, 'held', 'free', v_reason, p_desk, 'holder',
-          CONCAT('hold:', v_id, ':', p_desk), v_meta);
-      END IF;
-      SET v_i = v_i + 1;
-    END WHILE;
-  END IF;
+  -- Ascending ids, each found by a locking read (current rows, not the snapshot the caller's
+  -- first read opened): the next hold of this desk above the last one, locked, then checked on
+  -- the locked row.
+  SET v_id = 0;
+  hold_rows: LOOP
+    SET v_next = NULL;
+    SELECT MIN(id) INTO v_next FROM hold WHERE desk_id = p_desk AND id > v_id FOR UPDATE;
+    IF v_next IS NULL THEN
+      LEAVE hold_rows;
+    END IF;
+    SET v_id = v_next;
+    SET v_hdesk = NULL;
+    SELECT desk_id INTO v_hdesk FROM hold WHERE id = v_id FOR UPDATE;
+    IF v_hdesk <=> p_desk THEN
+      CALL mill_transition_put(
+        'hold', v_id, 'held', 'free', v_reason, p_desk, 'holder',
+        CONCAT('hold:', v_id, ':', p_desk), v_meta);
+    END IF;
+  END LOOP hold_rows;
 END //
 
 CREATE PROCEDURE mill_hold_release_desk(

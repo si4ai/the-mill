@@ -50,7 +50,7 @@ KNOWN_CYCLES = {
     # (mill_mail_delete takes the seat, then the wake), so only mill_mail_delete is on this cycle: it
     # holds its own seat X, locks a wake, and its transition write reads that wake's desk seat (FK).
     # Two desks deleting letters addressed to each other can meet; the order is the one the inline
-    # INSERT ... SELECT had before card 1099.
+    # INSERT ... SELECT had before card 1099. Follow-up: card 1479 (seat order, or retry on 1213).
     ("seat", "wake"),
     # card 1099: mill_join_reset locks the reset desk's doing rows, then hold release reads the
     # resetting desk's seat (activity.desk_id FK). The other side locks its own seat, then its own
@@ -173,7 +173,7 @@ def test_check_flags_a_card_write_without_its_seat_lock(tmp_path: Path, proc: st
      "  SET v_state = NULL;\n"
      "  SELECT state, desk_id INTO v_state, v_desk\n"
      "    FROM wake WHERE id = p_push AND type = 'wake'\n"
-     "      AND state IN ('queued', 'missed') AND state <> p_outcome;\n",
+     "      AND state IN ('queued', 'missed') AND state <> p_outcome FOR UPDATE;\n",
      "  INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role)\n"
      "  SELECT 'wake', id, state, p_outcome, 'wake_sent', desk_id, 'office'\n"
      "    FROM wake WHERE id = p_push AND type = 'wake';\n"

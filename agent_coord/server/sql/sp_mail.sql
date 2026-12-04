@@ -355,7 +355,7 @@ BEGIN
         SELECT id INTO v_lock FROM wake WHERE type = 'wake' AND id = v_wid FOR UPDATE;
         SET v_wstate = NULL;
         SELECT state, desk_id INTO v_wstate, v_wdesk
-          FROM wake WHERE type = 'wake' AND id = v_wid AND state <> 'taken';
+          FROM wake WHERE type = 'wake' AND id = v_wid AND state <> 'taken' FOR UPDATE;
         IF v_wstate IS NOT NULL THEN
           SAVEPOINT mill_edge;
           BEGIN

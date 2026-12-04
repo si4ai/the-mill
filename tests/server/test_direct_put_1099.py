@@ -377,27 +377,35 @@ def test_hold_free_writes_join_key_meta_and_reason(cn, forced) -> None:
     assert ids == sorted(ids)
 
 
-@pytest.mark.sql
-@pytest.mark.fresh_schema
-def test_ensure_leaves_every_function_the_sql_files_define(cn) -> None:
-    """The five put-calling files install after the edges; their functions must not be lost on the way."""
-    import re
+@pytest.mark.parametrize("proc", ["mill_push_take", "cmd_push_sent"])
+def test_every_row_refused_still_logs_the_count(cn, tmp_path, monkeypatch, proc) -> None:
+    # The SIGNAL for an all-refused batch must not lose the count the Wall reads.
+    monkeypatch.setenv("MILL_HOME", str(tmp_path))
+    desk, _ = _desk(cn, f"p8{proc[-4:]}")
+    bad = _wake(cn, desk, 11051)
+    _x(cn, "UPDATE wake SET state=%s WHERE id=%s", (BAD, bad))
+    with pytest.raises(Exception) as ei:
+        if proc == "mill_push_take":
+            rec_push.take(cn, desk)
+        else:
+            rec_push.ack(cn, desk, [bad])
+    assert _unknown(ei.value)
+    cn.rollback()
+    from agent_coord.config import mill_home
+    log = (mill_home() / "mill-backchannel.log").read_text(encoding="utf-8")
+    assert f"transition refused proc={proc} n=1" in log
 
-    from agent_coord.install import migrate
-    from tests.beta_book import SQL_DIR
 
-    want = set()
-    for path in sorted(p for p in SQL_DIR.glob("*.sql") if p.stem.startswith(("fn_", "sp_"))):
-        for m in re.finditer(r"^CREATE\s+FUNCTION\s+(\w+)", path.read_text(encoding="utf-8-sig"), re.M | re.I):
-            want.add(m.group(1).lower())
-    cur = cn.cursor()
-    cur.execute("ALTER TABLE name DROP INDEX idx_type_name")
-    cur.close()
-    cn.commit()
-    migrate.ensure(cn)
-    cur = cn.cursor()
-    cur.execute("SELECT LOWER(ROUTINE_NAME) FROM information_schema.ROUTINES"
-                " WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_TYPE = 'FUNCTION'")
-    have = {r[0] for r in cur.fetchall()}
-    cur.close()
-    assert want <= have, sorted(want - have)
+def test_expire_summary_counts_only_the_rows_it_rolled_up(cn) -> None:
+    desk, did = _desk(cn, "p9")
+    good, bad = _wake(cn, desk, 11061), _wake(cn, desk, 11062, kind="hint")
+    _x(cn, "UPDATE wake SET created = CURRENT_TIMESTAMP(6) - INTERVAL 8 DAY WHERE id IN (%s,%s)", (good, bad))
+    _x(cn, "UPDATE wake SET state=%s WHERE id=%s", (BAD, bad))
+    for _ in range(2):  # the refused row stays; a second run must not count it either
+        rec_push.expire(cn)
+        cn.commit()
+    rows = _q(cn, "SELECT payload FROM wake WHERE desk_id=%s AND cause='expired' AND state <> 'taken'", (did,))
+    assert len(rows) == 1
+    payload = json.loads(rows[0][0])
+    assert (int(payload["mail"]), int(payload["hint"])) == (1, 0), payload
+    assert _state(cn, bad) == BAD

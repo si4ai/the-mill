@@ -388,7 +388,7 @@ BEGIN
   SELECT COUNT(*) INTO v_lock FROM wake WHERE type = 'wake' AND id = p_push FOR UPDATE;
   SET v_state = NULL;
   SELECT state, desk_id INTO v_state, v_desk
-    FROM wake WHERE id = p_push AND type = 'wake' AND state = 'sent';
+    FROM wake WHERE id = p_push AND type = 'wake' AND state = 'sent' FOR UPDATE;
   IF v_state IS NOT NULL THEN
     CALL mill_transition_put('wake', p_push, v_state, 'missed', 'wake_owed', v_desk, 'office', NULL, NULL);
     UPDATE wake SET state = 'missed', payload = p_payload WHERE id = p_push AND type = 'wake' AND state = 'sent';
@@ -421,7 +421,7 @@ BEGIN
   SET v_state = NULL;
   SELECT state, desk_id INTO v_state, v_desk
     FROM wake WHERE id = p_push AND type = 'wake'
-      AND state IN ('queued', 'missed') AND state <> p_outcome;
+      AND state IN ('queued', 'missed') AND state <> p_outcome FOR UPDATE;
   IF v_state IS NOT NULL THEN
     CALL mill_transition_put(
       'wake', p_push, v_state, p_outcome,
@@ -475,7 +475,7 @@ BEGIN
         SELECT COUNT(*) INTO v_lock FROM wake WHERE type = 'wake' AND id = v_wid FOR UPDATE;
         SET v_state = NULL;
         SELECT state, desk_id INTO v_state, v_desk
-          FROM wake WHERE type = 'wake' AND id = v_wid AND desk_id = p_desk AND state <> 'taken';
+          FROM wake WHERE type = 'wake' AND id = v_wid AND desk_id = p_desk AND state <> 'taken' FOR UPDATE;
         IF v_state IS NOT NULL THEN
           SAVEPOINT mill_edge;
           BEGIN

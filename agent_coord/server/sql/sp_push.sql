@@ -139,7 +139,7 @@ BEGIN
           SET v_state = NULL;
           SELECT state, desk_id, cause, payload, created INTO v_state, v_wdesk, v_cause, v_payload, v_created
             FROM wake WHERE type = 'wake' AND id = v_wid AND state <> 'taken'
-              AND (cause = 'expired' OR created >= v_cut);
+              AND (cause = 'expired' OR created >= v_cut) FOR UPDATE;
           IF v_state IS NOT NULL THEN
             SAVEPOINT mill_edge;
             BEGIN
@@ -188,6 +188,7 @@ CREATE PROCEDURE mill_push_expire()
 BEGIN
   DECLARE v_cut DATETIME(6);
   DECLARE v_gone INT DEFAULT 0;
+  DECLARE v_lock BIGINT UNSIGNED;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     ROLLBACK;
@@ -196,6 +197,78 @@ BEGIN
   SET v_cut = CURRENT_TIMESTAMP(6) - INTERVAL 7 DAY;
   SET @mill_edge_refused = 0;
   IF @mill_req_tx IS NULL THEN START TRANSACTION; END IF;
+
+  -- card 1099: the rows the roll-up below actually expired (a refused row stays and is not
+  -- counted, so the next run does not count it twice). The summary reads this, after the roll-up.
+  CREATE TEMPORARY TABLE IF NOT EXISTS mill_expire_gone (
+    desk_id BIGINT UNSIGNED NOT NULL,
+    cause   VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    state   VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    created DATETIME(6) NOT NULL
+  ) ENGINE=InnoDB;
+  DELETE FROM mill_expire_gone;
+  -- Lock order: the summary's activity row reads name 1 (roster FK) after the roll-up locks
+  -- wakes; take it shared first, as mill_mail_delete takes its names before its wakes.
+  SELECT COUNT(*) INTO v_lock FROM name WHERE id = 1 FOR SHARE;
+
+  -- Card 1456: each row the roll-up removes ends expired in the log first, from the state it was in.
+  -- card 1099: per-row lock by primary key, CALL, then delete only a row that logged.
+  BEGIN
+    DECLARE v_wakes JSON;
+    DECLARE v_wid BIGINT UNSIGNED;
+    DECLARE v_i INT DEFAULT 0;
+    DECLARE v_n INT DEFAULT 0;
+    DECLARE v_lock BIGINT UNSIGNED;
+    DECLARE v_state VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin;
+    DECLARE v_wdesk BIGINT UNSIGNED;
+    DECLARE v_cause VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin;
+    DECLARE v_created DATETIME(6);
+    SET v_gone = 0;
+    SELECT JSON_ARRAYAGG(o.id) INTO v_wakes FROM (
+      SELECT id FROM wake
+       WHERE created < v_cut
+         AND cause IN ('hint', 'mail', 'receipt')
+         AND state <> 'taken'
+       ORDER BY id LIMIT 18446744073709551615) AS o;
+    IF v_wakes IS NOT NULL THEN
+      SET v_n = JSON_LENGTH(v_wakes);
+      WHILE v_i < v_n DO
+        SET v_wid = CAST(JSON_UNQUOTE(JSON_EXTRACT(v_wakes, CONCAT('$[', v_i, ']'))) AS UNSIGNED);
+        IF v_wid IS NOT NULL AND v_wid <> 0 THEN
+          -- Lock order (card 1099): the row's desk seat shared, then the wake exclusive.
+          SET v_wdesk = NULL;
+          SELECT desk_id INTO v_wdesk FROM wake WHERE type = 'wake' AND id = v_wid;
+          IF v_wdesk IS NOT NULL THEN
+            SELECT COUNT(*) INTO v_lock FROM seat WHERE desk_id = v_wdesk FOR SHARE;
+          END IF;
+          SELECT COUNT(*) INTO v_lock FROM wake WHERE type = 'wake' AND id = v_wid FOR UPDATE;
+          SET v_state = NULL;
+          SELECT state, desk_id, cause, created INTO v_state, v_wdesk, v_cause, v_created
+            FROM wake WHERE type = 'wake' AND id = v_wid AND state <> 'taken'
+              AND created < v_cut AND cause IN ('hint', 'mail', 'receipt') FOR UPDATE;
+          IF v_state IS NOT NULL THEN
+            SAVEPOINT mill_edge;
+            BEGIN
+              DECLARE EXIT HANDLER FOR SQLSTATE '45000'
+              BEGIN
+                ROLLBACK TO SAVEPOINT mill_edge;
+                SET @mill_edge_refused = IFNULL(@mill_edge_refused, 0) + 1;
+              END;
+              CALL mill_transition_put(
+                'wake', v_wid, v_state, 'expired', 'wake_expire', v_wdesk, 'office', NULL, NULL);
+              DELETE FROM wake WHERE type = 'wake' AND id = v_wid AND state <> 'taken';
+              -- Counted for the summary only once it logged and left (rolled back with it).
+              INSERT INTO mill_expire_gone (desk_id, cause, state, created)
+              VALUES (v_wdesk, v_cause, v_state, v_created);
+              SET v_gone = v_gone + 1;
+            END;
+            RELEASE SAVEPOINT mill_edge;
+          END IF;
+        END IF;
+        SET v_i = v_i + 1;
+      END WHILE;
+    END IF;
+  END;
 
   -- One expired marker per desk. Later windows add counts.
   UPDATE wake AS e
@@ -218,10 +291,7 @@ BEGIN
                CAST(SUM(state = 'missed') AS UNSIGNED) AS n_missed,
                CAST(SUM(state IN ('error', 'retry_armed')) AS UNSIGNED) AS n_error,
                MIN(created) AS w_start
-          FROM wake
-         WHERE created < v_cut
-           AND cause IN ('hint', 'mail', 'receipt')
-           AND state <> 'taken'
+          FROM mill_expire_gone
          GROUP BY desk_id
       ) AS grouped
   ) AS s ON s.desk_id = e.desk_id
@@ -267,10 +337,7 @@ BEGIN
                  CAST(SUM(state = 'missed') AS UNSIGNED) AS n_missed,
                  CAST(SUM(state IN ('error', 'retry_armed')) AS UNSIGNED) AS n_error,
                  MIN(created) AS w_start
-            FROM wake
-           WHERE created < v_cut
-             AND cause IN ('hint', 'mail', 'receipt')
-             AND state <> 'taken'
+            FROM mill_expire_gone
            GROUP BY desk_id
         ) AS s
        WHERE NOT EXISTS (
@@ -318,59 +385,6 @@ BEGIN
     CLOSE cur;
   END;
 
-  -- Card 1456: each row the roll-up removes ends expired in the log first, from the state it was in.
-  -- card 1099: per-row lock by primary key, CALL, then delete only a row that logged.
-  BEGIN
-    DECLARE v_wakes JSON;
-    DECLARE v_wid BIGINT UNSIGNED;
-    DECLARE v_i INT DEFAULT 0;
-    DECLARE v_n INT DEFAULT 0;
-    DECLARE v_lock BIGINT UNSIGNED;
-    DECLARE v_state VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin;
-    DECLARE v_wdesk BIGINT UNSIGNED;
-    SET v_gone = 0;
-    SELECT JSON_ARRAYAGG(o.id) INTO v_wakes FROM (
-      SELECT id FROM wake
-       WHERE created < v_cut
-         AND cause IN ('hint', 'mail', 'receipt')
-         AND state <> 'taken'
-       ORDER BY id LIMIT 18446744073709551615) AS o;
-    IF v_wakes IS NOT NULL THEN
-      SET v_n = JSON_LENGTH(v_wakes);
-      WHILE v_i < v_n DO
-        SET v_wid = CAST(JSON_UNQUOTE(JSON_EXTRACT(v_wakes, CONCAT('$[', v_i, ']'))) AS UNSIGNED);
-        IF v_wid IS NOT NULL AND v_wid <> 0 THEN
-          -- Lock order (card 1099): the row's desk seat shared, then the wake exclusive.
-          SET v_wdesk = NULL;
-          SELECT desk_id INTO v_wdesk FROM wake WHERE type = 'wake' AND id = v_wid;
-          IF v_wdesk IS NOT NULL THEN
-            SELECT COUNT(*) INTO v_lock FROM seat WHERE desk_id = v_wdesk FOR SHARE;
-          END IF;
-          SELECT COUNT(*) INTO v_lock FROM wake WHERE type = 'wake' AND id = v_wid FOR UPDATE;
-          SET v_state = NULL;
-          SELECT state, desk_id INTO v_state, v_wdesk
-            FROM wake WHERE type = 'wake' AND id = v_wid AND state <> 'taken'
-              AND created < v_cut AND cause IN ('hint', 'mail', 'receipt');
-          IF v_state IS NOT NULL THEN
-            SAVEPOINT mill_edge;
-            BEGIN
-              DECLARE EXIT HANDLER FOR SQLSTATE '45000'
-              BEGIN
-                ROLLBACK TO SAVEPOINT mill_edge;
-                SET @mill_edge_refused = IFNULL(@mill_edge_refused, 0) + 1;
-              END;
-              CALL mill_transition_put(
-                'wake', v_wid, v_state, 'expired', 'wake_expire', v_wdesk, 'office', NULL, NULL);
-              DELETE FROM wake WHERE type = 'wake' AND id = v_wid AND state <> 'taken';
-              SET v_gone = v_gone + 1;
-            END;
-            RELEASE SAVEPOINT mill_edge;
-          END IF;
-        END IF;
-        SET v_i = v_i + 1;
-      END WHILE;
-    END IF;
-  END;
   -- orphaned activity rows for deleted wakes: leave for now (RESTRICT would block;
   -- delete wake first only when no FK from wake to activity... we have FK wake->activity,
   -- so DELETE wake is fine; activity rows remain as history.
