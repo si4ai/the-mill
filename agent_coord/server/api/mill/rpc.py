@@ -1630,14 +1630,19 @@ def _h_send(
                     expanded.append((CONST_DESK, m))
         resolved = expanded
 
+    # Card 1224: --copy-desk names room members who get this letter with no ring
+    # (mail_to.asked 0, the same split a reply-all makes). Named desks win.
+    room_only = _copy_desks(c, body, resolved, src, room_only, parent_t and parent_id, notes)
+
+    # Card 1224: refuse a done room or a bad --turn before any write.
+    if not (parent_t and parent_id):
+        _send_room_free(c, body)
+    turn_s = _turn_plan(c, body, src, raw, parent_t, parent_id, notes)
+
     rec_name.ensure_roster(c._cn, project, CONST_ROSTER)
     for dst_kind, to in resolved:
         if dst_kind == CONST_ROSTER:
             rec_name.ensure_roster(c._cn, to, dst_kind)
-
-    # Room name already taken: refuse before the letter is written, and name the fix.
-    if not (parent_t and parent_id):
-        _send_room_free(c, body)
 
     # One mail row; first dest via insert; remaining via mill_mail_to_put.
     first_kind, first_to = resolved[0]
@@ -1695,6 +1700,10 @@ def _h_send(
                     raise CoordError(_room_exists_text(c, tree_name)) from e
                 raise
             room = True
+
+    # Card 1224: the sender's own live turns in this room end (it answered); then the turn it gives starts.
+    if parent_t and parent_id or room:
+        _turn_apply(c, mid, src, turn_s)
 
     # Card 1277: a webhook desk is not called offline. One line per kind (#152).
     warnings.extend(_presence_lines(c, _offline_dests(c, project, resolved, via_roster)))
@@ -1764,6 +1773,96 @@ def _h_send(
     except Exception:
         pass
     return rec
+
+
+def _turn_plan(
+    c: Book, body: dict[str, Any], src: str, raw: str, parent_t: str, parent_id: int, notes: list[str]
+) -> int | None:
+    """Card 1224, before the letter is written: refuse a letter to a done room, and work out the
+    lease (seconds) this letter starts, or None.
+
+    A lease starts when the opener (the sender of the room's first letter) writes it and either
+    names --turn or the room is planned (its first letter has a `done when:` line)."""
+    from agent_coord.server import room_turn
+
+    new_room = bool(str(body.get("name") or body.get("tree") or body.get("room") or "").strip()) and not (
+        parent_t and parent_id
+    )
+    root = None
+    if parent_t.strip().lower() == CONST_MAIL and parent_id:
+        refusal = room_turn.refusal_if_done(c._cn, int(parent_id))
+        if refusal:
+            raise CoordError(f"send: {refusal}")
+        root = room_turn.room_root(c._cn, int(parent_id))
+    in_room = new_room or root is not None
+    opener = src if new_room else (root or {}).get("sender", "")
+    first_body = raw if new_room else (root or {}).get("body", "")
+    asked = str(body.get("turn") or "").strip()
+    if asked:
+        if not in_room:
+            raise CoordError("send: --turn is for a letter in a named room (--room ROOM, or a reply in one)")
+        if src != opener:
+            raise CoordError(f"send: only the opener ({opener}) gives turns in this room; answer the opener instead")
+        try:
+            seconds, capped = room_turn.parse_duration(asked)
+        except room_turn.TurnError as e:
+            raise CoordError(f"send: {e}") from e
+        if capped:
+            notes.append("turn: capped at 4h")
+        return seconds
+    if in_room and src == opener and room_turn.is_planned_text(first_body):
+        return room_turn.DEFAULT_S
+    return None
+
+
+def _turn_apply(c: Book, mid: int, src: str, turn_s: int | None) -> None:
+    """Card 1224, after the letter is in its room: the sender's live turns end as answered, then
+    the lease this letter gives (if any) starts on each named desk. A hidden thread is no room."""
+    from agent_coord.server import room_turn
+
+    if room_turn.room_root(c._cn, mid) is None:
+        return
+    room_turn.answered(c._cn, mid, src)
+    if turn_s:
+        room_turn.start(c._cn, mid, src, int(turn_s))
+
+
+def _copy_desks(
+    c: Book,
+    body: dict[str, Any],
+    resolved: list[tuple[str, str]],
+    src: str,
+    room_only: set[str] | None,
+    in_room: Any,
+    notes: list[str],
+) -> set[str] | None:
+    """send --copy-desk (card 1224): add the copied desks to `resolved` and return room_only.
+
+    A copy is a room member the letter reaches with no ring. It needs a room (--room, or
+    a letter under a parent) and a named desk to ask. A desk already named stays named."""
+    from agent_coord.server.records import name as rec_name
+
+    raw = body.get("copy_desks")
+    if raw in (None, "", []):
+        return room_only
+    if not isinstance(raw, list):
+        raise CoordError("send: --copy-desk takes desk names")
+    if not (in_room or str(body.get("name") or body.get("tree") or body.get("room") or "").strip()):
+        raise CoordError("send: --copy-desk is for a room letter; open one with --room ROOM")
+    named = {to for _k, to in resolved}
+    copies: list[str] = []
+    for item in raw:
+        who = _stored(str(item or ""))
+        if not who or len(who) > 64 or rec_name.get(c._cn, who, CONST_DESK) is None:
+            raise CoordError(f"send: --copy-desk {who[:64]!r} is not a live desk")
+        if who in named or who == src or who in copies:
+            continue
+        copies.append(who)
+    for who in copies:
+        resolved.append((CONST_DESK, who))
+    if copies:
+        notes.append(f"copied (no ring): {', '.join(copies)}")
+    return set(room_only or ()) | set(copies)
 
 
 def _room_exists_text(c: Book, tree_name: str) -> str:
@@ -1974,6 +2073,10 @@ def _h_reply(c: Book, body: dict[str, Any], project: str, owner: str | None) -> 
             f"name a desk with mill reply {mail_id} --to-desk DESK --body-file PATH"
         )
 
+    # Card 1224: a bad --turn must refuse before a hidden tree is opened for a
+    # parent that was not yet in a room (the matrix test: nothing stored).
+    _turn_plan(c, body, str(body.get("src") or owner or ""), raw, "mail", mail_id, [])
+
     # If parent is not on a TREE, open a room: parent becomes root, reply nests under it.
     if not rec_tree.on_tree(c._cn, "mail", mail_id):
         tree_name = secrets.token_hex(5)
@@ -1995,6 +2098,8 @@ def _h_reply(c: Book, body: dict[str, Any], project: str, owner: str | None) -> 
     # Card 1093: reply --receipt applies to every dest of the new letter.
     if body.get("receipt") is True:
         b["receipt"] = True
+    if body.get("turn"):
+        b["turn"] = body["turn"]
     rec = _h_send(c, b, project, owner, room_only={d for d in dest_set if d not in named})
     # The parent is handled for the desk who answered it. The new letter is not (#195).
     if self_bare:
@@ -2369,6 +2474,21 @@ def _h_mail_thread(c: Book, body: dict[str, Any], project: str, owner: str | Non
     # A4 MAIL Threads SoR: mark thread=1 when envelope carries TREE crumbs.
     if isinstance(out, dict) and out.get("tree"):
         out["thread"] = 1
+    # Card 1224: a named room says who holds the turn, until when, the body version and its state.
+    if nodes and out.get("tree"):
+        from agent_coord.server import room_turn
+        from agent_coord.server.records.tree import is_hidden_tree
+
+        if not is_hidden_tree(str(out["tree"])):
+            out["room"] = room_turn.status(c._cn, root_id, str(out["tree"]), mid)
+            # A reply to the room body says which version it read: `answers v2` (now v4).
+            letters = [x for x in out.get("chain") or [] if isinstance(x, dict)]
+            stamps = rec_mail.read_stamps(c._cn, [int(x.get("id") or 0) for x in letters])
+            now_v = out["room"]["body_version"]
+            for x in letters:
+                st = stamps.get(int(x.get("id") or 0))
+                if st is not None and int(x.get("parent_id") or 0) == int(root_id):
+                    x["answers"] = f"v{room_turn.body_version(c._cn, int(root_id), st)} (now v{now_v})"
     # latest_id = max this desk can see. Stable under --after and every scope.
     out["latest_id"] = max(visible) if visible else 0
     out["scope"] = scope

@@ -537,6 +537,19 @@ def body_from_args(args: Any) -> dict[str, Any]:
         who = str(getattr(args, "who", "") or "").strip()
         if who:
             body["who"] = who
+    # Card 1224: --copy-desk (send only, repeatable) and --turn (send/reply) ride as plain fields;
+    # the wall checks the desks and the duration.
+    if command == "send":
+        raw_copy = getattr(args, "copy_desk", None)
+        if raw_copy is not None:
+            copies = [str(x).strip() for x in raw_copy]
+            if not all(copies):
+                raise CoordError("send: --copy-desk needs a desk name")
+            body["copy_desks"] = copies
+    if command in ("send", "reply"):
+        turn = str(getattr(args, "turn", "") or "").strip()
+        if turn:
+            body["turn"] = turn
     # --to-desk (send/reply), repeatable
     if command in ("send", "reply"):
         raw_desks = getattr(args, "to_desk", None)

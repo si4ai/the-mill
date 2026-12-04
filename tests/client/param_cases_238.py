@@ -72,6 +72,8 @@ KIND = {
     ("hold", "key"): "uncapped", ("drop", "key"): "uncapped",
     ("send", "to_desk"): "name", ("send", "body_file"): "name",
     ("send", "roster"): "name", ("send", "name"): "newname", ("send", "to"): "name",
+    ("send", "copy_desk"): "name", ("send", "turn"): "text",
+    ("reply", "turn"): "text",
     ("reply", "mail_id"): "id",
     ("reply", "to_desk"): "name", ("reply", "body_file"): "name",
     ("reply", "roster"): "name",

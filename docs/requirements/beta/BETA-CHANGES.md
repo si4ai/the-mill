@@ -344,3 +344,12 @@ No table, column or index changes. The parent-link column on the doing row waits
 | # | Was | Now | Why | Status |
 |---|-----|-----|-----|--------|
 | 1276a | a reply stores only the tree edge (`parent_id`); after `mill_body_replace` the reply still shows the new text | `mail.read_stamp DATETIME(6) NULL` after `body_updater_id`. `rpc._h_send` reads the stamp from the parent letter (`body_updated`, or `created` when never replaced); `mill_mail_insert` stores it. NULL unless the parent is a letter. A later replace copies that stamp to `activity_history.old_updated`, so the reply still resolves to the old text. Existing books: `migrate._ensure_mail_read_stamp` adds the nullable column once, before the mail procedures reload; old letters stay NULL | the reply should keep the text it answered; the column name is not an edge (no `parent` in the name; the tree already holds the link) | proposed |
+
+
+## card 1224 (room turn lease)
+
+The room is a hub the opener steers. Additive columns only; no drops and no change of meaning of existing columns.
+
+| # | Was | Now | Why | Status |
+|---|-----|-----|-----|--------|
+| 1224a | `mail_to` has `asked` (named vs copied) and no per-desk turn | `mail_to.turn_until DATETIME(6) NULL` and `mail_to.turn_end VARCHAR(12) NULL` after `asked`, plus `KEY idx_turn_until (turn_until)`. A live turn is `turn_until` set and `turn_end` NULL; `turn_end` is `answered`, `expired`, `superseded`, or `closed`. Existing books: `migrate._ensure_mail_to_turn` adds the columns and key once, after `_ensure_mail_to_asked`. Old rows stay NULL (no lease) | a named desk's turn is a lease on that letter, default 30m, at most 4h; expiry rings the opener once and the desk becomes a copy | proposed |

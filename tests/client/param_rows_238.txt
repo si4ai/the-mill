@@ -53,6 +53,8 @@ send to_desk
 send body_file
 send roster
 send name
+send copy_desk
+send turn
 send receipt
 send label
 send office
@@ -63,6 +65,7 @@ reply mail_id
 reply body_file
 reply to_desk
 reply roster
+reply turn
 reply receipt
 reply label
 reply office
