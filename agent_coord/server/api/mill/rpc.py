@@ -2234,9 +2234,8 @@ def _mail_thread_size_guard(
         _next(
             f"mail-thread: this read is {size} bytes ({letters} of {room_total} letters), "
             f"over the {MAIL_THREAD_REPLY_BYTES} byte reply limit; read the room in pages "
-            f"of {MAIL_THREAD_PAGE} short rows, or one letter whole with "
-            "mill mail-thread <id>",
-            f"mill mail-thread {handle} --room --page 1",
+            f"of {MAIL_THREAD_PAGE} short rows",
+            f"mill mail-thread {handle} --room --page 1 (one letter whole: mill mail-thread <id>)",
         )
     )
 

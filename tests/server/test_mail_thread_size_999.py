@@ -108,6 +108,8 @@ def test_whole_room_over_the_limit_is_refused_with_size_and_next_command(monkeyp
 def test_refused_full_read_does_not_move_the_read_cursor(monkeypatch):
     cursor: list[int] = []
     _patch(monkeypatch, cursor)
+    # a branch read of a 300-letter chain: every letter is on the branch
+    monkeypatch.setattr(rpc, "_mail_thread_pick", lambda nodes, mid, scope: [n["id"] for n in nodes])
     with pytest.raises(CoordError, match="over the"):
         _read({"scope": "full"})
     assert cursor == []
