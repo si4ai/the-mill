@@ -182,6 +182,12 @@ def mill_http_call(body: dict[str, Any]) -> Any:
             from agent_coord.client.seat import command
 
             return command(payload)
+        from agent_coord.client.seat.sock import env_endpoint
+
+        inherited = env_endpoint()
+        if inherited is not None and not inherited.get("ended"):
+            # Card 1448: an inherited or paired session needs no bearer; the secret is the pass.
+            return mill_ws_call(payload, token="", desk=who)
         key = mill_api_key(who)
         if not key:
             raise CoordError(SESSION_TOKEN_REQUIRED)
@@ -1137,6 +1143,7 @@ def _sit_mill_here(
         refuse=refuse,
         parent_gone=parent_gone,
         project=project,
+        run=list(getattr(args, "run", None) or []) or None,
     )
 
 
