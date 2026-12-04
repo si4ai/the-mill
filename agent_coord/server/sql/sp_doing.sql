@@ -82,16 +82,51 @@ CREATE PROCEDURE mill_doing_clear_live(
   IN p_cause VARCHAR(16)
 )
 BEGIN
-  INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role, join_key, meta)
-  SELECT 'doing', g.id, 'any', 'cleared', 'clear', g.desk_id, 'actor',
-         (SELECT l.join_key FROM transition l
-           WHERE l.activity_type = 'doing' AND l.activity_id = g.id AND l.join_key LIKE 'task:%'
-           ORDER BY l.id DESC LIMIT 1),
-         JSON_OBJECT('cause', p_cause, 'by', IFNULL(p_by, g.desk_id))
+  DECLARE v_ids JSON;
+  DECLARE v_id BIGINT UNSIGNED;
+  DECLARE v_i INT DEFAULT 0;
+  DECLARE v_n INT DEFAULT 0;
+  DECLARE v_lock BIGINT UNSIGNED;
+  DECLARE v_desk BIGINT UNSIGNED;
+  DECLARE v_jk VARCHAR(96);
+  DECLARE v_ok INT DEFAULT 0;
+  DECLARE v_bad INT DEFAULT 0;
+  SET @mill_edge_refused = 0;
+  SELECT JSON_ARRAYAGG(g.id) INTO v_ids
     FROM doing g
     JOIN activity a ON a.type = 'doing' AND a.id = g.id
-   WHERE g.desk_id = p_desk AND MILL_DOING_LIVE(g.id)
-   ORDER BY g.id;
+   WHERE g.desk_id = p_desk AND MILL_DOING_LIVE(g.id);
+  IF v_ids IS NOT NULL THEN
+    SET v_n = JSON_LENGTH(v_ids);
+    WHILE v_i < v_n DO
+      SET v_id = CAST(JSON_UNQUOTE(JSON_EXTRACT(v_ids, CONCAT('$[', v_i, ']'))) AS UNSIGNED);
+      IF v_id IS NOT NULL AND v_id <> 0 THEN
+        SELECT id, desk_id INTO v_lock, v_desk FROM doing WHERE id = v_id FOR UPDATE;
+        SELECT l.join_key INTO v_jk FROM transition l
+         WHERE l.activity_type = 'doing' AND l.activity_id = v_id AND l.join_key LIKE 'task:%'
+         ORDER BY l.id DESC LIMIT 1;
+        SAVEPOINT mill_edge;
+        BEGIN
+          DECLARE EXIT HANDLER FOR SQLEXCEPTION
+          BEGIN
+            ROLLBACK TO SAVEPOINT mill_edge;
+            SET @mill_edge_refused = IFNULL(@mill_edge_refused, 0) + 1;
+            SET v_bad = v_bad + 1;
+          END;
+          CALL mill_transition_put(
+            'doing', v_id, 'any', 'cleared', 'clear', v_desk, 'actor', v_jk,
+            JSON_OBJECT('cause', p_cause, 'by', IFNULL(p_by, v_desk)));
+          SET v_ok = v_ok + 1;
+        END;
+        RELEASE SAVEPOINT mill_edge;
+      END IF;
+      SET v_i = v_i + 1;
+    END WHILE;
+  END IF;
+  IF v_ok = 0 AND v_bad > 0 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'mill_transition_put: unknown (activity_type, from_state, to_state, reason)';
+  END IF;
 END //
 
 -- What desks are doing now: one row per listed desk (part desk), its heartbeat and how many doings it is

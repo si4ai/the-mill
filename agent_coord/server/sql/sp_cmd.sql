@@ -373,15 +373,18 @@ CREATE PROCEDURE cmd_push_put_back(
 )
 BEGIN
   DECLARE v_lock INT;
-  -- Lock order (card 1113): the wake row exclusive first, by primary key (type, id), as every wake
-  -- write does. The INSERT ... SELECT below reads it with a shared lock and the UPDATE then wants
-  -- it exclusive; two callers on one row deadlocked. A lookup by idx_id locks that index before
-  -- the primary key, the reverse of mill_push_take's scan by desk.
+  DECLARE v_state VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin;
+  DECLARE v_desk BIGINT UNSIGNED;
+  DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_state = NULL;
+  -- Lock order (card 1113): the wake row exclusive first, by primary key (type, id).
   SELECT COUNT(*) INTO v_lock FROM wake WHERE type = 'wake' AND id = p_push FOR UPDATE;
-  INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role)
-  SELECT 'wake', id, state, 'missed', 'wake_owed', desk_id, 'office'
+  SET v_state = NULL;
+  SELECT state, desk_id INTO v_state, v_desk
     FROM wake WHERE id = p_push AND type = 'wake' AND state = 'sent';
-  UPDATE wake SET state = 'missed', payload = p_payload WHERE id = p_push AND type = 'wake' AND state = 'sent';
+  IF v_state IS NOT NULL THEN
+    CALL mill_transition_put('wake', p_push, v_state, 'missed', 'wake_owed', v_desk, 'office', NULL, NULL);
+    UPDATE wake SET state = 'missed', payload = p_payload WHERE id = p_push AND type = 'wake' AND state = 'sent';
+  END IF;
   SELECT ROW_COUNT() AS marked;
 END //
 
@@ -393,18 +396,30 @@ CREATE PROCEDURE cmd_push_mark(
 )
 BEGIN
   DECLARE v_lock INT;
-  -- Lock order (card 1113): the wake row exclusive before the shared copy into transition.
+  DECLARE v_state VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin;
+  DECLARE v_desk BIGINT UNSIGNED;
+  DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_state = NULL;
+  -- Lock order (card 1113): the wake row exclusive before the transition write.
+  -- card 1099: AND state <> p_outcome on the copy and the UPDATE, so a mark of
+  -- missed on a row already missed is a no-op (that tuple is not an allowed edge).
   SELECT COUNT(*) INTO v_lock FROM wake WHERE type = 'wake' AND id = p_push FOR UPDATE;
-  INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role)
-  SELECT 'wake', id, state, p_outcome,
-         CASE p_outcome
-           WHEN 'sent' THEN 'wake_sent'
-           WHEN 'missed' THEN 'wake_owed'
-           ELSE 'wake_fail'
-         END,
-         desk_id, 'office'
-    FROM wake WHERE id = p_push AND type = 'wake' AND state IN ('queued', 'missed');
-  UPDATE wake SET state = p_outcome WHERE id = p_push AND type = 'wake' AND state IN ('queued', 'missed');
+  SET v_state = NULL;
+  SELECT state, desk_id INTO v_state, v_desk
+    FROM wake WHERE id = p_push AND type = 'wake'
+      AND state IN ('queued', 'missed') AND state <> p_outcome;
+  IF v_state IS NOT NULL THEN
+    CALL mill_transition_put(
+      'wake', p_push, v_state, p_outcome,
+      CASE p_outcome
+        WHEN 'sent' THEN 'wake_sent'
+        WHEN 'missed' THEN 'wake_owed'
+        ELSE 'wake_fail'
+      END,
+      v_desk, 'office', NULL, NULL);
+    UPDATE wake SET state = p_outcome
+     WHERE id = p_push AND type = 'wake'
+       AND state IN ('queued', 'missed') AND state <> p_outcome;
+  END IF;
   SELECT ROW_COUNT() AS marked;
 END //
 
@@ -415,22 +430,56 @@ CREATE PROCEDURE cmd_push_sent(
 )
 BEGIN
   DECLARE v_lock INT;
-  -- Lock order (card 1113): this desk's named wake rows exclusive, by primary key (type, id),
-  -- before the shared copy into transition.
-  SELECT COUNT(*) INTO v_lock FROM wake p
-    JOIN JSON_TABLE(p_ids, '$[*]' COLUMNS (id BIGINT UNSIGNED PATH '$')) j ON p.type = 'wake' AND p.id = j.id
-   WHERE p.desk_id = p_desk FOR UPDATE OF p;
-  -- card 1022: hand-back marks taken; rows stay; write transition (F-transition-table)
-  INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role)
-  SELECT 'wake', p.id, p.state, 'taken', 'wake_deliver', p.desk_id, 'office'
+  DECLARE v_wakes JSON;
+  DECLARE v_wid BIGINT UNSIGNED;
+  DECLARE v_i INT DEFAULT 0;
+  DECLARE v_n INT DEFAULT 0;
+  DECLARE v_ok INT DEFAULT 0;
+  DECLARE v_bad INT DEFAULT 0;
+  DECLARE v_state VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin;
+  DECLARE v_desk BIGINT UNSIGNED;
+  -- card 1099: find ids with a plain read (no JOIN JSON_TABLE lock), then lock each
+  -- wake by primary key, CALL mill_transition_put, and update that row.
+  SET @mill_edge_refused = 0;
+  SELECT JSON_ARRAYAGG(p.id) INTO v_wakes
     FROM wake p
     JOIN JSON_TABLE(p_ids, '$[*]' COLUMNS (id BIGINT UNSIGNED PATH '$')) j ON j.id = p.id
    WHERE p.desk_id = p_desk AND p.type = 'wake' AND p.state <> 'taken';
-  UPDATE wake p
-    JOIN JSON_TABLE(p_ids, '$[*]' COLUMNS (id BIGINT UNSIGNED PATH '$')) j ON j.id = p.id
-     SET p.state = 'taken'
-   WHERE p.desk_id = p_desk AND p.type = 'wake' AND p.state <> 'taken';
-  SELECT ROW_COUNT() AS sent;
+  IF v_wakes IS NOT NULL THEN
+    SET v_n = JSON_LENGTH(v_wakes);
+    WHILE v_i < v_n DO
+      SET v_wid = CAST(JSON_UNQUOTE(JSON_EXTRACT(v_wakes, CONCAT('$[', v_i, ']'))) AS UNSIGNED);
+      IF v_wid IS NOT NULL AND v_wid <> 0 THEN
+        SELECT id INTO v_lock FROM wake WHERE type = 'wake' AND id = v_wid FOR UPDATE;
+        SET v_state = NULL;
+        SELECT state, desk_id INTO v_state, v_desk
+          FROM wake WHERE type = 'wake' AND id = v_wid AND desk_id = p_desk AND state <> 'taken';
+        IF v_state IS NOT NULL THEN
+          SAVEPOINT mill_edge;
+          BEGIN
+            DECLARE EXIT HANDLER FOR SQLEXCEPTION
+            BEGIN
+              ROLLBACK TO SAVEPOINT mill_edge;
+              SET @mill_edge_refused = IFNULL(@mill_edge_refused, 0) + 1;
+              SET v_bad = v_bad + 1;
+            END;
+            CALL mill_transition_put(
+              'wake', v_wid, v_state, 'taken', 'wake_deliver', v_desk, 'office', NULL, NULL);
+            UPDATE wake SET state = 'taken'
+             WHERE type = 'wake' AND id = v_wid AND state <> 'taken';
+            SET v_ok = v_ok + 1;
+          END;
+          RELEASE SAVEPOINT mill_edge;
+        END IF;
+      END IF;
+      SET v_i = v_i + 1;
+    END WHILE;
+  END IF;
+  IF v_ok = 0 AND v_bad > 0 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'mill_transition_put: unknown (activity_type, from_state, to_state, reason)';
+  END IF;
+  SELECT v_ok AS sent;
 END //
 
 -- Today only (0.8.0 reads letter_to.read_at): a desk's read cursor on one tree.

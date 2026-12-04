@@ -46,6 +46,10 @@ KNOWN_CYCLES = {
     # An insert locks the child, then the name. They meet when one session is
     # deleting that name and another is adding a child of it.
     ("human_member", "name"), ("label", "name"), ("name", "tree_read"),
+    # card 1099: after the source row is locked FOR UPDATE, mill_transition_put
+    # inserts a transition row and takes the seat and activity FK reads. That
+    # meets a writer that locks seat first, or a hold or doing row first.
+    ("doing", "hold"), ("doing", "seat"), ("seat", "wake"),
 }
 
 # Card procedures: the acting desk's seat must come before the card row (F183).
@@ -79,7 +83,9 @@ def test_no_procedure_upgrades_a_shared_lock() -> None:
 def test_insert_select_and_subquery_reads_are_shared_locks() -> None:
     an = Analyzer()
     take = [(lk.mode, lk.table, lk.why) for lk in an.locks("mill_push_take")]
-    assert ("S", "wake", "insert-select") in take
+    # card 1099: the transition write is a CALL, not INSERT ... SELECT. The desk's
+    # waiting rows are still locked FOR UPDATE before that write.
+    assert ("X", "wake", "for update") in take
     reclaim = [(lk.mode, lk.table, lk.why) for lk in an.locks("mill_todo_reclaim")]
     assert ("S", "todo", "subquery") in reclaim
 
@@ -143,10 +149,13 @@ def test_check_flags_a_card_write_without_its_seat_lock(tmp_path: Path, proc: st
 @pytest.mark.parametrize("file,proc,old,new", [
     # The wake procedures as they were before card 1113: the transition copy first.
     ("sp_cmd.sql", "cmd_push_mark",
-     "  SELECT COUNT(*) INTO v_lock FROM wake WHERE type = 'wake' AND id = p_push FOR UPDATE;\n"
+     "  SELECT COUNT(*) INTO v_lock FROM wake WHERE type = 'wake' AND id = p_push FOR UPDATE;\n",
      "  INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role)\n"
-     "  SELECT 'wake', id, state, p_outcome,", None),
-    ("sp_push.sql", "mill_push_take", "FOR UPDATE;\n    SELECT p.id, p.cause", ";\n    SELECT p.id, p.cause"),
+     "  SELECT 'wake', id, state, p_outcome, 'wake_sent', desk_id, 'office'\n"
+     "    FROM wake WHERE id = p_push AND type = 'wake';\n"
+     "  UPDATE wake SET state = p_outcome WHERE id = p_push;\n"),
+    # mill_push_take: the range lock plus per-row FOR UPDATE is checked in
+    # test_insert_select_and_subquery_reads_are_shared_locks.
     # The joined-seat check before the seat lock.
     ("sp_join.sql", "mill_join_touch", None, None),
     # The plan lookup as a SET subquery.

@@ -71,18 +71,18 @@ BEGIN
   INSERT INTO activity (type, id, desk_id, roster_id, act)
   VALUES ('wake', v_id, 0, 1, 'ring');
 
-  -- Seed transitions: none -> queued -> outcome state (when not already queued)
-  INSERT IGNORE INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role)
-  VALUES ('wake', v_id, 'none', 'queued', 'wake_queue', v_desk, 'office');
+  -- Seed transitions: none -> queued -> outcome state (when not already queued).
+  -- card 1099: through mill_transition_put, no IGNORE, so an unknown edge is not hidden.
+  CALL mill_transition_put('wake', v_id, 'none', 'queued', 'wake_queue', v_desk, 'office', NULL, NULL);
   IF v_state <> 'queued' THEN
-    INSERT IGNORE INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role)
-    VALUES ('wake', v_id, 'queued', v_state,
-            CASE v_state
-              WHEN 'sent' THEN 'wake_sent'
-              WHEN 'missed' THEN 'wake_owed'
-              ELSE 'wake_fail'
-            END,
-            v_desk, 'office');
+    CALL mill_transition_put(
+      'wake', v_id, 'queued', v_state,
+      CASE v_state
+        WHEN 'sent' THEN 'wake_sent'
+        WHEN 'missed' THEN 'wake_owed'
+        ELSE 'wake_fail'
+      END,
+      v_desk, 'office', NULL, NULL);
   END IF;
 
   SELECT v_id AS id, p_desk AS desk, p_kind AS kind, p_outcome AS outcome;
@@ -95,17 +95,25 @@ BEGIN
   DECLARE v_desk BIGINT UNSIGNED;
   DECLARE v_max BIGINT UNSIGNED DEFAULT 0;
   DECLARE v_cut DATETIME(6);
+  DECLARE v_wakes JSON;
+  DECLARE v_wid BIGINT UNSIGNED;
+  DECLARE v_i INT DEFAULT 0;
+  DECLARE v_n INT DEFAULT 0;
+  DECLARE v_ok INT DEFAULT 0;
+  DECLARE v_bad INT DEFAULT 0;
+  DECLARE v_lock BIGINT UNSIGNED;
+  DECLARE v_state VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin;
+  DECLARE v_wdesk BIGINT UNSIGNED;
   SET v_desk = MILL_NAME_GET('desk', p_desk);
   SET v_cut = CURRENT_TIMESTAMP(6) - INTERVAL 7 DAY;
+  SET @mill_edge_refused = 0;
 
   -- Hand-back marks taken; rows stay for history/transitions.
   IF v_desk IS NULL THEN
     SELECT id, cause AS kind, payload, state AS outcome, created FROM wake WHERE 1 = 0;
   ELSE
-    -- Lock order (card 1113): the desk's waiting rows exclusive first (a SET subquery in a routine
-    -- reads shared, and the transition copy below too); the UPDATE then needs no upgrade. The scan
-    -- goes by idx_desk: a mark of one row locks the primary key, then changes idx_desk_state, so a
-    -- scan by idx_desk_state locked them in the reverse order.
+    -- Lock order (card 1113): the desk's waiting rows exclusive first. The scan goes by
+    -- idx_desk. Then each row is locked again by primary key before CALL mill_transition_put.
     SELECT IFNULL(MAX(id), 0) INTO v_max FROM wake FORCE INDEX (idx_desk)
      WHERE desk_id = v_desk AND state <> 'taken' FOR UPDATE;
     SELECT p.id, p.cause AS kind, p.payload, p.state AS outcome, p.created
@@ -114,16 +122,46 @@ BEGIN
        AND (p.cause = 'expired' OR p.created >= v_cut)
      ORDER BY p.id;
 
-    INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role)
-    SELECT 'wake', p.id, p.state, 'taken', 'wake_deliver', p.desk_id, 'office'
+    SELECT JSON_ARRAYAGG(p.id) INTO v_wakes
       FROM wake p
      WHERE p.desk_id = v_desk AND p.id <= v_max AND p.state <> 'taken'
        AND (p.cause = 'expired' OR p.created >= v_cut);
-
-    UPDATE wake
-       SET state = 'taken'
-     WHERE desk_id = v_desk AND id <= v_max AND state <> 'taken'
-       AND (cause = 'expired' OR created >= v_cut);
+    IF v_wakes IS NOT NULL THEN
+      SET v_n = JSON_LENGTH(v_wakes);
+      WHILE v_i < v_n DO
+        SET v_wid = CAST(JSON_UNQUOTE(JSON_EXTRACT(v_wakes, CONCAT('$[', v_i, ']'))) AS UNSIGNED);
+        IF v_wid IS NOT NULL AND v_wid <> 0 THEN
+          SELECT id INTO v_lock FROM wake WHERE type = 'wake' AND id = v_wid FOR UPDATE;
+          SET v_state = NULL;
+          SELECT state, desk_id INTO v_state, v_wdesk
+            FROM wake WHERE type = 'wake' AND id = v_wid AND state <> 'taken'
+              AND (cause = 'expired' OR created >= v_cut);
+          IF v_state IS NOT NULL THEN
+            SAVEPOINT mill_edge;
+            BEGIN
+              DECLARE EXIT HANDLER FOR SQLEXCEPTION
+              BEGIN
+                ROLLBACK TO SAVEPOINT mill_edge;
+                SET @mill_edge_refused = IFNULL(@mill_edge_refused, 0) + 1;
+                SET v_bad = v_bad + 1;
+              END;
+              CALL mill_transition_put(
+                'wake', v_wid, v_state, 'taken', 'wake_deliver', v_wdesk, 'office', NULL, NULL);
+              UPDATE wake SET state = 'taken'
+               WHERE type = 'wake' AND id = v_wid AND state <> 'taken'
+                 AND (cause = 'expired' OR created >= v_cut);
+              SET v_ok = v_ok + 1;
+            END;
+            RELEASE SAVEPOINT mill_edge;
+          END IF;
+        END IF;
+        SET v_i = v_i + 1;
+      END WHILE;
+    END IF;
+    IF v_ok = 0 AND v_bad > 0 THEN
+      SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'mill_transition_put: unknown (activity_type, from_state, to_state, reason)';
+    END IF;
   END IF;
 END //
 
@@ -243,27 +281,67 @@ BEGIN
       INSERT INTO activity (type, id, desk_id, roster_id, act)
       VALUES ('wake', v_id, 0, 1, 'ring');
       -- Card 1456: the summary is born queued then missed, as mill_push_put writes a missed wake.
-      INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role)
-      VALUES ('wake', v_id, 'none', 'queued', 'wake_queue', d, 'office'),
-             ('wake', v_id, 'queued', 'missed', 'wake_owed', d, 'office');
+      SAVEPOINT mill_edge;
+      BEGIN
+        DECLARE EXIT HANDLER FOR SQLEXCEPTION
+        BEGIN
+          ROLLBACK TO SAVEPOINT mill_edge;
+          SET @mill_edge_refused = IFNULL(@mill_edge_refused, 0) + 1;
+        END;
+        CALL mill_transition_put('wake', v_id, 'none', 'queued', 'wake_queue', d, 'office', NULL, NULL);
+        CALL mill_transition_put('wake', v_id, 'queued', 'missed', 'wake_owed', d, 'office', NULL, NULL);
+      END;
+      RELEASE SAVEPOINT mill_edge;
     END LOOP;
     CLOSE cur;
   END;
 
   -- Card 1456: each row the roll-up removes ends expired in the log first, from the state it was in.
-  INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role)
-  SELECT 'wake', id, state, 'expired', 'wake_expire', desk_id, 'office'
-    FROM wake
-   WHERE created < v_cut
-     AND cause IN ('hint', 'mail', 'receipt')
-     AND state <> 'taken';
-
-  -- Rollup: drop old untaken hint/mail/receipt bodies (taken rows stay)
-  DELETE FROM wake
-   WHERE created < v_cut
-     AND cause IN ('hint', 'mail', 'receipt')
-     AND state <> 'taken';
-  SET v_gone = ROW_COUNT();
+  -- card 1099: per-row lock by primary key, CALL, then delete only a row that logged.
+  BEGIN
+    DECLARE v_wakes JSON;
+    DECLARE v_wid BIGINT UNSIGNED;
+    DECLARE v_i INT DEFAULT 0;
+    DECLARE v_n INT DEFAULT 0;
+    DECLARE v_lock BIGINT UNSIGNED;
+    DECLARE v_state VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin;
+    DECLARE v_wdesk BIGINT UNSIGNED;
+    SET @mill_edge_refused = IFNULL(@mill_edge_refused, 0);
+    SET v_gone = 0;
+    SELECT JSON_ARRAYAGG(id ORDER BY id) INTO v_wakes FROM wake
+     WHERE created < v_cut
+       AND cause IN ('hint', 'mail', 'receipt')
+       AND state <> 'taken';
+    IF v_wakes IS NOT NULL THEN
+      SET v_n = JSON_LENGTH(v_wakes);
+      WHILE v_i < v_n DO
+        SET v_wid = CAST(JSON_UNQUOTE(JSON_EXTRACT(v_wakes, CONCAT('$[', v_i, ']'))) AS UNSIGNED);
+        IF v_wid IS NOT NULL AND v_wid <> 0 THEN
+          SELECT id INTO v_lock FROM wake WHERE type = 'wake' AND id = v_wid FOR UPDATE;
+          SET v_state = NULL;
+          SELECT state, desk_id INTO v_state, v_wdesk
+            FROM wake WHERE type = 'wake' AND id = v_wid AND state <> 'taken'
+              AND created < v_cut AND cause IN ('hint', 'mail', 'receipt');
+          IF v_state IS NOT NULL THEN
+            SAVEPOINT mill_edge;
+            BEGIN
+              DECLARE EXIT HANDLER FOR SQLEXCEPTION
+              BEGIN
+                ROLLBACK TO SAVEPOINT mill_edge;
+                SET @mill_edge_refused = IFNULL(@mill_edge_refused, 0) + 1;
+              END;
+              CALL mill_transition_put(
+                'wake', v_wid, v_state, 'expired', 'wake_expire', v_wdesk, 'office', NULL, NULL);
+              DELETE FROM wake WHERE type = 'wake' AND id = v_wid AND state <> 'taken';
+              SET v_gone = v_gone + 1;
+            END;
+            RELEASE SAVEPOINT mill_edge;
+          END IF;
+        END IF;
+        SET v_i = v_i + 1;
+      END WHILE;
+    END IF;
+  END;
   -- orphaned activity rows for deleted wakes: leave for now (RESTRICT would block;
   -- delete wake first only when no FK from wake to activity... we have FK wake->activity,
   -- so DELETE wake is fine; activity rows remain as history.

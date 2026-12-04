@@ -220,13 +220,47 @@ CREATE PROCEDURE mill_hold_free_transition(
   IN p_by   BIGINT UNSIGNED
 )
 BEGIN
-  INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role, join_key, meta)
-  SELECT 'hold', h.id, 'held', 'free', IF(p_by <=> p_desk OR p_by IS NULL, 'hold_drop', 'hold_force'), p_desk,
-         'holder', CONCAT('hold:', h.id, ':', p_desk),
-         IF(p_by <=> p_desk OR p_by IS NULL, NULL, JSON_OBJECT('by', p_by))
-    FROM hold h
-   WHERE h.desk_id = p_desk
-   ORDER BY h.id;
+  DECLARE v_ids JSON;
+  DECLARE v_id BIGINT UNSIGNED;
+  DECLARE v_i INT DEFAULT 0;
+  DECLARE v_n INT DEFAULT 0;
+  DECLARE v_lock BIGINT UNSIGNED;
+  DECLARE v_ok INT DEFAULT 0;
+  DECLARE v_bad INT DEFAULT 0;
+  DECLARE v_reason VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin;
+  DECLARE v_meta JSON;
+  SET @mill_edge_refused = 0;
+  SET v_reason = IF(p_by <=> p_desk OR p_by IS NULL, 'hold_drop', 'hold_force');
+  SET v_meta = IF(p_by <=> p_desk OR p_by IS NULL, NULL, JSON_OBJECT('by', p_by));
+  SELECT JSON_ARRAYAGG(h.id) INTO v_ids FROM hold h WHERE h.desk_id = p_desk;
+  IF v_ids IS NOT NULL THEN
+    SET v_n = JSON_LENGTH(v_ids);
+    WHILE v_i < v_n DO
+      SET v_id = CAST(JSON_UNQUOTE(JSON_EXTRACT(v_ids, CONCAT('$[', v_i, ']'))) AS UNSIGNED);
+      IF v_id IS NOT NULL AND v_id <> 0 THEN
+        SELECT id INTO v_lock FROM hold WHERE id = v_id FOR UPDATE;
+        SAVEPOINT mill_edge;
+        BEGIN
+          DECLARE EXIT HANDLER FOR SQLEXCEPTION
+          BEGIN
+            ROLLBACK TO SAVEPOINT mill_edge;
+            SET @mill_edge_refused = IFNULL(@mill_edge_refused, 0) + 1;
+            SET v_bad = v_bad + 1;
+          END;
+          CALL mill_transition_put(
+            'hold', v_id, 'held', 'free', v_reason, p_desk, 'holder',
+            CONCAT('hold:', v_id, ':', p_desk), v_meta);
+          SET v_ok = v_ok + 1;
+        END;
+        RELEASE SAVEPOINT mill_edge;
+      END IF;
+      SET v_i = v_i + 1;
+    END WHILE;
+  END IF;
+  IF v_ok = 0 AND v_bad > 0 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'mill_transition_put: unknown (activity_type, from_state, to_state, reason)';
+  END IF;
 END //
 
 CREATE PROCEDURE mill_hold_release_desk(

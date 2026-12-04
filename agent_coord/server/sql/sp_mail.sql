@@ -306,6 +306,8 @@ BEGIN
   DECLARE v_wid BIGINT UNSIGNED;
   DECLARE v_i INT DEFAULT 0;
   DECLARE v_n INT DEFAULT 0;
+  DECLARE v_wstate VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin;
+  DECLARE v_wdesk BIGINT UNSIGNED;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     ROLLBACK;
@@ -335,6 +337,7 @@ BEGIN
   -- and take next-key locks on other desks' rows; the plan flips with row counts and stats.
   -- Find by cause/cause_id (idx_cause_id) with a plain read, then lock, copy, and update
   -- each row only by primary key (type, id).
+  SET @mill_edge_refused = 0;
   SELECT JSON_ARRAYAGG(id) INTO v_wakes FROM wake
    WHERE cause IN ('mail', 'receipt')
      AND cause_id = p_id
@@ -346,11 +349,24 @@ BEGIN
       SET v_wid = CAST(JSON_UNQUOTE(JSON_EXTRACT(v_wakes, CONCAT('$[', v_i, ']'))) AS UNSIGNED);
       IF v_wid IS NOT NULL AND v_wid <> 0 THEN
         SELECT id INTO v_lock FROM wake WHERE type = 'wake' AND id = v_wid FOR UPDATE;
-        INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role)
-        SELECT 'wake', id, state, 'taken', 'wake_deliver', desk_id, 'office'
+        SET v_wstate = NULL;
+        SELECT state, desk_id INTO v_wstate, v_wdesk
           FROM wake WHERE type = 'wake' AND id = v_wid AND state <> 'taken';
-        UPDATE wake SET state = 'taken'
-         WHERE type = 'wake' AND id = v_wid AND state <> 'taken';
+        IF v_wstate IS NOT NULL THEN
+          SAVEPOINT mill_edge;
+          BEGIN
+            DECLARE EXIT HANDLER FOR SQLEXCEPTION
+            BEGIN
+              ROLLBACK TO SAVEPOINT mill_edge;
+              SET @mill_edge_refused = IFNULL(@mill_edge_refused, 0) + 1;
+            END;
+            CALL mill_transition_put(
+              'wake', v_wid, v_wstate, 'taken', 'wake_deliver', v_wdesk, 'office', NULL, NULL);
+            UPDATE wake SET state = 'taken'
+             WHERE type = 'wake' AND id = v_wid AND state <> 'taken';
+          END;
+          RELEASE SAVEPOINT mill_edge;
+        END IF;
       END IF;
       SET v_i = v_i + 1;
     END WHILE;
