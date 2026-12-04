@@ -1,8 +1,8 @@
 # Activity states
 
-One state diagram per activity type, and one table row per transition, read from the code on main (0.7.19). File:line refs below are v0.7.19 coordinates pending a refresh against 0.8.0 (act, move rows, doing.evidence). A cold desk can walk every row: run the command, then run the check and compare.
+One state diagram per activity type (every arrow ends in `[reason]`, the `transition.reason` it writes), and one table row per transition, read from the code on main (0.7.19). File:line refs below are v0.7.19 coordinates pending a refresh against 0.8.0 (act, move rows, doing.evidence). A cold desk can walk every row: run the command, then run the check and compare.
 
-The six types are the `activity.type` enum at `agent_coord/server/sql/tables.sql:46`: `mail`, `todo`, `doing`, `hold`, `score`. The headings use those spellings. Where the CLI word differs, the section says so once.
+The six types are the `activity.type` enum at `agent_coord/server/sql/tables.sql:46`: `mail`, `todo`, `doing`, `hold`, `score`, `wake`. The headings use those spellings. Where the CLI word differs, the section says so once.
 
 Paths are from the repo root. `rpc.py` is `agent_coord/server/api/mill/rpc.py`; SQL files are in `agent_coord/server/sql/`. A line number points at the procedure or the branch that makes the move. "Gap" marks a place where the code has no path, or does something a desk would not expect. Gaps are reported, not fixed here.
 
@@ -12,22 +12,22 @@ Related: [states.md](states.md) (desk loop, todo lifecycle, retire), [activity.m
 
 ## mail
 
-A letter has two layers. The letter row (`mail`) is live until deleted. Each recipient has its own `mail_to` row: unread while `opened` is NULL, handled once it is stamped. Handled is the only read state; inbox lists the unread rows.
+A letter has two layers. The letter row (`mail`) is live until deleted. Each recipient has its own `mail_to` row: unread while `opened` is NULL, handled once it is stamped. Handled is the only read state; inbox lists the unread rows. `tests/server/test_transition_diagrams_1454.py` keeps every diagram arrow equal to `ALLOWED_TRANSITIONS`. A desk added to a letter under the node arrives already handled and writes no row (no edge covers it).
 
 ```mermaid
 stateDiagram-v2
-  state "letter" as L {
-    [*] --> Live: send or reply
-    Live --> Deleted: mill_mail_delete (no CLI path)
-  }
-  state "mail_to row, per recipient" as T {
-    [*] --> Unread: send, reply, add mail
-    [*] --> Handled: add mail (letters under the node)
-    Unread --> Handled: mark, reply, mail-thread whole read
-    Handled --> Handled: mark or reply again (re-stamp)
-    Unread --> Removed: remove mail
-    Handled --> Removed: remove mail
-  }
+  %% transitions: mail
+  [*] --> live: send or reply [send_or_queue]
+  [*] --> unread: send, reply, add mail [send_or_queue, add_recipient]
+  live --> delivered: the letter reached its desks [delivered]
+  delivered --> woken: a desk woke on it [woken]
+  unread --> handled: mark, whole mail-thread read [mark, thread_read]
+  handled --> handled: mark again [mark]
+  handled --> unread: replace-body clears the read mark [body_replace]
+  unread --> answered: reply before mark [answered]
+  handled --> answered: reply to a letter already read [answered]
+  unread --> removed: remove mail [remove_recipient]
+  handled --> removed: remove mail [remove_recipient]
 ```
 
 | # | From | To | Command | Code | Check |
@@ -62,27 +62,22 @@ A card has one status from the `todo.status` enum (`tables.sql:172`): `parked`, 
 
 ```mermaid
 stateDiagram-v2
-  [*] --> open: create todo
-  [*] --> parked: create todo --status parked
-  parked --> open: unpark (needs a plan parent)
-  open --> claimed: claim / assign
-  claimed --> claimed: claim --take-over
-  claimed --> open: unclaim
-  claimed --> shipped: pass
-  shipped --> done: pass --done
-  done --> shipped: pass --back
-  shipped --> claimed: pass --back (has volunteer)
-  shipped --> open: pass --back (no volunteer)
-  open --> Retired: retire todo
-  parked --> Retired: retire todo
-  claimed --> Retired: retire todo
-  shipped --> Retired: retire todo
-  done --> Retired: retire todo
-  Retired --> open: reclaim todo (status it had)
-  Retired --> parked: reclaim todo (status it had)
-  Retired --> claimed: reclaim todo (status it had)
-  Retired --> shipped: reclaim todo (status it had)
-  Retired --> done: reclaim todo (status it had)
+  %% transitions: todo
+  [*] --> open: create todo [create]
+  [*] --> parked: create todo --status parked [create_parked]
+  parked --> open: unpark (needs a plan parent) [unpark]
+  open --> claimed: claim, assign [claim, assign]
+  claimed --> claimed: claim --take-over [take_over]
+  claimed --> open: unclaim [unclaim]
+  claimed --> shipped: pass [pass_ship]
+  shipped --> done: pass --done [pass_done]
+  done --> shipped: pass --back [pass_back]
+  shipped --> claimed: pass --back (has volunteer) [pass_back]
+  shipped --> open: pass --back (no volunteer) [pass_back]
+  any --> retired: retire todo, from any status [retire]
+  retired --> prior: reclaim todo (back to the status it had) [reclaim]
+  any --> same: rename [rename]
+  live --> deleted: probe-delete, test fixtures only [delete_probe]
 ```
 
 | # | From | To | Command | Code | Check |
@@ -131,25 +126,21 @@ Two layers. The seat (table `seat`, one row per desk) is not an activity; it hol
 
 ```mermaid
 stateDiagram-v2
-  state "seat" as S {
-    [*] --> Seated: join
-    Seated --> Seated: connect (bump, no new row)
-    Seated --> Reset: reset seat / retire desk
-    Reset --> Seated: join again
-  }
-  state "one tw run" as D {
-    [*] --> Active: tw start
-    Active --> Waiting: tw stall
-    Waiting --> Active: tw resume
-    Active --> Finished: tw exit
-    Waiting --> Finished: tw exit
-    Active --> Failed: tw crash / non-zero exit
-    Waiting --> Failed: tw crash / non-zero exit
-    Active --> Stale: swept at the task cap
-    Waiting --> Stale: swept at the task cap
-    Active --> Cleared: reset seat / retire desk / clock-out
-    Waiting --> Cleared: reset seat / retire desk / clock-out
-  }
+  %% transitions: doing
+  seated --> connected: mill connect, first socket [connect]
+  connected --> seated: last socket gone [disconnect]
+  idle --> active: tw start [tw_start]
+  active --> waiting: tw stall [tw_wait]
+  waiting --> active: tw resume [tw_resume]
+  active --> active: tw call [tw_call]
+  waiting --> waiting: tw call [tw_call]
+  active --> finished: tw exit [tw_finished]
+  waiting --> finished: tw exit [tw_finished]
+  active --> failed: tw crash, non-zero exit [tw_failed]
+  waiting --> failed: tw crash, non-zero exit [tw_failed]
+  active --> stale: swept at the task cap [tw_stale]
+  waiting --> stale: swept at the task cap [tw_stale]
+  any --> cleared: reset seat, retire desk, clock-out [clear]
 ```
 
 | # | From | To | Command | Code | Check |
@@ -169,7 +160,7 @@ stateDiagram-v2
 
 Alive or stale in `mill connected` comes from the seat row's age (15 minutes).
 
-The focus edges D4 to D10 (`doing_put`, `doing_newer`, `doing_wait`, `finish_*`, `wait_cycle`) were allowed edges with no writer after card 1207; card 1454 dropped them from `transition_edge`. The connect rows (D2/D3) sit on their own anchor, `activity('doing', 10^15 + desk id)` (`connect_activity.anchor_id`), so they never land on a tw run's trail; `apply_1207` moves rows an older book wrote on `activity('doing', desk id)`.
+The focus edges D4 to D10 (`doing_put`, `doing_newer`, `doing_wait`, `finish_*`, `wait_cycle`) were allowed edges with no writer after card 1207; card 1454 dropped them from `transition_edge`. D1 (join) and D11 (reset) write no transition row either: the reset ends live runs through `clear`. The connect rows (D2/D3) sit on their own anchor, `activity('doing', 10^15 + desk id)` (`connect_activity.anchor_id`), so they never land on a tw run's trail; `apply_1207` moves rows an older book wrote on `activity('doing', desk id)`.
 
 Refused, nothing changed:
 
@@ -188,11 +179,12 @@ A hold row is one per resource name (`tables.sql:253`, unique `resource_id`). He
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Held: hold NAME (new name)
-  Free --> Held: hold NAME
-  Held --> Held: hold NAME by the holder (refresh)
-  Held --> Free: drop NAME by the holder
-  Held --> Free: reset seat / retire desk of the holder
+  %% transitions: hold
+  no_row --> held: hold NAME (new name) [hold_grant]
+  free --> held: hold NAME [hold_grant]
+  held --> held: hold NAME by the holder, or with the key (hand-off) [hold_refresh]
+  held --> free: drop NAME by a desk with the key, reset seat, retire desk [hold_drop, hold_force]
+  any --> refused: hold NAME another desk holds [hold_refuse]
 ```
 
 | # | From | To | Command | Code | Check |
@@ -219,15 +211,15 @@ A score is a definition row (`score`) plus a series of points (`score_point`). A
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Live: score R NAME V
-  [*] --> Defined: score R NAME --target T
-  Defined --> Live: score R NAME V
-  Live --> Live: score R NAME V (trend new, improving, flat, worse, met)
-  Live --> Live: score R NAME --target T
-  Defined --> Retired: retire score
-  Live --> Retired: retire score
-  Retired --> Live: score R NAME V
-  Retired --> Defined: score R NAME --target T (no points yet)
+  %% transitions: score
+  [*] --> live: score R NAME V [score_point]
+  [*] --> defined: score R NAME --target T [score_define]
+  defined --> live: score R NAME V [score_point]
+  live --> live: score R NAME V, or a new target [score_point, score_retarget]
+  defined --> retired: retire score [score_retire]
+  live --> retired: retire score [score_retire]
+  retired --> live: score R NAME V [score_revive]
+  retired --> defined: score R NAME --target T, no points yet [score_revive]
 ```
 
 | # | From | To | Command | Code | Check |
@@ -255,6 +247,38 @@ Gaps:
 - Retire is not final: the next point or target brings the score back (S6).
 - With one point, `trend` reads `new` even when `gap` is `met` (`score_series.py:67` returns before the met check), so a desk that stops on `met` does not stop after a first point that meets the target.
 - No command deletes a score (S7). If `mill_score_delete` runs, the score row, its points and its labels stay; only `activity.deleted` is stamped and the watchers go.
+
+## wake
+
+A wake is one push to a desk: a row of kind `wake` that goes queued, sent or missed, then taken when the desk takes it (`mill_push_take`). A webhook failure goes to error, and a retry arms `retry_armed`. A lease (`ring` to `lease_live`) is the one woken run at a time. The 7-day roll-up ends each untaken row as expired. The edges are the `ALLOWED_TRANSITIONS` rows commented Q1 to Q13 and W3c to W12b in `transition_enums.py`; the model-only wake states (push_pending, unread_owed, sitting, drained and the rest) were dropped by card 1454.
+
+```mermaid
+stateDiagram-v2
+  %% transitions: wake
+  [*] --> queued: a hint, mail or receipt is queued [wake_queue]
+  queued --> sent: the POST succeeded [wake_sent]
+  missed --> sent: the POST succeeded later [wake_sent]
+  queued --> missed: nothing was listening [wake_owed]
+  sent --> missed: put back [wake_owed]
+  queued --> error: the POST failed [wake_fail]
+  missed --> error: the POST failed [wake_fail]
+  error --> retry_armed: a retry is armed [wake_retry]
+  queued --> taken: the desk took it [wake_deliver]
+  sent --> taken: the desk took it [wake_deliver]
+  missed --> taken: the desk took it [wake_deliver]
+  error --> taken: the desk took it [wake_deliver]
+  retry_armed --> taken: the desk took it [wake_deliver]
+  queued --> expired: 7-day roll-up [wake_expire]
+  sent --> expired: 7-day roll-up [wake_expire]
+  missed --> expired: 7-day roll-up [wake_expire]
+  error --> expired: 7-day roll-up [wake_expire]
+  retry_armed --> expired: 7-day roll-up [wake_expire]
+  ring --> lease_live: the POST took the lease [wake_sent]
+  lease_live --> done: wake-done [wake_done]
+  lease_live --> idle: wake-done with a stale token [wake_stale]
+  lease_live --> expired: the lease ran out [wake_expire]
+  lease_live --> cleared: reset seat, retire desk [clear]
+```
 
 ## Gaps in one list
 
