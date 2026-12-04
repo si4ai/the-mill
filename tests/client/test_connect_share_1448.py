@@ -21,9 +21,9 @@ pytestmark = pytest.mark.skipif(not sock.supported(), reason="Unix sockets only"
 
 def test_a_pass_is_spent_by_its_first_redeem():
     keys = sock.Keys()
-    code = keys.issue("tw-1", "builder", label="pytest")["code"]
+    code = keys.issue("run-1", "builder", label="pytest")["code"]
     got = keys.redeem(code)
-    assert got["name"] == "tw-1" and keys.who(got["secret"]) == "tw-1"
+    assert got["name"] == "run-1" and keys.who(got["secret"]) == "run-1"
     with pytest.raises(ValueError, match="used or expired"):
         keys.redeem(code)
 
@@ -37,9 +37,9 @@ def test_a_pass_expires_after_five_minutes_unused():
 
 def test_the_parent_ends_a_session_by_name_or_tw_id():
     keys = sock.Keys()
-    got = keys.redeem(keys.issue("s-a", "builder", tw="tw-77")["code"])
-    assert keys.resolve("tw-77") == "s-a"
-    assert keys.revoke(keys.resolve("tw-77"))
+    got = keys.redeem(keys.issue("sess-1", "builder", tw="run-77")["code"])
+    assert keys.resolve("run-77") == "sess-1"
+    assert keys.revoke(keys.resolve("run-77"))
     assert keys.who(got["secret"]) is None
     assert keys.ended(got["secret"]) == sock.ERR_ENDED_BY_PARENT
     assert keys.who(keys.root) == sock.ROOT
@@ -68,7 +68,7 @@ def test_the_socket_is_private_to_this_user(tmp_path, monkeypatch):
 
 
 def _sit(tmp_path, monkeypatch, body):
-    """Run a real sitting bridge (fake /ws that answers every call), then body(ep, keys_env)."""
+    """Run a real sitting bridge (fake /ws that answers every call), then body(ep, env)."""
     from agent_coord.client import ws as ws_cli
     from agent_coord.server.hint_buf import HintBuf
 
@@ -140,25 +140,25 @@ def test_a_grandchild_reaches_the_connect_with_no_flag(tmp_path, monkeypatch):
 
 def test_a_wrong_secret_is_refused_and_does_not_delete_the_bridge(tmp_path, monkeypatch):
     def body(ep):
-        bad = dict(ep, secret="not-the-secret")
+        bad = dict(ep, secret="wrong-secret")
         reply = sock.call(bad, {"id": "r1", "verb": "inbox", "args": {}, "secret": bad["secret"]})
         return reply, Path(ep["sock"]).exists()
 
-    (reply, still_there), sent = _sit(tmp_path, monkeypatch, body)
+    (reply, remains), sent = _sit(tmp_path, monkeypatch, body)
     assert reply["ok"] is False and reply["error"] == sock.ERR_AUTH
-    assert still_there
+    assert remains
     assert not [m for m in sent if "id" in m]
 
 
 def test_a_paired_shell_is_stamped_and_ended_by_the_parent(tmp_path, monkeypatch):
     def body(ep):
         root = {"sock": ep["sock"], "secret": ep["secret"]}
-        code = sock.call(root, {"op": "pair", "secret": ep["secret"], "label": "docs", "tw": "tw-9"})["code"]
+        code = sock.call(root, {"op": "pair", "secret": ep["secret"], "label": "docs", "tw": "run-9"})["code"]
         got = sock.call(root, {"op": "pair_redeem", "code": code})
         again = sock.call(root, {"op": "pair_redeem", "code": code})
         peer = {"sock": ep["sock"], "secret": got["secret"]}
         first = sock.call(peer, {"id": "k1", "verb": "inbox", "args": {}, "secret": got["secret"]})
-        ended = sock.call(root, {"op": "pair_end", "secret": ep["secret"], "name": "tw-9"})
+        ended = sock.call(root, {"op": "pair_end", "secret": ep["secret"], "name": "run-9"})
         after = sock.call(peer, {"id": "k2", "verb": "inbox", "args": {}, "secret": got["secret"]})
         return again, first, ended, after
 
@@ -169,19 +169,19 @@ def test_a_paired_shell_is_stamped_and_ended_by_the_parent(tmp_path, monkeypatch
     assert after["ok"] is False and after["error"] == sock.ERR_ENDED_BY_PARENT
     calls = [m for m in sent if "id" in m]
     assert len(calls) == 1
-    assert calls[0]["session"]["name"] == got_name(calls[0]) and calls[0]["session"]["tw"] == "tw-9"
-    assert calls[0]["args"]["watch_id"] == "tw-9"
+    assert calls[0]["session"]["name"] == session_name(calls[0]) and calls[0]["session"]["tw"] == "run-9"
+    assert calls[0]["args"]["watch_id"] == "run-9"
     notes = [m.get("session_note") for m in sent if "session_note" in m]
     assert notes == ["open", "end"]
 
 
-def got_name(call: dict) -> str:
+def session_name(call: dict) -> str:
     return str(call["session"]["name"])
 
 
 def test_two_mill_homes_never_share_a_socket_path(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENT_COORD_MILL_HOME", str(tmp_path / "a"))
-    a = sock.socket_name("builder", "aws-mill")
+    a = sock.socket_name("builder", "office-a")
     monkeypatch.setenv("AGENT_COORD_MILL_HOME", str(tmp_path / "b"))
-    b = sock.socket_name("builder", "aws-mill")
+    b = sock.socket_name("builder", "office-a")
     assert a != b and a.endswith("-builder.sock") and b.endswith("-builder.sock")
