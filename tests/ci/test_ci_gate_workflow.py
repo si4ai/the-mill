@@ -107,7 +107,7 @@ def test_pending_waits_for_every_expected_workflow():
 
 
 def test_pending_push_and_merge_group_do_not_wait_for_pr_text():
-    runs = [{"name": "ci", "status": "completed"}, {"name": "codeql", "status": "completed"}]
+    runs = [{"name": n, "status": "completed"} for n in ("ci", "codeql", "rco", "validator")]
     assert pending("push", runs, []) == []
     assert pending("merge_group", runs, []) == []
     assert "missing workflow pr_text" in pending("pull_request", runs, [])
@@ -254,6 +254,8 @@ def test_pending_does_not_wait_on_a_run_whose_only_open_job_is_the_signal():
         {"name": "ci", "status": "in_progress"},
         {"name": "pr_text", "status": "completed"},
         {"name": "codeql", "status": "completed"},
+        {"name": "rco", "status": "completed"},
+        {"name": "validator", "status": "completed"},
     ]
     jobs = [
         {"name": "pytest_sql", "status": "completed", "conclusion": "success", "workflow": "ci"},
@@ -270,6 +272,8 @@ def test_once_succeeds_when_the_caller_workflow_is_still_in_progress():
         {"name": "ci", "status": "in_progress", "id": 1},
         {"name": "pr_text", "status": "completed", "id": 2},
         {"name": "codeql", "status": "completed", "id": 3},
+        {"name": "rco", "status": "completed", "id": 4},
+        {"name": "validator", "status": "completed", "id": 5},
     ]
     jobs = [
         {"name": "pytest_sql", "status": "completed", "conclusion": "success", "workflow": "ci"},
