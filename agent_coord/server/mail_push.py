@@ -276,6 +276,15 @@ def notify_replaced_readers(cn, mail_id: int, actor: str) -> list[str]:
         )
     finally:
         cur.close()
+    # Card 1469: one handled -> unread row per desk, on this connection after the UPDATE, so the un-read
+    # and its log row commit together (the transition write commits the open UPDATE with it).
+    try:
+        from agent_coord.server import mail_activity as ma
+
+        for did in ids:
+            ma.emit_body_replace(cn, mail_id=mid, desk_id=did)
+    except Exception:
+        pass
     db_commit(cn)
     push_mail(cn, mid, desks=set(names))
     return names

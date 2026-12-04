@@ -242,9 +242,21 @@ BEGIN
       SET v_id = LAST_INSERT_ID();
       INSERT INTO activity (type, id, desk_id, roster_id, act)
       VALUES ('wake', v_id, 0, 1, 'ring');
+      -- Card 1456: the summary is born queued then missed, as mill_push_put writes a missed wake.
+      INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role)
+      VALUES ('wake', v_id, 'none', 'queued', 'wake_queue', d, 'office'),
+             ('wake', v_id, 'queued', 'missed', 'wake_owed', d, 'office');
     END LOOP;
     CLOSE cur;
   END;
+
+  -- Card 1456: each row the roll-up removes ends expired in the log first, from the state it was in.
+  INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role)
+  SELECT 'wake', id, state, 'expired', 'wake_expire', desk_id, 'office'
+    FROM wake
+   WHERE created < v_cut
+     AND cause IN ('hint', 'mail', 'receipt')
+     AND state <> 'taken';
 
   -- Rollup: drop old untaken hint/mail/receipt bodies (taken rows stay)
   DELETE FROM wake
