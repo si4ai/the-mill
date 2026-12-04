@@ -111,8 +111,12 @@ def write_rpc_bridge(
     secret: str,
     pid: int | None = None,
     parent_pid: int | None = None,
+    sock: str = "",
 ) -> Path:
-    """Publish 127.0.0.1 bridge for this desk (secret authenticates).
+    """Publish this desk's bridge (a Unix socket, or 127.0.0.1 on Windows; secret authenticates).
+
+    Card 1448: the file is owner-only (0600); a direct child that did not inherit
+    MILL_SOCK finds the bridge here.
 
     pid is the mill connect process. parent_pid is the process that launched
     connect. A later command may send only when its own parent pid matches.
@@ -123,13 +127,20 @@ def write_rpc_bridge(
         "desk": _stored_desk(desk),
         "host": "127.0.0.1",
         "port": int(port),
+        "sock": str(sock or ""),
         "secret": str(secret or ""),
         "pid": int(pid if pid is not None else os.getpid()),
         "parent_pid": int(parent_pid if parent_pid is not None else _shell_ppid()),
     }
     raw = json.dumps(row, separators=(",", ":")) + "\n"
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(raw, encoding="utf-8")
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(raw)
+    try:
+        os.chmod(tmp, 0o600)
+    except OSError:
+        pass
     os.replace(tmp, path)
     return path
 
@@ -153,7 +164,8 @@ def _load_rpc_bridge(path: Path, *, fallback_desk: str = "") -> dict[str, Any] |
     pid = int(row.get("pid") or 0)
     parent_pid = int(row.get("parent_pid") or 0)
     host = str(row.get("host") or "127.0.0.1").strip() or "127.0.0.1"
-    if port <= 0 or not secret:
+    sock_path = str(row.get("sock") or "")
+    if (port <= 0 and not sock_path) or not secret:
         return None
     if pid and not _pid_alive(pid):
         try:
@@ -168,6 +180,7 @@ def _load_rpc_bridge(path: Path, *, fallback_desk: str = "") -> dict[str, Any] |
     return {
         "host": host,
         "port": port,
+        "sock": sock_path,
         "secret": secret,
         "pid": pid,
         "parent_pid": parent_pid,
@@ -210,7 +223,15 @@ def bridge_for_parent(parent_pid: int | None = None) -> dict[str, Any] | None:
     """The one live bridge launched by this parent. None if not exactly one.
 
     Does not read the host active file and does not fall back to it.
+    Card 1448: with no parent named, the bridge this process inherited through
+    MILL_SOCK and MILL_SESSION comes first, at any depth below the connect.
     """
+    if parent_pid is None:
+        from agent_coord.client.seat.sock import env_endpoint
+
+        inherited = env_endpoint()
+        if inherited is not None and not inherited.get("ended"):
+            return inherited
     want = int(_shell_ppid() if parent_pid is None else parent_pid)
     if want <= 0:
         return None
@@ -418,8 +439,8 @@ _READY_DESKS: set[str] = set()
 # connect sets the roster it sits on; printed on the ready line.
 READY_ROSTER: dict[str, str] = {}
 READY_NOTE = (
-    "connected; keep this connect running and run desk commands from this same "
-    "parent shell (they find it through the parent process)"
+    "connected; keep this connect running. Commands under it (mill connect DESK -- CMD) "
+    "find it through MILL_SOCK; another shell joins with mill pair LABEL, then mill pair --redeem CODE"
 )
 
 
@@ -475,6 +496,12 @@ def wait_for_sitting_desk() -> str:
     file exists, the connect pid exits, or 10s pass. Nothing starting: one
     short wait and one more look (#121). Empty when there is still no bridge.
     """
+    from agent_coord.client.seat.sock import env_endpoint
+
+    inherited = env_endpoint()
+    if inherited is not None:
+        # Card 1448: an inherited session answers at once, live or ended; no wait.
+        return "" if inherited.get("ended") else str(inherited.get("desk") or "").strip()
     parent = _shell_ppid()
     start = starting_for_parent(parent)
     pid = int((start or {}).get("pid") or 0)
@@ -534,6 +561,13 @@ def _is_push_frame(msg: dict[str, Any]) -> bool:
     hint = str(msg.get("hint") or "")
     typ = str(msg.get("type") or "")
     return bool(hint or typ in ("heartbeat", "session"))
+
+
+# Card 1448: bridge calls in flight at once, and the accept backlog. Over the cap a
+# caller gets BRIDGE_BUSY at once (sized like the tw per-run endpoint, card 1223).
+BRIDGE_INFLIGHT = 64
+BRIDGE_LISTEN = 64
+BRIDGE_BUSY = "ws rpc: bridge busy (%d calls in flight); retry" % BRIDGE_INFLIGHT
 
 
 # Server close code for a refused mill connect -r (#332); same as push.WS_IN_USE.
@@ -972,22 +1006,13 @@ def own_bridge_call(desk: str, body: dict[str, Any], *, timeout_s: float = 35.0)
         "secret": ep["secret"],
         "mill": package_version(),
     }
-    raw_req = (json.dumps(req, default=str) + "\n").encode("utf-8")
-    buf = b""
-    with socket.create_connection((str(ep["host"]), int(ep["port"])), timeout=10.0) as sock:
-        sock.settimeout(timeout_s)
-        sock.sendall(raw_req)
-        while b"\n" not in buf:
-            chunk = sock.recv(65536)
-            if not chunk:
-                break
-            buf += chunk
-    line = buf.split(b"\n", 1)[0].decode("utf-8", "replace")
+    from agent_coord.client.seat.sock import call as bridge_call
+
     try:
-        msg = json.loads(line) if line else {}
-    except json.JSONDecodeError as e:
+        msg = bridge_call(ep, req, timeout=timeout_s)
+    except (ValueError, ConnectionResetError) as e:
         raise CoordError("bad bridge reply") from e
-    if not isinstance(msg, dict) or "ok" not in msg:
+    if "ok" not in msg:
         raise CoordError("bad bridge reply")
     return msg
 
@@ -1016,7 +1041,35 @@ async def _sit_session(
     pending: dict[str, asyncio.Queue] = {}
     late_box: dict[str, dict[str, Any]] = {}
     rpc_reqs: asyncio.Queue = asyncio.Queue()
-    secret = secrets.token_urlsafe(24)
+    from agent_coord.client.seat import sock as seat_sock
+
+    keys = seat_sock.Keys()  # card 1448: session secret plus paired shells
+
+    def _note_session(req: dict[str, Any], reply: dict[str, Any]) -> None:
+        """Card 1448: tell the office a paired session opened or ended, so `mill connected`
+        and the Wall list it before its first call and drop it when the parent ends it."""
+        op = str(req.get("op") or "")
+        if not reply.get("ok"):
+            return
+        if op == "pair_redeem":
+            note = {"session_note": "open", "session": {
+                "name": reply.get("name", ""), "tw": reply.get("tw", ""), "label": reply.get("label", "")}}
+        elif op in ("pair_end", "pair_revoke") and reply.get("found"):
+            note = {"session_note": "end", "session": {"name": reply.get("ended", "")}}
+        else:
+            return
+
+        async def _go() -> None:
+            try:
+                await ws.send(json.dumps(note, default=str))
+            except Exception as e:
+                _bc_log(f"session note err={type(e).__name__}")
+
+        try:
+            asyncio.run_coroutine_threadsafe(_go(), loop)
+        except Exception:
+            pass
+    secret = keys.root
     my_pid = os.getpid()
     parent_pid = _shell_ppid()
     loop = asyncio.get_running_loop()
@@ -1158,15 +1211,184 @@ async def _sit_session(
                 except asyncio.QueueFull:
                     pass
 
-    def _bridge_serve(port_box: dict[str, int], srv_box: dict[str, Any]) -> None:
-        """Sync TCP accept loop (thread). Avoids asyncio Proactor cross-thread stalls."""
-        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        srv_box["srv"] = srv
+    # Card 1448: each bridge client gets its own thread, so one slow call does not
+    # hold the others. Calls share the one /ws; replies match by id. Over the cap
+    # a caller gets a loud refusal, never a silent wait.
+    slots = threading.BoundedSemaphore(BRIDGE_INFLIGHT)
+
+    def _bridge_one(conn: socket.socket) -> None:
+        """Serve one bridge client: read one request line, answer one reply line."""
+        caller: str | None = None
         try:
-            srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            srv.bind((bridge_host, 0))
-            srv.listen(16)
-            port_box["port"] = int(srv.getsockname()[1])
+            if conn.family == getattr(socket, "AF_UNIX", None) and not seat_sock.same_user(conn):
+                # Card 1448: the kernel names the caller's user; another user is refused unread.
+                conn.sendall((json.dumps({"id": None, "ok": False, "error": seat_sock.ERR_USER}) + "\n").encode("utf-8"))
+                return
+            conn.settimeout(30.0)
+            buf_b = b""
+            while b"\n" not in buf_b:
+                chunk = conn.recv(65536)
+                if not chunk:
+                    break
+                buf_b += chunk
+            line = buf_b.split(b"\n", 1)[0].decode("utf-8", "replace")
+            try:
+                req = json.loads(line) if line else {}
+            except json.JSONDecodeError:
+                req = {}
+            reply: dict[str, Any]
+            caller = keys.who(req.get("secret")) if isinstance(req, dict) and not req.get("op") else None
+            if not isinstance(req, dict):
+                reply = {"id": None, "ok": False, "error": "ws rpc: bad shape"}
+            elif req.get("op"):
+                reply = seat_sock.handle_op(keys, who, req)  # card 1448: status and pairing
+                _note_session(req, reply)
+            elif caller is None:
+                ended = keys.ended(req.get("secret"))
+                if ended:
+                    reply = {"id": req.get("id"), "ok": False, "error": ended}
+                else:
+                    reply = {"id": req.get("id"), "ok": False, "error": "ws rpc: bridge auth failed"}
+            elif not keys.track(caller, conn):
+                reply = {"id": req.get("id"), "ok": False, "error": seat_sock.ERR_ENDED_BY_PARENT}
+            else:
+                req_id = str(req.get("id") or "")
+                command = str(req.get("verb") or req.get("cmd") or "").strip()
+                args = req.get("args", {})
+                if not req_id:
+                    reply = {"id": None, "ok": False, "error": "ws rpc: id required"}
+                elif not command:
+                    reply = {"id": req_id, "ok": False, "error": "ws rpc: command required"}
+                elif args is not None and not isinstance(args, dict):
+                    reply = {
+                        "id": req_id,
+                        "ok": False,
+                        "error": "ws rpc: args must be an object",
+                    }
+                else:
+                    if args is None:
+                        args = {}
+                    stashed = pop_rpc_reply(late_box, req_id)
+                    if stashed is not None:
+                        reply = stashed
+                    elif stop.is_set():
+                        # Card 1448: the sit is ending; answer now, not after the 30s wait.
+                        reply = {"id": req_id, "ok": False, "error": bridge_close_error(err_box.get("exc"))}
+                    else:
+                        if caller is not None and caller != seat_sock.ROOT:
+                            # Card 1448: stamp a paired session's calls with its name and tw run.
+                            sess = keys.session(caller)
+                            keys.note_call(caller, command)
+                            if sess.get("tw") and not args.get("watch_id"):
+                                args = dict(args)
+                                args["watch_id"] = sess["tw"]
+                            seat_sock.tw_log(who, sess.get("tw", ""), "call %s %s" % (caller, command))
+                        wire = {"id": req_id, "verb": command, "args": with_connect_roster(command, args)}
+                        if caller is not None and caller != seat_sock.ROOT:
+                            wire["session"] = {"name": caller, "tw": sess.get("tw", ""), "label": sess.get("label", "")}
+                        client_mill = " ".join(str(req.get("mill") or "").split())[:64]
+                        if client_mill:
+                            wire["mill"] = client_mill
+                        if req.get("borrow") == 1:
+                            wire["borrow"] = 1  # card 1242: a --desk borrow, not a sit
+                        wait_q: asyncio.Queue = asyncio.Queue(maxsize=1)
+
+                        async def _submit(
+                            _wire: dict[str, Any] = wire,
+                            _q: asyncio.Queue = wait_q,
+                            _rid: str = req_id,
+                        ) -> dict[str, Any]:
+                            hit = pop_rpc_reply(late_box, _rid)
+                            if hit is not None:
+                                return hit
+                            await rpc_reqs.put((_wire, _q))
+                            try:
+                                return await asyncio.wait_for(_q.get(), timeout=30.0)
+                            except TimeoutError:
+                                pending.pop(_rid, None)
+                                _release_rpc(_rid)
+                                try:
+                                    return _q.get_nowait()
+                                except asyncio.QueueEmpty:
+                                    hit = pop_rpc_reply(late_box, _rid)
+                                    if hit is not None:
+                                        return hit
+                                    raise
+
+                        try:
+                            fut = asyncio.run_coroutine_threadsafe(_submit(), loop)
+                            reply = fut.result(timeout=35.0)
+                        except TimeoutError:
+                            pending.pop(req_id, None)
+                            _release_rpc(req_id)
+                            reply = {
+                                "id": req_id,
+                                "ok": False,
+                                "error": rpc_timeout_error(command, req_id, args),
+                            }
+                        except Exception as e:
+                            text = str(e)[:240]
+                            reply = {
+                                "id": req_id,
+                                "ok": False,
+                                "error": text or rpc_timeout_error(command, req_id, args),
+                            }
+                        if str(reply.get("id") or "") != req_id:
+                            if reply.get("id"):
+                                stash_rpc_reply(late_box, reply)
+                            reply = {
+                                "id": req_id,
+                                "ok": False,
+                                "error": rpc_timeout_error(command, req_id, args),
+                            }
+            line_out = (json.dumps(reply, default=str) + "\n").encode("utf-8")
+            if caller is not None:
+                # Card 1448: a session the parent ended was already answered and cut.
+                keys.finish(conn, line_out)
+            else:
+                conn.sendall(line_out)
+        except Exception as e:
+            _bc_log(f"ws rpc bridge client err desk={who} err={type(e).__name__}")
+        finally:
+            keys.untrack(conn)
+            try:
+                conn.close()
+            except OSError:
+                pass
+            slots.release()
+
+    def _bridge_serve(port_box: dict[str, Any], srv_box: dict[str, Any]) -> None:
+        """Sync accept loop (thread). Avoids asyncio Proactor cross-thread stalls.
+
+        Card 1448: a private Unix socket where the OS has one (0700 folder, 0600
+        socket, kernel-reported peer user); 127.0.0.1 TCP on Windows.
+        """
+        try:
+            if seat_sock.supported():
+                from agent_coord.client.offices import current_host_key
+
+                try:
+                    office = current_host_key()
+                except ValueError:
+                    office = ""
+                path = seat_sock.runtime_dir() / seat_sock.socket_name(who, office)
+                srv = seat_sock.bind(path)
+                srv_box["srv"] = srv
+                srv_box["ino"] = os.lstat(path).st_ino
+                srv.listen(BRIDGE_LISTEN)
+                port_box["sock"] = str(path)
+            else:
+                srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                srv_box["srv"] = srv
+                srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                srv.bind((bridge_host, 0))
+                srv.listen(BRIDGE_LISTEN)
+                port_box["port"] = int(srv.getsockname()[1])
+        except OSError as e:
+            _bc_log(f"ws rpc bridge bind err desk={who} err={type(e).__name__}")
+            port_box["err"] = str(e)[:200]
+            return
+        try:
             srv.settimeout(0.4)
             while not stop.is_set():
                 try:
@@ -1175,109 +1397,25 @@ async def _sit_session(
                     continue
                 except OSError:
                     break
-                try:
-                    conn.settimeout(30.0)
-                    buf_b = b""
-                    while b"\n" not in buf_b:
-                        chunk = conn.recv(65536)
-                        if not chunk:
-                            break
-                        buf_b += chunk
-                    line = buf_b.split(b"\n", 1)[0].decode("utf-8", "replace")
+                if not slots.acquire(blocking=False):
                     try:
-                        req = json.loads(line) if line else {}
-                    except json.JSONDecodeError:
-                        req = {}
-                    reply: dict[str, Any]
-                    if not isinstance(req, dict):
-                        reply = {"id": None, "ok": False, "error": "ws rpc: bad shape"}
-                    elif str(req.get("secret") or "") != secret:
-                        reply = {
-                            "id": req.get("id"),
-                            "ok": False,
-                            "error": "ws rpc: bridge auth failed",
-                        }
-                    else:
-                        req_id = str(req.get("id") or "")
-                        command = str(req.get("verb") or req.get("cmd") or "").strip()
-                        args = req.get("args", {})
-                        if not req_id:
-                            reply = {"id": None, "ok": False, "error": "ws rpc: id required"}
-                        elif not command:
-                            reply = {"id": req_id, "ok": False, "error": "ws rpc: command required"}
-                        elif args is not None and not isinstance(args, dict):
-                            reply = {
-                                "id": req_id,
-                                "ok": False,
-                                "error": "ws rpc: args must be an object",
-                            }
-                        else:
-                            if args is None:
-                                args = {}
-                            stashed = pop_rpc_reply(late_box, req_id)
-                            if stashed is not None:
-                                reply = stashed
-                            else:
-                                wire = {"id": req_id, "verb": command, "args": with_connect_roster(command, args)}
-                                client_mill = " ".join(str(req.get("mill") or "").split())[:64]
-                                if client_mill:
-                                    wire["mill"] = client_mill
-                                if req.get("borrow") == 1:
-                                    wire["borrow"] = 1  # card 1242: a --desk borrow, not a sit
-                                wait_q: asyncio.Queue = asyncio.Queue(maxsize=1)
-
-                                async def _submit(
-                                    _wire: dict[str, Any] = wire,
-                                    _q: asyncio.Queue = wait_q,
-                                    _rid: str = req_id,
-                                ) -> dict[str, Any]:
-                                    hit = pop_rpc_reply(late_box, _rid)
-                                    if hit is not None:
-                                        return hit
-                                    await rpc_reqs.put((_wire, _q))
-                                    try:
-                                        return await asyncio.wait_for(_q.get(), timeout=30.0)
-                                    except TimeoutError:
-                                        pending.pop(_rid, None)
-                                        _release_rpc(_rid)
-                                        try:
-                                            return _q.get_nowait()
-                                        except asyncio.QueueEmpty:
-                                            hit = pop_rpc_reply(late_box, _rid)
-                                            if hit is not None:
-                                                return hit
-                                            raise
-
-                                try:
-                                    fut = asyncio.run_coroutine_threadsafe(_submit(), loop)
-                                    reply = fut.result(timeout=35.0)
-                                except TimeoutError:
-                                    pending.pop(req_id, None)
-                                    _release_rpc(req_id)
-                                    reply = {
-                                        "id": req_id,
-                                        "ok": False,
-                                        "error": rpc_timeout_error(command, req_id, args),
-                                    }
-                                except Exception as e:
-                                    text = str(e)[:240]
-                                    reply = {
-                                        "id": req_id,
-                                        "ok": False,
-                                        "error": text or rpc_timeout_error(command, req_id, args),
-                                    }
-                                if str(reply.get("id") or "") != req_id:
-                                    if reply.get("id"):
-                                        stash_rpc_reply(late_box, reply)
-                                    reply = {
-                                        "id": req_id,
-                                        "ok": False,
-                                        "error": rpc_timeout_error(command, req_id, args),
-                                    }
-                    conn.sendall((json.dumps(reply, default=str) + "\n").encode("utf-8"))
-                except Exception as e:
-                    _bc_log(f"ws rpc bridge client err desk={who} err={e}")
-                finally:
+                        conn.sendall((json.dumps({"id": None, "ok": False, "error": BRIDGE_BUSY}) + "\n").encode("utf-8"))
+                    except OSError:
+                        pass
+                    try:
+                        conn.close()
+                    except OSError:
+                        pass
+                    continue
+                try:
+                    threading.Thread(
+                        target=_bridge_one,
+                        args=(conn,),
+                        name=f"mill-ws-rpc-{who}-call",
+                        daemon=True,
+                    ).start()
+                except RuntimeError:
+                    slots.release()
                     try:
                         conn.close()
                     except OSError:
@@ -1287,8 +1425,10 @@ async def _sit_session(
                 srv.close()
             except OSError:
                 pass
+            if port_box.get("sock"):
+                seat_sock.unlink_own(Path(port_box["sock"]), int(srv_box.get("ino") or 0))
 
-    port_box: dict[str, int] = {}
+    port_box: dict[str, Any] = {}
     srv_box: dict[str, Any] = {}
     bridge_thread = threading.Thread(
         target=_bridge_serve,
@@ -1298,11 +1438,12 @@ async def _sit_session(
     )
     bridge_thread.start()
     for _ in range(50):
-        if port_box.get("port"):
+        if port_box.get("port") or port_box.get("sock") or port_box.get("err"):
             break
         await asyncio.sleep(0.02)
     port = int(port_box.get("port") or 0)
-    if not port:
+    sock_path = str(port_box.get("sock") or "")
+    if not port and not sock_path:
         srv = srv_box.get("srv")
         if srv is not None:
             try:
@@ -1311,10 +1452,10 @@ async def _sit_session(
                 pass
         bridge_thread.join(timeout=2.0)
         raise RuntimeError("ws rpc bridge: no local port")
-    write_rpc_bridge(who, port=port, secret=secret, pid=my_pid, parent_pid=parent_pid)
+    write_rpc_bridge(who, port=port, secret=secret, pid=my_pid, parent_pid=parent_pid, sock=sock_path)
     clear_connect_starting(who, pid=my_pid)
     note_bridge_ready(who)
-    _bc_log(f"ws rpc bridge up desk={who} port={port}")
+    _bc_log(f"ws rpc bridge up desk={who} " + ("unix" if sock_path else f"port={port}"))
     if first_frame is not None:
         try:
             first = json.loads(first_frame)
@@ -1777,6 +1918,14 @@ def mill_ws_call(
                 return forwarded
         ep = bridge_for_parent()
         if not ep:
+            from agent_coord.client.seat.sock import env_endpoint
+
+            inherited = env_endpoint()
+            if inherited is not None and inherited.get("ended"):
+                # Card 1448: the session this shell inherited is over; say so plainly.
+                from agent_coord.client.seat.sock import CONNECT_ENDED
+
+                raise CoordError(str(inherited.get("error") or CONNECT_ENDED))
             died = dead_connect_for_parent()
             if died:
                 raise CoordError(SESSION_CONNECT_DIED)
@@ -1798,31 +1947,22 @@ def mill_ws_call(
         }
         if borrow:
             req["borrow"] = 1
-        host = str(ep["host"])
-        port = int(ep["port"])
-        raw_req = (json.dumps(req, default=str) + "\n").encode("utf-8")
+        from agent_coord.client.seat.sock import CONNECT_ENDED, call as bridge_call
 
         try:
-            with socket.create_connection((host, port), timeout=10.0) as sock:
-                sock.settimeout(35.0)
-                sock.sendall(raw_req)
-                buf = b""
-                while b"\n" not in buf:
-                    chunk = sock.recv(65536)
-                    if not chunk:
-                        break
-                    buf += chunk
-        except OSError as e:
-            clear_rpc_bridge(who)
+            msg = bridge_call(ep, req, timeout=35.0)
+        except (OSError, ValueError) as e:
+            # Card 1448: a failing caller never removes the bridge socket or file; the
+            # connect removes its own at exit, and a dead pid's file is dropped on read.
+            if ep.get("env"):
+                raise CoordError(CONNECT_ENDED) from e
+            if isinstance(e, ValueError):
+                raise CoordError("ws rpc: bad bridge reply") from e
             raise CoordError(SESSION_WS_BRIDGE_REQUIRED) from e
-
-        line = buf.split(b"\n", 1)[0].decode("utf-8", "replace")
-        try:
-            msg = json.loads(line) if line else {}
-        except json.JSONDecodeError as e:
-            raise CoordError("ws rpc: bad bridge reply") from e
-        if not isinstance(msg, dict) or "ok" not in msg:
+        if "ok" not in msg:
             raise CoordError("ws rpc: bad bridge reply")
+        if ep.get("env") and str(msg.get("error") or "") == "ws rpc: sitting socket closed":
+            raise CoordError(CONNECT_ENDED)  # card 1448: the connect ended mid-call
         if msg.get("id") != req_id:
             # Prefer the bridge's error (e.g. superseded) over opaque mismatch (#66).
             erred = str(msg.get("error") or "").strip()
