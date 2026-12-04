@@ -80,48 +80,6 @@ def emit_send(
         )
 
 
-def emit_reply(
-    cn,
-    *,
-    mail_id: int,
-    parent_id: int,
-    sender_desk_id: int,
-    recipient_desk_ids: list[int],
-) -> None:
-    """M2 reply live + answered on the parent for the answering desk."""
-    mid = int(mail_id)
-    sid = int(sender_desk_id)
-    _safe_put(
-        cn,
-        activity_type=ActivityType.mail,
-        activity_id=mid,
-        from_state=State.none,
-        to_state=State.live,
-        reason=Reason.reply,
-        desk_id=sid,
-        role="sender",
-        join_key=join_key(mid, sid),
-        meta={"n_recipients": len(recipient_desk_ids)},
-    )
-    for rid in recipient_desk_ids:
-        rid = int(rid)
-        if rid <= 0:
-            continue
-        _safe_put(
-            cn,
-            activity_type=ActivityType.mail,
-            activity_id=mid,
-            from_state=State.none,
-            to_state=State.unread,
-            reason=Reason.send_or_queue,
-            desk_id=rid,
-            role="recipient",
-            join_key=join_key(mid, rid),
-            meta=None,
-        )
-    emit_answered(cn, mail_id=int(parent_id), desk_id=sid)
-
-
 def emit_mark(cn, *, mail_id: int, desk_id: int, was_read: bool = False) -> None:
     """M3 unread -> handled; M6 handled -> handled when the desk had already read it."""
     mid = int(mail_id)
