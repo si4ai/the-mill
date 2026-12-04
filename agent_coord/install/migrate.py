@@ -1854,6 +1854,29 @@ def _ensure_wake_lease_edges(cn) -> list[str]:
     return applied
 
 
+def _ensure_wake_retry_taken_edge(cn) -> list[str]:
+    """card 1454: a retry_armed wake taken by the desk is a real row (mill_push_take). Idempotent INSERT IGNORE."""
+    applied: list[str] = []
+    cur = cn.cursor()
+    try:
+        if not _table_exists(cur, "transition_edge"):
+            return applied
+        cur.execute(
+            "INSERT IGNORE INTO transition_edge"
+            " (activity_type, from_state, to_state, reason) VALUES"
+            " ('wake', 'retry_armed', 'taken', 'wake_deliver')"
+        )
+        if cur.rowcount:
+            applied.append("transition_edge.wake_retry_taken_1454")
+            cn.commit()
+    except Exception:
+        cn.rollback()
+        raise
+    finally:
+        cur.close()
+    return applied
+
+
 def _ensure_wake_rollup_edges(cn) -> list[str]:
     """card 1456: each untaken wake the 7-day roll-up removes ends expired. Idempotent INSERT IGNORE."""
     applied: list[str] = []
@@ -3276,6 +3299,7 @@ def _ensure_steps(cn) -> dict[str, Any]:
             applied.extend(_ensure_wake_retry_edge(cn))
             applied.extend(_ensure_wake_lease_edges(cn))
             applied.extend(_ensure_wake_rollup_edges(cn))
+            applied.extend(_ensure_wake_retry_taken_edge(cn))
             applied.extend(_ensure_tw_call_edges(cn))
             applied.extend(_ensure_mail_body_replace_edge(cn))
             applied.extend(_drop_unwritten_edges_1454(cn))
