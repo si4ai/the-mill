@@ -22,4 +22,4 @@ Office / customer desks do **not** load this folder. They use:
 | [DETERMINISTIC-OFFICE.md](DETERMINISTIC-OFFICE.md) | Design for scripted, self-checking office steps (#282) |
 | [OPTIMIZATION.md](OPTIMIZATION.md) | Query and read-path principles, plus the log of optimization examples |
 | [card-1125-activity-history.md](card-1125-activity-history.md) | Card 1125 replace-body MVP with activity_history: design and SPIN model (targeted at 0.8.14; nothing built) |
-| [card-1224-room-feedback-order.md](card-1224-room-feedback-order.md) | Card 1224 room feedback order: the opener plans who speaks, one desk is woken per turn; measured storm and the 1223 room replayed (design; nothing built) |
+| [card-1224-room-feedback-order.md](card-1224-room-feedback-order.md) | Card 1224 room feedback order: always a hub, the opener steers; feedback is one round, problem-solve is steered rounds; measured storm and the 1223 room replayed (ready to build) |
