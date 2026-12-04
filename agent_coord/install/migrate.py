@@ -352,6 +352,10 @@ def _ensure_payload_fk_drop(cn) -> list[str]:
 
 
 
+# reload_routines drops every function, so the skipped files' functions come back with the procedures.
+_ROUTINE_STMTS = ("drop procedure", "create procedure", "drop function", "create function")
+
+
 def _ensure_sp_after_edges(cn) -> list[str]:
     """card 1099: install the procedures that CALL mill_transition_put, only after
     the tip transition_edge add and prune have been committed."""
@@ -367,7 +371,7 @@ def _ensure_sp_after_edges(cn) -> list[str]:
             blob = sp.read_text(encoding="utf-8-sig")
             for stmt in split_script(blob):
                 low = stmt.strip().lower()
-                if low.startswith("drop procedure") or low.startswith("create procedure"):
+                if low.startswith(_ROUTINE_STMTS):
                     _apply_stmt(cur, stmt)
             applied.append(path_name)
         cn.commit()
@@ -1229,9 +1233,11 @@ def reload_routines(cn, skip_files: tuple[str, ...] | None = None) -> list[str]:
         for path in sql_apply_order():
             if not (path.stem.startswith("fn_") or path.stem.startswith("sp_")):
                 continue
-            if path.name in skip:
-                continue
             for stmt in split_script(path.read_text(encoding="utf-8-sig")):
+                # card 1099: a skipped file still gets its functions (none CALLs the put); its
+                # procedures wait for _ensure_sp_after_edges.
+                if path.name in skip and not stmt.strip().lower().startswith(("drop function", "create function")):
+                    continue
                 _apply_stmt(cur, stmt)
             applied.append(path.name)
         cn.commit()

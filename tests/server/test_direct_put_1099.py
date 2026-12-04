@@ -375,3 +375,29 @@ def test_hold_free_writes_join_key_meta_and_reason(cn, forced) -> None:
         assert int(row[3]) == did
     ids = [int(r[0]) for r in _q(cn, "SELECT activity_id FROM transition WHERE activity_type='hold' AND activity_id IN (%s,%s) ORDER BY id", tuple(holds))]
     assert ids == sorted(ids)
+
+
+@pytest.mark.sql
+@pytest.mark.fresh_schema
+def test_ensure_leaves_every_function_the_sql_files_define(cn) -> None:
+    """The five put-calling files install after the edges; their functions must not be lost on the way."""
+    import re
+
+    from agent_coord.install import migrate
+    from tests.beta_book import SQL_DIR
+
+    want = set()
+    for path in sorted(p for p in SQL_DIR.glob("*.sql") if p.stem.startswith(("fn_", "sp_"))):
+        for m in re.finditer(r"^CREATE\s+FUNCTION\s+(\w+)", path.read_text(encoding="utf-8-sig"), re.M | re.I):
+            want.add(m.group(1).lower())
+    cur = cn.cursor()
+    cur.execute("ALTER TABLE name DROP INDEX idx_type_name")
+    cur.close()
+    cn.commit()
+    migrate.ensure(cn)
+    cur = cn.cursor()
+    cur.execute("SELECT LOWER(ROUTINE_NAME) FROM information_schema.ROUTINES"
+                " WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_TYPE = 'FUNCTION'")
+    have = {r[0] for r in cur.fetchall()}
+    cur.close()
+    assert want <= have, sorted(want - have)
