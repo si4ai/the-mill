@@ -687,6 +687,21 @@ def _build_parser() -> MillArgumentParser:
         help="open a new room with this name (a room that exists is refused; reply to it instead)",
     )
     m.add_argument(
+        "--copy-desk",
+        action="append",
+        default=None,
+        dest="copy_desk",
+        metavar="DESK",
+        help="room letter: a desk that gets this letter as a member, with no ring (repeatable; needs --room)",
+    )
+    m.add_argument(
+        "--turn",
+        default="",
+        dest="turn",
+        metavar="DURATION",
+        help="room letter: how long each named desk has to answer, e.g. 30m (default 30m, at most 4h)",
+    )
+    m.add_argument(
         "--receipt",
         action="store_true",
         default=False,
@@ -720,6 +735,13 @@ def _build_parser() -> MillArgumentParser:
         default="",
         dest="roster",
         help="replying desk's sender roster; default as on send",
+    )
+    rp.add_argument(
+        "--turn",
+        default="",
+        dest="turn",
+        metavar="DURATION",
+        help="room letter from the opener: how long each named desk has to answer, e.g. 30m (default 30m, at most 4h)",
     )
     rp.add_argument(
         "--receipt",

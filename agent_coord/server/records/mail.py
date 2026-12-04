@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from agent_coord.const import CONST_DESK, CONST_MAIL, CONST_ROSTER
 
 from .db import call, rows_done, scalar, scalar_done
@@ -429,6 +431,24 @@ def letters_by_id(cn, mail_ids: list[int]) -> dict[int, dict]:
         cur.close()
 
 
+def read_stamps(cn, mail_ids: list[int]) -> dict[int, Any]:
+    """Card 1224: the body stamp each letter answered (mail.read_stamp), for the letters that store one."""
+    ids = _mail_id_list(mail_ids)
+    if not ids:
+        return {}
+    marks = ",".join(["%s"] * len(ids))
+    cur = cn.cursor()
+    try:
+        cur.execute(
+            "SELECT id, read_stamp FROM mail WHERE type = 'mail' AND read_stamp IS NOT NULL"
+            " AND id IN (" + marks + ")",
+            tuple(ids),
+        )
+        return {int(a): b for a, b in cur.fetchall() or []}
+    finally:
+        cur.close()
+
+
 def letter_row(cn, mail_id: int) -> dict | None:
     """One letter row: id, created, desk (sender slug), sender_roster, body."""
     return letters_by_id(cn, [int(mail_id)]).get(int(mail_id))
@@ -484,7 +504,7 @@ def tos_by_id(cn, mail_ids: list[int]) -> dict[int, list[dict]]:
     try:
         cur.execute(
             "SELECT t.id AS mail_id, t.desk_id, dn.name AS desk, NULL AS roster,"
-            " t.receipt, t.opened"
+            " t.receipt, t.opened, t.asked"
             " FROM mail_to t"
             " LEFT JOIN name dn ON dn.id = t.desk_id"
             " WHERE t.type = 'mail' AND t.id IN (" + marks + ")"
@@ -745,6 +765,14 @@ def public_mail(
         out["body_trunc"] = True
         out["body_chars"] = body_chars
         out["read"] = f"mill mail-thread {mid}"
+    # Card 1224: the desks this letter reached with no ring (mail_to.asked 0). The rest of `to` were named.
+    if dest_rows:
+        copied = [
+            str(d.get("desk") or "") for d in dest_rows
+            if d.get("asked") is not None and int(d.get("asked") or 0) == 0 and d.get("desk")
+        ]
+        if copied:
+            out["copied"] = copied
     if row.get("body_updated") not in (None, ""):
         from agent_coord.client.body_read import stamp_text
 

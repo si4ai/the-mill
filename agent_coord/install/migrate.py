@@ -920,6 +920,32 @@ def _ensure_mail_to_asked(cn) -> list[str]:
     return applied
 
 
+def _ensure_mail_to_turn(cn) -> list[str]:
+    """Card 1224: mail_to.turn_until, turn_end and idx_turn_until (the room turn lease).
+    Additive; each step checks the book, so a run killed between them converges."""
+    applied: list[str] = []
+    cur = cn.cursor()
+    try:
+        if not _table_exists(cur, "mail_to"):
+            return applied
+        if not _column_exists(cur, "mail_to", "turn_until"):
+            cur.execute("ALTER TABLE mail_to ADD COLUMN turn_until DATETIME(6) NULL AFTER asked")
+            applied.append("mail_to.turn_until")
+        if not _column_exists(cur, "mail_to", "turn_end"):
+            cur.execute("ALTER TABLE mail_to ADD COLUMN turn_end VARCHAR(12) NULL AFTER turn_until")
+            applied.append("mail_to.turn_end")
+        if not _index_exists(cur, "mail_to", "idx_turn_until"):
+            cur.execute("ALTER TABLE mail_to ADD KEY idx_turn_until (turn_until)")
+            applied.append("mail_to.idx_turn_until")
+        cn.commit()
+    except Exception:
+        cn.rollback()
+        raise
+    finally:
+        cur.close()
+    return applied
+
+
 def _ensure_todo_done_when(cn) -> list[str]:
     """#867: todo.done_when. 0.8.0: no todo.evidence shim (evidence lives on doing move rows;
     migrate_080 carries cloud-office evidence; the owner 2026-10-29: no old-field aliases)."""
@@ -3163,6 +3189,8 @@ def _ensure_steps(cn) -> dict[str, Any]:
             applied.extend(_ensure_join_wake_on(cn))
             # #818 D1: before the routine reload (mill_mail_to_copied, mill_doing_now read it).
             applied.extend(_ensure_mail_to_asked(cn))
+            # card 1224: the room turn columns (additive).
+            applied.extend(_ensure_mail_to_turn(cn))
             # #818 D2: before the routine reload (mill_todo_update, mill_doing_now read it).
             applied.extend(_ensure_todo_claimed_at(cn))
             # #867: before the routine reload (mill_todo_select, cmd_pass read them).
