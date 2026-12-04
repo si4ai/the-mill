@@ -18,6 +18,10 @@ Upcoming changes are our current plan, not a promise; they can change or move at
   holds the rest (auto-merge off, label `queue-hold`) until the batch ahead
   lands. Without a clear rco answer it arms one at a time, only when the queue
   is empty. Dry run by default; `--apply` changes pull requests.
+- `mill pair --redeem` writes the `MILL_SESSION` export lines to the stdout
+  file descriptor only when stdout is not a terminal, for
+  `eval "$(mill pair --redeem CODE)"`. A terminal is refused before the
+  pass is spent, so the session secret is not printed on a screen.
 - card 1446: `mill claim` on a card with a `Planned files:` list, in a git
   checkout with `rco` on PATH, adds `rco_overlap_hint` to the reply: the
   `rco merge-check --planned` report against the other claimed cards of the

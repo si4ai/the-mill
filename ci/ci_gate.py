@@ -22,10 +22,18 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-# Workflows that must finish on a pull_request before the gate decides.
-# pr_text does not run on push or merge_group (no pull_request event).
-# release.yml is tag-only. This workflow is excluded.
-EXPECTED = ("ci", "pr_text", "codeql")
+# Workflows that must finish before the gate decides, per event. A
+# workflow that has not registered a run yet still keeps the gate
+# pending. Taken from each workflow's on: triggers (a test checks them):
+# pr_text runs on pull_request only, rco on pull_request and push,
+# validator on pull_request and merge_group. release.yml is tag-only.
+# This workflow is excluded.
+EXPECTED_BY_EVENT = {
+    "pull_request": ("ci", "pr_text", "codeql", "rco", "validator"),
+    "merge_group": ("ci", "codeql", "validator"),
+    "push": ("ci", "codeql", "rco"),
+}
+EXPECTED = EXPECTED_BY_EVENT["pull_request"]
 SELF_WORKFLOW = "ci_gate"
 # Final jobs that publish this gate. They are in_progress in the
 # workflow that just called us; waiting for them would never finish.
@@ -270,9 +278,7 @@ def pending(event: str, runs: list[dict], jobs: list[dict]) -> list[str]:
     """Why the gate should keep waiting."""
     reasons = []
     have = {(run.get("name") or "") for run in runs}
-    expected = list(EXPECTED)
-    if event in ("push", "merge_group"):
-        expected = [n for n in expected if n != "pr_text"]
+    expected = list(EXPECTED_BY_EVENT.get(event, EXPECTED))
     for name in expected:
         if name not in have:
             reasons.append(f"missing workflow {name}")
@@ -350,13 +356,19 @@ def publish_check_run(
     checks = (lister or list_gate_checks)(repo, sha, token)
     named = [c for c in checks if (c.get("name") or "") == SELF_WORKFLOW and c.get("id")]
     named.sort(key=lambda c: int(c["id"]), reverse=True)
-    if named:
-        (patcher or _patch)(
-            f"https://api.github.com/repos/{repo}/check-runs/{named[0]['id']}",
-            token,
-            payload,
-        )
-        return
+    open_checks = [c for c in named if (c.get("status") or "") != "completed"]
+    if open_checks:
+        try:
+            (patcher or _patch)(
+                f"https://api.github.com/repos/{repo}/check-runs/{open_checks[0]['id']}",
+                token,
+                payload,
+            )
+            return
+        except urllib.error.HTTPError as exc:
+            # A completed or foreign check cannot be updated; post a new one.
+            if exc.code not in (403, 404, 422):
+                raise
     (poster or _post)(f"https://api.github.com/repos/{repo}/check-runs", token, payload)
 
 
