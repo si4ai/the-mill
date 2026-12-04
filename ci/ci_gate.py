@@ -350,13 +350,19 @@ def publish_check_run(
     checks = (lister or list_gate_checks)(repo, sha, token)
     named = [c for c in checks if (c.get("name") or "") == SELF_WORKFLOW and c.get("id")]
     named.sort(key=lambda c: int(c["id"]), reverse=True)
-    if named:
-        (patcher or _patch)(
-            f"https://api.github.com/repos/{repo}/check-runs/{named[0]['id']}",
-            token,
-            payload,
-        )
-        return
+    open_checks = [c for c in named if (c.get("status") or "") != "completed"]
+    if open_checks:
+        try:
+            (patcher or _patch)(
+                f"https://api.github.com/repos/{repo}/check-runs/{open_checks[0]['id']}",
+                token,
+                payload,
+            )
+            return
+        except urllib.error.HTTPError as exc:
+            # A completed or foreign check cannot be updated; post a new one.
+            if exc.code not in (403, 404, 422):
+                raise
     (poster or _post)(f"https://api.github.com/repos/{repo}/check-runs", token, payload)
 
 

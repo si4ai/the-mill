@@ -309,3 +309,31 @@ def test_publish_updates_an_open_check_instead_of_creating_another():
     assert patched[0][0].endswith("/check-runs/99")
     assert patched[0][2]["status"] == "completed"
     assert patched[0][2]["conclusion"] == "success"
+
+
+def test_publish_posts_a_new_check_when_the_only_existing_one_is_completed():
+    """A prior failed poller leaves a completed ci_gate check. Patching
+    that check is forbidden (HTTP 403); the one-shot must post a new
+    success so the latest check with this name can go green."""
+    patched = []
+    posted = []
+
+    def lister(repo, sha, token):
+        return [{"id": 99, "name": "ci_gate", "status": "completed", "conclusion": "failure"}]
+
+    gate.publish_check_run(
+        "si4ai/the-mill",
+        "abc",
+        "token",
+        "completed",
+        "success",
+        "ci_gate ok",
+        lister=lister,
+        poster=lambda *a, **k: posted.append(a),
+        patcher=lambda *a, **k: patched.append(a),
+    )
+    assert patched == []
+    assert len(posted) == 1
+    assert posted[0][0].endswith("/check-runs")
+    assert posted[0][2]["status"] == "completed"
+    assert posted[0][2]["conclusion"] == "success"
