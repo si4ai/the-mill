@@ -776,6 +776,9 @@ def mill_http_from_args(args: Any) -> int:
     rooms_block: dict | None = None
     # Lock: never let argv --owner rewrite session active / Bearer.
     body = body_from_args(args)
+    if room_short:
+        # Card 999: the office cuts the page, so one reply is never the whole room.
+        body["room_page"] = max(1, int(getattr(args, "page", 0) or 0))
     from agent_coord.client import body_read
 
     body_read.prepare_replace(body)
@@ -847,8 +850,18 @@ def mill_http_from_args(args: Any) -> int:
         and isinstance(row.get("result"), dict)
         and isinstance(row["result"].get("chain"), list)
     ):
-        part, mail_block = mail_rows.cut_newest(row["result"]["chain"], int(getattr(args, "page", 0) or 0))
-        row = dict(row, result=mail_rows.short_room(dict(row["result"], chain=part)))
+        cut_by_office = mail_rows.server_page(row["result"])
+        if cut_by_office is not None:
+            # Card 999: the office sent one page already; an older office sent the room.
+            part = row["result"]["chain"]
+            mail_block = mail_rows.room_page_block(cut_by_office)
+            shaped = {k: v for k, v in row["result"].items() if k != "room_page"}
+            row = dict(row, result=mail_rows.short_room(dict(shaped, chain=part)))
+        else:
+            part, mail_block = mail_rows.cut_newest(
+                row["result"]["chain"], int(getattr(args, "page", 0) or 0)
+            )
+            row = dict(row, result=mail_rows.short_room(dict(row["result"], chain=part)))
         row["page"] = mail_block
         mail_block = None
     if (

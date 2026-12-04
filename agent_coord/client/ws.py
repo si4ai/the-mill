@@ -877,7 +877,19 @@ def bridge_close_error(exc: BaseException | None) -> str:
             "ws rpc: token rejected (4401): mill join again or ask the office "
             "to reset this seat"
         )
+    if _sent_code_of(exc) == 1009:
+        return (
+            "ws rpc: reply over the socket size limit (1009); ask for less: "
+            "mill mail-thread <room> --room --page 1, or one letter with "
+            "mill mail-thread <id>"
+        )
     return "ws rpc: sitting socket closed"
+
+
+def _sent_code_of(exc: BaseException | None) -> int | None:
+    """Close code this side sent (1009 = a frame over our size limit), or None."""
+    code = getattr(getattr(exc, "sent", None), "code", None)
+    return code if isinstance(code, int) else None
 
 
 def sync_view(msg: dict[str, Any]) -> dict[str, Any]:
