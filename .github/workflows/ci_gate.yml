@@ -1,15 +1,21 @@
-# Always-running merge gate. It lives in its own workflow so a skip or
-# failure in ci.yml cannot hide it. It waits for every PR workflow on
-# this sha, then fails if any job is failure or cancelled. skipped and
-# success are ok. The required check name is ci_gate.
+# The required check named ci_gate is published by the ci_gate_signal
+# job at the end of ci, pr_text, codeql, rco and validator. This
+# workflow is a one-shot dispatcher (no poll loop) so a rerun after
+# the tests finish does not hold a runner while waiting.
 name: ci_gate
 
 on:
-  pull_request:
-  push:
-    branches:
-      - main
-  merge_group:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "head sha to evaluate once (branch tip if empty)"
+        required: false
+        type: string
+      event:
+        description: "gate event: pull_request, merge_group, or push"
+        required: false
+        type: string
+        default: pull_request
 
 permissions:
   contents: read
@@ -20,17 +26,17 @@ jobs:
     permissions:
       contents: read
       actions: read
-      checks: read
+      checks: write
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Wait for every PR job and fail on failure or cancelled
+      - name: Evaluate once and publish the required check
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
-          EVENT_NAME: ${{ github.event_name }}
-        run: python3 ci/ci_gate.py --wait
+          HEAD_SHA: ${{ inputs.sha || github.sha }}
+          EVENT_NAME: ${{ inputs.event || github.event_name }}
+        run: python3 ci/ci_gate.py --once --publish-check
