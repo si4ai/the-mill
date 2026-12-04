@@ -193,13 +193,13 @@ def test_unknown_edge_refused_by_sp_and_helper(cn):
 def test_helper_rejects_raw_string():
     """Enums only: a bare str for state/reason/type is TypeError."""
     with pytest.raises(TypeError):
-        tr.check_edge("wake", State.none, State.queued, Reason.wake_queue)  # type: ignore[arg-type]
+        tr.check_edge("wake", State.none, State.queued, Reason.wake_queue)  # type: ignore[arg-type]  # a bare string is the case under test
     with pytest.raises(TypeError):
-        tr.check_edge(ActivityType.wake, "none", State.queued, Reason.wake_queue)  # type: ignore[arg-type]
+        tr.check_edge(ActivityType.wake, "none", State.queued, Reason.wake_queue)  # type: ignore[arg-type]  # a bare string is the case under test
     with pytest.raises(TypeError):
-        tr.check_edge(ActivityType.wake, State.none, "queued", Reason.wake_queue)  # type: ignore[arg-type]
+        tr.check_edge(ActivityType.wake, State.none, "queued", Reason.wake_queue)  # type: ignore[arg-type]  # a bare string is the case under test
     with pytest.raises(TypeError):
-        tr.check_edge(ActivityType.wake, State.none, State.queued, "wake_queue")  # type: ignore[arg-type]
+        tr.check_edge(ActivityType.wake, State.none, State.queued, "wake_queue")  # type: ignore[arg-type]  # a bare string is the case under test
 
 
 def test_enum_values_fit_varchar_32_ascii():
