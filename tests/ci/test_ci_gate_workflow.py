@@ -243,3 +243,69 @@ def test_pacific_hms_uses_the_us_dst_rule():
     end = 1793523600  # 2026-11-01 09:00:00 UTC
     assert gate.pacific_hms(end - 1) == "01:59:59"
     assert gate.pacific_hms(end) == "01:00:00"
+
+def test_pending_does_not_wait_on_a_run_whose_only_open_job_is_the_signal():
+    """The caller workflow stays in_progress until the signal job exits.
+    That must not leave the required check in_progress after every
+    real job is done."""
+    runs = [
+        {"name": "ci", "status": "in_progress"},
+        {"name": "pr_text", "status": "completed"},
+        {"name": "codeql", "status": "completed"},
+    ]
+    jobs = [
+        {"name": "pytest_sql", "status": "completed", "conclusion": "success", "workflow": "ci"},
+        {"name": "check_pack", "status": "completed", "conclusion": "success", "workflow": "ci"},
+        {"name": "ci_gate_signal", "status": "in_progress", "conclusion": "", "workflow": "ci"},
+        {"name": "pr_text / event", "status": "completed", "conclusion": "success", "workflow": "pr_text"},
+        {"name": "analyze / analyze (python)", "status": "completed", "conclusion": "success", "workflow": "codeql"},
+    ]
+    assert pending("pull_request", runs, jobs) == []
+
+
+def test_once_succeeds_when_the_caller_workflow_is_still_in_progress():
+    runs = [
+        {"name": "ci", "status": "in_progress", "id": 1},
+        {"name": "pr_text", "status": "completed", "id": 2},
+        {"name": "codeql", "status": "completed", "id": 3},
+    ]
+    jobs = [
+        {"name": "pytest_sql", "status": "completed", "conclusion": "success", "workflow": "ci"},
+        {"name": "ci_gate_signal", "status": "in_progress", "conclusion": "", "workflow": "ci"},
+        {"name": "pr_text / event", "status": "completed", "conclusion": "success", "workflow": "pr_text"},
+        {"name": "analyze", "status": "completed", "conclusion": "success", "workflow": "codeql"},
+    ]
+    published = []
+
+    def collector(repo, sha, token):
+        return runs, jobs
+
+    rc = _once(collector, publisher=lambda *a, **k: published.append(a))
+    assert rc == 0
+    assert published[0][0] == "completed"
+    assert published[0][1] == "success"
+
+
+def test_publish_updates_an_open_check_instead_of_creating_another():
+    patched = []
+    posted = []
+
+    def lister(repo, sha, token):
+        return [{"id": 99, "name": "ci_gate", "status": "in_progress"}]
+
+    gate.publish_check_run(
+        "si4ai/the-mill",
+        "abc",
+        "token",
+        "completed",
+        "success",
+        "ci_gate ok",
+        lister=lister,
+        poster=lambda *a, **k: posted.append(a),
+        patcher=lambda *a, **k: patched.append(a),
+    )
+    assert posted == []
+    assert len(patched) == 1
+    assert patched[0][0].endswith("/check-runs/99")
+    assert patched[0][2]["status"] == "completed"
+    assert patched[0][2]["conclusion"] == "success"

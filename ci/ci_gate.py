@@ -244,6 +244,28 @@ def collect(repo: str, sha: str, token: str) -> tuple[list[dict], list[dict]]:
     return runs, jobs
 
 
+def run_is_busy(run: dict, jobs: list[dict]) -> bool:
+    """True when a run still has work that can fail the gate.
+
+    The workflow that called us stays in_progress until this signal
+    job exits, so a run whose only unfinished jobs are signal jobs
+    (or the published ci_gate check) is not a reason to wait.
+    """
+    if (run.get("status") or "") in ("completed",):
+        return False
+    name = run.get("name") or ""
+    run_jobs = [j for j in jobs if (j.get("workflow") or "") == name]
+    if not run_jobs:
+        return True
+    for job in run_jobs:
+        if (job.get("name") or "") in SKIP_JOBS:
+            continue
+        status = (job.get("status") or "").lower()
+        if status and status != "completed":
+            return True
+    return False
+
+
 def pending(event: str, runs: list[dict], jobs: list[dict]) -> list[str]:
     """Why the gate should keep waiting."""
     reasons = []
@@ -260,10 +282,10 @@ def pending(event: str, runs: list[dict], jobs: list[dict]) -> list[str]:
             # unexpected workflows (release, dependabot, and the like)
             # unless they are still running; then wait so we don't
             # miss a red job that started late.
-            if run.get("status") not in ("completed",):
+            if run_is_busy(run, jobs):
                 reasons.append(f"run {name}={run.get('status')}")
             continue
-        if run.get("status") not in ("completed",):
+        if run_is_busy(run, jobs):
             reasons.append(f"run {name}={run.get('status')}")
     for job in jobs:
         if (job.get("name") or "") in SKIP_JOBS:
@@ -274,8 +296,49 @@ def pending(event: str, runs: list[dict], jobs: list[dict]) -> list[str]:
     return reasons
 
 
-def publish_check_run(repo: str, sha: str, token: str, status: str, conclusion: str = "", summary: str = "") -> None:
-    """Create the required check named ci_gate for this sha (release ruleset)."""
+def _patch(url: str, token: str, body: dict) -> dict | list:
+    data = json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=data,
+        method="PATCH",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+            "User-Agent": "mill-ci-gate",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.load(resp)
+    except urllib.error.HTTPError as exc:
+        _attach_body(exc)
+        raise
+
+
+def list_gate_checks(repo: str, sha: str, token: str) -> list[dict]:
+    q = urllib.parse.urlencode({"check_name": SELF_WORKFLOW, "per_page": 100})
+    data = _api(f"https://api.github.com/repos/{repo}/commits/{sha}/check-runs?{q}", token)
+    return list(data.get("check_runs") or [])
+
+
+def publish_check_run(
+    repo: str,
+    sha: str,
+    token: str,
+    status: str,
+    conclusion: str = "",
+    summary: str = "",
+    lister=None,
+    poster=None,
+    patcher=None,
+) -> None:
+    """Publish the required check named ci_gate for this sha.
+
+    A later signal updates the open check from an earlier signal, so
+    an in_progress result cannot sit forever beside a newer success.
+    """
     payload = {
         "name": SELF_WORKFLOW,
         "head_sha": sha,
@@ -284,7 +347,17 @@ def publish_check_run(repo: str, sha: str, token: str, status: str, conclusion: 
     }
     if status == "completed":
         payload["conclusion"] = conclusion or "failure"
-    _post(f"https://api.github.com/repos/{repo}/check-runs", token, payload)
+    checks = (lister or list_gate_checks)(repo, sha, token)
+    named = [c for c in checks if (c.get("name") or "") == SELF_WORKFLOW and c.get("id")]
+    named.sort(key=lambda c: int(c["id"]), reverse=True)
+    if named:
+        (patcher or _patch)(
+            f"https://api.github.com/repos/{repo}/check-runs/{named[0]['id']}",
+            token,
+            payload,
+        )
+        return
+    (poster or _post)(f"https://api.github.com/repos/{repo}/check-runs", token, payload)
 
 
 def evaluate_once(
