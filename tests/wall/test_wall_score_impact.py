@@ -112,7 +112,7 @@ def test_seeded_rows_show_written_and_seed_tag(sample):
     assert ["mill-office.wasted_wake_n", "Office", "ok"] in by["wakes"]
     # keys in code that the seed did not file still read "not filed"
     assert ["todo.open_age_ms", "Office", "not filed"] in by["todo"]
-    assert ["hold.expired_n", "Office", "not filed"] in by["hold"]
+    assert ["hold.force_taken_n", "Office", "not filed"] in by["hold"]
 
 
 def test_bare_payload_keeps_legend_fallbacks(bare):

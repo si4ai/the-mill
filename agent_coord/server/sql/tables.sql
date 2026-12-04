@@ -14,7 +14,7 @@
 -- activity is the timeline, not a parent: no payload (mail, todo, doing, hold, score, wake) has an FK to it; transition references activity.
 -- A writer inserts the payload, takes LAST_INSERT_ID(), then writes the activity row in the same transaction.
 -- label and tree keep their FKs to activity: they point at a timeline row that already exists.
--- Every mill FK to name is RESTRICT. name_no_delete refuses a hard DELETE unless sp_name_purge set @mill_allow_name_hard_delete for roster|label|tree (card 879). Retire stamps name.deleted; delete stamps name.trashed.
+-- Every mill FK to name is RESTRICT. name_no_delete refuses a hard DELETE unless @mill_allow_name_hard_delete is set; no procedure sets it since card 1241 removed purge. Retire stamps name.deleted; delete stamps name.trashed.
 -- name.n = desk count for a roster.
 -- member is N-N only. name_id is a roster. A trigger requires name.type = roster. Not an activity type.
 
@@ -70,7 +70,7 @@ CREATE TABLE IF NOT EXISTS name (
   updated     DATETIME(6)       NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
   name        VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   deleted     DATETIME(6)       NULL,
-  trashed     DATETIME(6)       NULL,  -- card 879: mill delete soft-trash; purge hard-deletes when set
+  trashed     DATETIME(6)       NULL,  -- card 879: mill delete soft-trash, restorable; nothing hard-deletes it (purge was removed in card 1241)
   n           INT UNSIGNED      NOT NULL DEFAULT 0,
   PRIMARY KEY (id),
   UNIQUE KEY idx_name (name),  -- card 1163: one name string; type stays; an id change needs @mill_allow_name_id_change (card 1200)
@@ -498,49 +498,33 @@ CREATE TABLE IF NOT EXISTS transition_edge (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 INSERT IGNORE INTO transition_edge (activity_type, from_state, to_state, reason) VALUES
-  ('doing','active','active','doing_newer'),
   ('doing','active','failed','tw_failed'),
-  ('doing','active','finished','finish_drop'),
-  ('doing','active','finished','finish_pass'),
-  ('doing','active','finished','finish_reply'),
   ('doing','active','finished','tw_finished'),
   ('doing','active','active','tw_call'),
   ('doing','active','stale','tw_stale'),
-  ('doing','active','waiting','doing_wait'),
   ('doing','active','waiting','tw_wait'),
   ('doing','any','cleared','clear'),
   ('doing','connected','seated','disconnect'),
-  ('doing','idle','active','doing_put'),
   ('doing','idle','active','tw_start'),
-  ('doing','no_seat','seated','join'),
   ('doing','seated','connected','connect'),
-  ('doing','seated','reset','reset_seat'),
   ('doing','waiting','active','tw_resume'),
   ('doing','waiting','failed','tw_failed'),
   ('doing','waiting','finished','tw_finished'),
   ('doing','waiting','stale','tw_stale');
 INSERT IGNORE INTO transition_edge (activity_type, from_state, to_state, reason) VALUES
-  ('doing','waiting','waiting','wait_cycle'),
   ('doing','waiting','waiting','tw_call'),
   ('hold','any','refused','hold_refuse'),
-  ('hold','any','same','hold_peek'),
   ('hold','free','held','hold_grant'),
-  ('hold','held','expired','hold_expire'),
   ('hold','held','free','hold_drop'),
   ('hold','held','free','hold_force'),
   ('hold','held','held','hold_refresh'),
   ('hold','no_row','held','hold_grant'),
-  ('hold','refused','held','hold_wait_acquire'),
-  ('mail','any','refused','orphan_refuse'),
-  ('mail','any','refused','size_limit'),
   ('mail','delivered','woken','woken'),
   ('mail','handled','answered','answered'),
   ('mail','handled','handled','mark'),
   ('mail','handled','removed','remove_recipient'),
   ('mail','handled','unread','body_replace'),
-  ('mail','live','deleted','delete_probe'),
   ('mail','live','delivered','delivered'),
-  ('mail','none','live','reply'),
   ('mail','none','live','send_or_queue');
 INSERT IGNORE INTO transition_edge (activity_type, from_state, to_state, reason) VALUES
   ('mail','none','unread','add_recipient'),
@@ -549,8 +533,6 @@ INSERT IGNORE INTO transition_edge (activity_type, from_state, to_state, reason)
   ('mail','unread','handled','mark'),
   ('mail','unread','handled','thread_read'),
   ('mail','unread','removed','remove_recipient'),
-  ('mail','unread','unread','preview'),
-  ('score','any','refused','score_refuse'),
   ('score','defined','live','score_point'),
   ('score','defined','retired','score_retire'),
   ('score','live','live','score_point'),
@@ -561,7 +543,6 @@ INSERT IGNORE INTO transition_edge (activity_type, from_state, to_state, reason)
   ('score','retired','defined','score_revive'),
   ('score','retired','live','score_revive'),
   ('todo','any','retired','retire'),
-  ('todo','any','same','note'),
   ('todo','claimed','claimed','take_over');
 INSERT IGNORE INTO transition_edge (activity_type, from_state, to_state, reason) VALUES
   ('todo','claimed','open','unclaim'),
@@ -577,43 +558,26 @@ INSERT IGNORE INTO transition_edge (activity_type, from_state, to_state, reason)
   ('todo','shipped','claimed','pass_back'),
   ('todo','shipped','done','pass_done'),
   ('todo','shipped','open','pass_back'),
-  ('wake','any','coalesced','wake_coalesce'),
-  ('wake','any','sitting','wake_sit'),
-  ('wake','any','skipped','wake_skip'),
   ('wake','error','taken','wake_deliver'),
-  ('wake','fail','retry_armed','wake_retry'),
   ('wake','error','retry_armed','wake_retry'),
-  ('wake','idle','push_pending','wake_queue'),
   ('wake','lease_live','cleared','clear'),
   ('wake','lease_live','expired','wake_expire');
 INSERT IGNORE INTO transition_edge (activity_type, from_state, to_state, reason) VALUES
   ('wake','lease_live','done','wake_done'),
-  ('wake','lease_live','idle','wake_sitting'),
   ('wake','lease_live','idle','wake_stale'),
-  ('wake','lease_live','trail','wake_trail'),
-  ('wake','left','ring','wake_ring'),
   ('wake','missed','error','wake_fail'),
   ('wake','missed','sent','wake_sent'),
   ('wake','missed','taken','wake_deliver'),
   ('wake','none','queued','wake_queue'),
-  ('wake','none','unread_owed','wake_owed'),
-  ('wake','push_pending','drained','wake_deliver'),
-  ('wake','push_pending','lease_live','wake_fail'),
-  ('wake','push_pending','lease_live','wake_sent'),
   ('wake','ring','lease_live','wake_sent'),
   ('wake','queued','error','wake_fail'),
   ('wake','queued','missed','wake_owed'),
   ('wake','queued','sent','wake_sent'),
   ('wake','queued','taken','wake_deliver'),
-  ('wake','retry_armed','drained','wake_drain'),
-  ('wake','retry_armed','idle','wake_drain'),
   ('wake','sent','missed','wake_owed'),
-  ('wake','sent','taken','wake_deliver'),
-  ('wake','sitting','left','wake_leave');
-INSERT IGNORE INTO transition_edge (activity_type, from_state, to_state, reason) VALUES
-  ('wake','unread_owed','lease_live','wake_fail'),
-  ('wake','unread_owed','lease_live','wake_sent'),
-  ('wake','unread_owed','lost_unread','wake_lost');
+  ('wake','sent','taken','wake_deliver');
+-- (all edges of this block were dropped by card 1454)
+
 -- Card 1456: mill_push_expire ends each untaken wake it removes as expired (wake_expire).
 INSERT IGNORE INTO transition_edge (activity_type, from_state, to_state, reason) VALUES
   ('wake','queued','expired','wake_expire'),
