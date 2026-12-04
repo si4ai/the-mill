@@ -12,6 +12,16 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 0.8.20 (upcoming)
 
+- card 1477: the merge-queue check in `ci/test_select.py` no longer fails a
+  batched entry queued behind another one. Its base is the entry ahead, not
+  the branch tip; it passes when the PR was tested on the tip and the entries
+  ahead change none of its files, and fails as before otherwise.
+- card 1477: `ci/queue_batch.py` picks which armed pull requests enter the merge
+  queue together. It asks `rco merge-check --order` which of them overlap each
+  other or what is already queued, keeps a non-overlapping group (up to 4), and
+  holds the rest (auto-merge off, label `queue-hold`) until the batch ahead
+  lands. Without a clear rco answer it arms one at a time, only when the queue
+  is empty. Dry run by default; `--apply` changes pull requests.
 - `mill pair --redeem` writes the `MILL_SESSION` export lines to the stdout
   file descriptor only when stdout is not a terminal, for
   `eval "$(mill pair --redeem CODE)"`. A terminal is refused before the
