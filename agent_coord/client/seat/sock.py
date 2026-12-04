@@ -429,3 +429,13 @@ def find_sockets(desk: str) -> list[Path]:
     except OSError:
         return []
     return sorted(p for p in root.glob("*-%s.sock" % desk) if p.is_socket())
+
+
+async def open_endpoint(ep: dict[str, Any]) -> Any:
+    """asyncio (reader, writer) to a bridge endpoint: its Unix socket, else its loopback port."""
+    import asyncio
+
+    path = ep.get("sock") or ep.get("sock_path")
+    if path:
+        return await asyncio.open_unix_connection(str(path))
+    return await asyncio.open_connection("127.0.0.1", int(ep["port"]))

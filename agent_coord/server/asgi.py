@@ -200,6 +200,88 @@ def _over_cap(raw: Any) -> dict[str, Any]:
     return stamp_mill({"id": rid, "ok": False, "error": WS_RPC_OVER_CAP, "sync": []})
 
 
+async def _serve_desk_socket(desk: str, websocket: Any) -> None:
+    """Read one desk socket's client frames until it closes (card 1448)."""
+    import asyncio
+
+    from agent_coord.server.redact import redact_format
+
+    # Card 1448: one desk socket carries every process of that desk (the connect,
+    # its children and paired shells). RPC frames run concurrently, at most
+    # WS_RPC_INFLIGHT at once; replies carry their id and the client matches by id.
+    # Other frames (drop and exit notes) stay in arrival order on this loop.
+    tail = asyncio.Lock()
+    slots = asyncio.Semaphore(WS_RPC_INFLIGHT)
+    running: set = set()
+    closed = {"v": False}
+
+    async def _answer(raw_text: str, acquired: bool) -> None:
+        acks: list = []
+        gate = {"lock": tail, "held": False}
+        try:
+            if acquired:
+                try:
+                    reply = await _ws_handle_client_text(desk, websocket, raw_text, acks, gate)
+                except Exception as e:
+                    _log.warning("%s", redact_format("ws rpc fail desk=%s err=%s", desk, e))
+                    reply = None
+            else:
+                reply = _over_cap(raw_text)
+            if reply is None or closed["v"]:
+                return
+            if not gate["held"]:
+                await tail.acquire()
+                gate["held"] = True
+            try:
+                await websocket.send_text(json.dumps(reply, default=str))
+            except Exception:
+                closed["v"] = True  # #831: not sent, so its sync rows stay queued
+                return
+            if acks:
+                await asyncio.get_running_loop().run_in_executor(None, _ack_rows, desk, acks)
+        finally:
+            if gate["held"]:
+                tail.release()
+            if acquired:
+                slots.release()
+
+    try:
+        while not closed["v"]:
+            try:
+                raw = await websocket.receive_text()
+            except Exception:
+                break
+            if not _is_rpc_text(raw):
+                # Notes and bad shapes: in arrival order, answered like before.
+                acks0: list = []
+                gate0 = {"lock": tail, "held": False}
+                try:
+                    reply0 = await _ws_handle_client_text(desk, websocket, raw, acks0, gate0)
+                    if reply0 is not None:
+                        if not gate0["held"]:
+                            await tail.acquire()
+                            gate0["held"] = True
+                        await websocket.send_text(json.dumps(reply0, default=str))
+                        if acks0:
+                            await asyncio.get_running_loop().run_in_executor(None, _ack_rows, desk, acks0)
+                except Exception as e:
+                    _log.warning("%s", redact_format("ws note fail desk=%s err=%s", desk, e))
+                finally:
+                    if gate0["held"]:
+                        tail.release()
+                continue
+            acquired = not slots.locked()
+            if acquired:
+                await slots.acquire()
+            task = asyncio.create_task(_answer(raw, acquired))
+            running.add(task)
+            task.add_done_callback(running.discard)
+    finally:
+        closed["v"] = True
+        for task in list(running):
+            task.cancel()
+
+
 async def _ws_handle_client_text(
     desk: str, websocket: Any, raw: str, acks: list | None = None, gate: dict | None = None
 ) -> dict[str, Any] | None:
@@ -743,80 +825,9 @@ def make_asgi_app(
                 await asyncio.get_running_loop().run_in_executor(None, _ack_rows, desk, sent_ids)
         except Exception as e:
             _log.warning("%s", redact_format("ws sync fail desk=%s err=%s", desk, e))
-        # Card 1448: one desk socket carries every process of that desk (the connect,
-        # its children and paired shells). RPC frames run concurrently, at most
-        # WS_RPC_INFLIGHT at once; replies carry their id and the client matches by id.
-        # Other frames (drop and exit notes) stay in arrival order on this loop.
-        tail = asyncio.Lock()
-        slots = asyncio.Semaphore(WS_RPC_INFLIGHT)
-        running: set = set()
-        closed = {"v": False}
-
-        async def _answer(raw_text: str, acquired: bool) -> None:
-            acks: list = []
-            gate = {"lock": tail, "held": False}
-            try:
-                if acquired:
-                    try:
-                        reply = await _ws_handle_client_text(desk, websocket, raw_text, acks, gate)
-                    except Exception as e:
-                        _log.warning("%s", redact_format("ws rpc fail desk=%s err=%s", desk, e))
-                        reply = None
-                else:
-                    reply = _over_cap(raw_text)
-                if reply is None or closed["v"]:
-                    return
-                if not gate["held"]:
-                    await tail.acquire()
-                    gate["held"] = True
-                try:
-                    await websocket.send_text(json.dumps(reply, default=str))
-                except Exception:
-                    closed["v"] = True  # #831: not sent, so its sync rows stay queued
-                    return
-                if acks:
-                    await asyncio.get_running_loop().run_in_executor(None, _ack_rows, desk, acks)
-            finally:
-                if gate["held"]:
-                    tail.release()
-                if acquired:
-                    slots.release()
-
         try:
-            while not closed["v"]:
-                try:
-                    raw = await websocket.receive_text()
-                except Exception:
-                    break
-                if not _is_rpc_text(raw):
-                    # Notes and bad shapes: in arrival order, answered like before.
-                    acks0: list = []
-                    gate0 = {"lock": tail, "held": False}
-                    try:
-                        reply0 = await _ws_handle_client_text(desk, websocket, raw, acks0, gate0)
-                        if reply0 is not None:
-                            if not gate0["held"]:
-                                await tail.acquire()
-                                gate0["held"] = True
-                            await websocket.send_text(json.dumps(reply0, default=str))
-                            if acks0:
-                                await asyncio.get_running_loop().run_in_executor(None, _ack_rows, desk, acks0)
-                    except Exception as e:
-                        _log.warning("%s", redact_format("ws note fail desk=%s err=%s", desk, e))
-                    finally:
-                        if gate0["held"]:
-                            tail.release()
-                    continue
-                acquired = not slots.locked()
-                if acquired:
-                    await slots.acquire()
-                task = asyncio.create_task(_answer(raw, acquired))
-                running.add(task)
-                task.add_done_callback(running.discard)
+            await _serve_desk_socket(desk, websocket)
         finally:
-            closed["v"] = True
-            for task in list(running):
-                task.cancel()
             try:
                 HUB.discard(desk, websocket)
             except Exception:
