@@ -2182,6 +2182,11 @@ def _mail_thread_resolve_mid(c: Book, body: dict[str, Any]) -> int:
 # a bare room name gives a summary; --after implies room (catch-up).
 MAIL_THREAD_SCOPES = ("branch", "full", "subtree", "room", "summary")
 MAIL_THREAD_SUMMARY_LATEST = 3
+# Card 999: one mail-thread reply must fit the smallest client socket frame (the
+# websockets default is 1 MiB; a bigger frame closes the whole sitting socket).
+MAIL_THREAD_REPLY_BYTES = 900_000
+# Card 999: a --room read that names room_page gets that page cut here, short.
+MAIL_THREAD_PAGE = 50
 # p_tree is VARCHAR(64). A longer room name must not reach MySQL (#208).
 MAIL_ROOM_NAME_MAX = 64
 
@@ -2305,6 +2310,52 @@ def _mark_shown(c: Book, ids: list[int], desk: str) -> list[int]:
     return done
 
 
+def _mail_thread_room_page(body: dict[str, Any]) -> int:
+    """room_page from the client: 0 = whole room (today's read), N >= 1 = page N."""
+    raw = body.get("room_page")
+    if raw is None or raw == "":
+        return 0
+    try:
+        n = int(raw)
+    except (TypeError, ValueError) as e:
+        raise CoordError("mail-thread: room_page must be a page number") from e
+    if n < 0:
+        raise CoordError("mail-thread: room_page must be a page number")
+    return n
+
+
+def _mail_thread_cut_page(pick: list[int], page: int) -> tuple[list[int], dict[str, Any]]:
+    """The letters of room page `page`: page 1 is the newest, kept oldest first (#295)."""
+    total = len(pick)
+    of = max(1, -(-total // MAIL_THREAD_PAGE))
+    if page > of:
+        raise CoordError(f"mail-thread --page {page}: {total} letter(s) make {of} page(s)")
+    hi = total - (page - 1) * MAIL_THREAD_PAGE
+    lo = max(0, hi - MAIL_THREAD_PAGE)
+    return pick[lo:hi], {"n": page, "of": of, "size": MAIL_THREAD_PAGE, "letters": total}
+
+
+def _mail_thread_size_guard(
+    out: dict[str, Any], mid: int, root_id: int, by_name: bool, room_total: int
+) -> None:
+    """Refuse a reply over MAIL_THREAD_REPLY_BYTES, naming its size and the next command."""
+    import json
+
+    size = len(json.dumps(out, default=str).encode("utf-8"))
+    if size <= MAIL_THREAD_REPLY_BYTES:
+        return
+    handle = str(out.get("tree") or root_id) if by_name else str(root_id)
+    letters = len(out.get("chain") or [])
+    raise CoordError(
+        _next(
+            f"mail-thread: this read is {size} bytes ({letters} of {room_total} letters), "
+            f"over the {MAIL_THREAD_REPLY_BYTES} byte reply limit; read the room in pages "
+            f"of {MAIL_THREAD_PAGE} short rows",
+            f"mill mail-thread {handle} --room --page 1 (one letter whole: mill mail-thread <id>)",
+        )
+    )
+
+
 @_ends_read
 def _h_mail_thread(c: Book, body: dict[str, Any], project: str, owner: str | None) -> Any:
     """Read a room by mail id or TREE/room name. Lean MAIL rows only (no opened).
@@ -2362,7 +2413,13 @@ def _h_mail_thread(c: Book, body: dict[str, Any], project: str, owner: str | Non
     pick_scope = "branch" if scope == "full" else scope
     pick = _mail_thread_pick(nodes, mid, pick_scope)
     branch_last = 0
-    if after_id:
+    cursor_step: tuple[int, int, int] | None = None
+    page_block: dict[str, Any] | None = None
+    room_page = _mail_thread_room_page(body) if scope == "room" and not after_id else 0
+    if room_page:
+        # Card 999: cut the page here, so the reply is one page, not the whole room.
+        pick, page_block = _mail_thread_cut_page(pick, room_page)
+    elif after_id:
         pick = [i for i in pick if i > after_id]
     elif scope in ("branch", "full"):
         from agent_coord.server.records import name as rec_name
@@ -2376,7 +2433,8 @@ def _h_mail_thread(c: Book, body: dict[str, Any], project: str, owner: str | Non
                 branch_last = int(last or 0)
                 pick = _branch_since(pick, mid, last)
             tip = max([int(last), int(mid)] + [int(i) for i in pick])
-            rec_mail.advance_read_cursor(c._cn, int(did), int(tree_nid), tip)
+            # Card 999: moved to after the size check, so a refused read skips no letters.
+            cursor_step = (int(did), int(tree_nid), tip)
     # #672 S-3: every letter of the room is visible to every seated desk, so the
     # #191/#219 per-cast filter is gone; counts cover the whole room (#206).
     visible = list(all_ids)
@@ -2388,7 +2446,8 @@ def _h_mail_thread(c: Book, body: dict[str, Any], project: str, owner: str | Non
         if isinstance(letter, dict) and isinstance(letter.get("body"), str):
             letter["body"] = _read_redact(letter["body"])
     # Room-name summary is a list: 256-char bodies, no per-letter mail_tos (#154).
-    if scope == "summary":
+    # A paged room read is a list too: the client prints previews, so cut them here.
+    if scope == "summary" or page_block is not None:
         for letter in out.get("chain") or []:
             if not isinstance(letter, dict):
                 continue
@@ -2397,6 +2456,13 @@ def _h_mail_thread(c: Book, body: dict[str, Any], project: str, owner: str | Non
             if trunc:
                 letter["body_trunc"] = True
             letter.pop("mail_tos", None)
+    if page_block is not None:
+        out["room_page"] = page_block
+    # Card 999: a reply over the socket frame limit is refused here, naming its size
+    # and the next command, before any cursor moves or letter is marked.
+    _mail_thread_size_guard(out, mid, root_id, by_name, len(all_ids))
+    if cursor_step is not None:
+        rec_mail.advance_read_cursor(c._cn, *cursor_step)
     # A4 MAIL Threads SoR: mark thread=1 when envelope carries TREE crumbs.
     if isinstance(out, dict) and out.get("tree"):
         out["thread"] = 1
