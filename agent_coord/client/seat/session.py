@@ -102,6 +102,10 @@ def hold(
     it starts use this session with no flag. The connect exits with CMD's exit code
     when CMD ends. The bearer stays in this process.
     """
+    if run:
+        from agent_coord.server import hint_buf
+
+        hint_buf.KEEP_SIT_FOR_RUN = True
     running = open_session(desk, token, refuse=refuse, parent=parent)
     threading.Thread(
         target=_focus,

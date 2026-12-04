@@ -77,8 +77,18 @@ def runtime_dir() -> Path:
 
 
 def socket_name(desk: str, office: str = "") -> str:
-    """<office hash 8>-<desk>.sock, short enough for the Unix path limit."""
-    tag = hashlib.sha256((office or "local").encode("utf-8")).hexdigest()[:8]
+    """<hash 8>-<desk>.sock, short enough for the Unix path limit.
+
+    The hash covers the office and this mill home, so two mill homes (or two
+    offices) on one computer never bind the same path for one desk name.
+    """
+    from agent_coord.config import mill_home
+
+    try:
+        home = str(Path(mill_home()).resolve())
+    except Exception:
+        home = ""
+    tag = hashlib.sha256(((office or "local") + "\0" + home).encode("utf-8")).hexdigest()[:8]
     return "%s-%s.sock" % (tag, desk)
 
 

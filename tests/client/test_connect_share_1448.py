@@ -177,3 +177,11 @@ def test_a_paired_shell_is_stamped_and_ended_by_the_parent(tmp_path, monkeypatch
 
 def got_name(call: dict) -> str:
     return str(call["session"]["name"])
+
+
+def test_two_mill_homes_never_share_a_socket_path(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_COORD_MILL_HOME", str(tmp_path / "a"))
+    a = sock.socket_name("builder", "aws-mill")
+    monkeypatch.setenv("AGENT_COORD_MILL_HOME", str(tmp_path / "b"))
+    b = sock.socket_name("builder", "aws-mill")
+    assert a != b and a.endswith("-builder.sock") and b.endswith("-builder.sock")
