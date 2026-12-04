@@ -56,36 +56,36 @@ Wake is middleware delivery: push queue -> webhook POST -> lease -> connect sync
 | State | Meaning |
 |-------|---------|
 | idle | no lease, no retry, no pending work |
-| push_pending | `push_queue` row waits (`outcome` missed/error) |
-| unread_owed | unread `mail_to` with no successful wake yet |
+| push_pending | `push_queue` row waits (`outcome` missed/error); no transition edge since card 1454 |
+| unread_owed | unread `mail_to` with no successful wake yet; no transition edge since card 1454 |
 | lease_live | `_GATE[desk]` held (`wake.py` lease) |
 | retry_armed | `_arm_retry` chain alive |
-| sitting | desk has a live socket |
-| lost_unread | failed unread-only wake never retried (**1005**) |
-| drained | queue empty after connect / drain stop |
+| sitting | desk has a live socket; no transition edge since card 1454 |
+| lost_unread | failed unread-only wake never retried (**1005**); no transition edge since card 1454 |
+| drained | queue empty after connect / drain stop; no transition edge since card 1454 |
 
 ### Transitions
 
 | # | From | To | Trigger | Stamp today | Cov / child |
 |---|------|----|---------|-------------|-------------|
-| W1 | idle | push_pending | item queued (`emit` / fanout) | `push_queue.created` `sp_push.sql:31-32` | partial -> **1002** (need kind+reason on row or event) |
-| W2 | * | unread_owed | mail_to unread exists | `mail_to.created` + `opened IS NULL` `tables.sql:224-229` | derived; **1002** / 980 for owed-wake clock |
+| W1 | idle | push_pending | item queued (`emit` / fanout) | `push_queue.created` `sp_push.sql:31-32` | partial -> **1002** (need kind+reason on row or event) **dropped, card 1454: no writer** |
+| W2 | * | unread_owed | mail_to unread exists | `mail_to.created` + `opened IS NULL` `tables.sql:224-229` | derived; **1002** / 980 for owed-wake clock **dropped, card 1454: no writer** |
 | W3 | push/unread | lease_live + sent | `post_desk` POST 2xx | log `_wake_log` ... `wake=sent` `wake.py:1161` via `826-834` | log-only -> **1002** durable event |
-| W4 | push/unread | lease_live + fail | `post_desk` POST fail | log `wake=fail` `wake.py:1166` | log-only -> **1002** |
-| W5 | fail + push | retry_armed | `_arm_retry` when `pending > 0` `wake.py:1170` | log on arm/retry `wake.py:1032,1060` | **1002**; **gap** for unread-only (**1005**) |
-| W6 | retry_armed | drained/idle | `_queue_drained` stops chain `wake.py:1018` | log outcome `wake.py:1032` | **1002** |
-| W7 | lease_live | trail fire | `_send_trailing` after done/expire `wake.py:695-723` | log + optional post | **1002** |
-| W8 | leave + missed | ring fire | `ring_waiting` `push.py:251-273` | log via `post_desk` | **1002** |
+| W4 | push/unread | lease_live + fail | `post_desk` POST fail | log `wake=fail` `wake.py:1166` | log-only -> **1002** **dropped, card 1454: no writer** |
+| W5 | fail + push | retry_armed | `_arm_retry` when `pending > 0` `wake.py:1170` | log on arm/retry `wake.py:1032,1060` | **1002**; **gap** for unread-only (**1005**) **dropped, card 1454: no writer** |
+| W6 | retry_armed | drained/idle | `_queue_drained` stops chain `wake.py:1018` | log outcome `wake.py:1032` | **1002** **dropped, card 1454: no writer** |
+| W7 | lease_live | trail fire | `_send_trailing` after done/expire `wake.py:695-723` | log + optional post | **1002** **dropped, card 1454: no writer** |
+| W8 | leave + missed | ring fire | `ring_waiting` `push.py:251-273` | log via `post_desk` | **1002** **dropped, card 1454: no writer** |
 | W9 | lease_live | idle (done) | `mill wake-done` `lease_done` `wake.py:770-823` | log `wake=done` / return string; **no DB column** | **1002** (pair with action-or-not for waste) |
 | W10 | lease_live | idle stale | stale token `wake.py:788-801` | return `"stale"`; log | **1002** recovery |
-| W11 | lease_live | idle sitting | done while sitting -> no trailing `wake.py:812-818` | return `"sitting"` | **1002** |
+| W11 | lease_live | idle sitting | done while sitting -> no trailing `wake.py:812-818` | return `"sitting"` | **1002** **dropped, card 1454: no writer** |
 | W12 | lease_live | expire | lease timeout -> trail `wake.py:746` reason=`lease-expired` | log `wake.py:748` | **1002** recovery |
-| W13 | * | coalesced | item during live lease `wake.py:1118,1134` | log `coalesced reason=lease` | **1002** (held-back count) |
-| W14 | * | skipped | room-only / not-allowed / not-public `wake.py:1113-1126` | log skipped | **1002** |
-| W15 | * | sitting | first socket | `seat.time_connect` `sp_join.sql:386` | covered as connect stamp |
-| W16 | sitting | left | last socket leave | `seat.time_disconnect` `sp_join.sql:388` | covered |
-| W17 | push_pending | drained | connect sync take/ack | push rows deleted / outcome sent `records/push.py` + `sp_push` take | partial -> **1002** deliver stamp |
-| W18 | unread_owed | lost_unread | fail with no arm (**1005**) | **none** (finding) | **gap -> 1002** (and fix 1005) |
+| W13 | * | coalesced | item during live lease `wake.py:1118,1134` | log `coalesced reason=lease` | **1002** (held-back count) **dropped, card 1454: no writer** |
+| W14 | * | skipped | room-only / not-allowed / not-public `wake.py:1113-1126` | log skipped | **1002** **dropped, card 1454: no writer** |
+| W15 | * | sitting | first socket | `seat.time_connect` `sp_join.sql:386` | covered as connect stamp **dropped, card 1454: no writer** |
+| W16 | sitting | left | last socket leave | `seat.time_disconnect` `sp_join.sql:388` | covered **dropped, card 1454: no writer** |
+| W17 | push_pending | drained | connect sync take/ack | push rows deleted / outcome sent `records/push.py` + `sp_push` take | partial -> **1002** deliver stamp **dropped, card 1454: no writer** |
+| W18 | unread_owed | lost_unread | fail with no arm (**1005**) | **none** (finding) | **gap -> 1002** (and fix 1005) **dropped, card 1454: no writer** |
 
 ### Failure / recovery transitions
 
@@ -118,19 +118,19 @@ Letter: **none -> live -> deleted**. Per recipient (`mail_to`): **unread -> hand
 | # | From | To | Trigger | Stamp today | Cov / child |
 |---|------|----|---------|-------------|-------------|
 | M1 | none | live + unread rows | `mill send` | `mail.created` `sp_mail.sql:271`; `activity` act=`send` `:273`; `mail_to.created` via `mill_mail_to_put` `:15-39` | **980 sent** |
-| M2 | none | reply live; parent handled | `mill reply` | new `mail.created` + parent `mail_to.opened` via open path | **980 sent/answered** |
+| M2 | none | reply live; parent handled | `mill reply` | new `mail.created` + parent `mail_to.opened` via open path | **980 sent/answered** **dropped, card 1454: no writer** |
 | M3 | unread | handled | `mill mark` | `mail_to.opened` `sp_opened.sql:35-36` (first kept) | **980 read** |
 | M4 | unread | handled | whole `mail-thread` | same `opened` via `_mark_shown` | **980 read** |
-| M5 | unread | unread | preview inbox / room | **none** (no write) | n/a |
+| M5 | unread | unread | preview inbox / room | **none** (no write) | n/a **dropped, card 1454: no writer** |
 | M6 | handled | handled | mark/reply again | `opened` not rewritten when set (`AND opened IS NULL`) | first-open kept; no new event needed |
 | M7 | not recipient | unread (+ subtree handled) | `add mail:N` | `mail_to.created` | **980** (recipient add) |
 | M8 | recipient | removed | `remove mail:N` | row delete (no tombstone stamp on mail_to) | **gap -> 980** remove event |
-| M9 | live | deleted | no CLI | `activity.deleted` if SP runs | gap (no CLI) |
+| M9 | live | deleted | no CLI | `activity.deleted` if SP runs | gap (no CLI) **dropped, card 1454: no writer** |
 | M10 | live | delivered to desk | push row / live frame | `push_queue.created` `sp_push.sql:31`; outcome later | **980 delivered** (partial: outcome not a time series event) |
 | M11 | delivered | woken | wake POST for mail | log `_wake_log` only | **980 woken** + **1002** |
 | M12 | handled/unread | answered | reply under thread | reply `mail.created` | **980 answered** |
-| M13 | * | refused | body `len>4096` | raise only `rpc.py:1557-1558`, `1914-1915` (**no event**) | **gap -> 980** size-limit hit |
-| M14 | insert | rolled back | no recipients | SIGNAL `sp_mail.sql` orphan guard | refuse path; **980** should count refuses |
+| M13 | * | refused | body `len>4096` | raise only `rpc.py:1557-1558`, `1914-1915` (**no event**) | **gap -> 980** size-limit hit **dropped, card 1454: no writer** |
+| M14 | insert | rolled back | no recipients | SIGNAL `sp_mail.sql` orphan guard | refuse path; **980** should count refuses **dropped, card 1454: no writer** |
 
 ### Failure / recovery
 
@@ -170,7 +170,7 @@ States: `parked | open | claimed | shipped | done` + flag `retired` (`activity.d
 | T11 | shipped | claimed/open | pass --back | `claimed_at` if claimed | **982** |
 | T12 | any | retired | retire | `activity.deleted` `sp_todo.sql:392-394` | **982** (exclude/flag fixtures) |
 | T13 | retired | prior status | reclaim | `activity.deleted` cleared `:423` | **982** |
-| T14 | any | same | note / done-when | `todo.updated` / body; often no status move | diary; optional **982** |
+| T14 | any | same | note / done-when | `todo.updated` / body; often no status move | diary; optional **982** **dropped, card 1454: no writer** |
 | T15 | live | deleted | probe only | tombstone | n/a CLI |
 | T16 | any | same | rename | `meta.aliases` + act rename; transition (card 1207) | transition |
 
@@ -227,7 +227,7 @@ Seat states D1-D3/D11 remain desk-level (join/connect), not per-task.
 | Tsk5 | active/waiting | failed | tw exit ≠0 / child crash | tw end + reason=failed | **970** |
 | Tsk6 | active/waiting | stale | process gone, no end | **none today** | **970 / 1018 per task** |
 | Tsk7 | * | cleared | reset/retire desk | clear all tasks | **970** |
-| Tsk8 | waiting<->waiting | cycle | task A waits on B waits on A (desks or tasks) | **none** (self-wait only today) | **970 / 1017 per task** |
+| Tsk8 | waiting<->waiting | cycle | task A waits on B waits on A (desks or tasks) | **none** (self-wait only today) | **970 / 1017 per task** **dropped, card 1454: no writer** |
 | - | - | - | **D6 supersede** | n/a | **dropped in target** (current-only) |
 
 Concurrent start: Tsk1 on slot 2 while slot 1 is active - **allowed in target**; forbidden/implicitly serialized by D6 in current.
@@ -264,10 +264,10 @@ States: **no_row | free | held** (desk_id null vs set). No TTL in code (`holds.p
 | H3 | held | held (refresh) | hold by owner | `hold.updated` `:96`; since=activity.updated `:90-92` | **981** held duration |
 | H4 | held | free | drop by owner | `desk_id` NULL + `updated` `:136`; act drop `:141` | **981** released |
 | H5 | held | free | reset/retire desk | `mill_hold_release_desk` `:168-170` | **981** force-taken / admin release |
-| H6 | * | same | peek | none | n/a |
+| H6 | * | same | peek | none | n/a **dropped, card 1454: no writer** |
 | H7 | * | refused | hold while other owns | ok=0; **in-process** wait clock starts `hold_blocked.py:52-99` | **981** wait/contention |
-| H8 | refused -> held | acquired after wait | later hold ok | perf log `op=hold.blocked` `hold_blocked.py:123` (ms); **not durable DB** | partial -> **981** |
-| H9 | held | expired | TTL | **does not exist** | **gap -> 981 / 1013** |
+| H8 | refused -> held | acquired after wait | later hold ok | perf log `op=hold.blocked` `hold_blocked.py:123` (ms); **not durable DB** | partial -> **981** **dropped, card 1454: no writer** |
+| H9 | held | expired | TTL | **does not exist** | **gap -> 981 / 1013** **dropped, card 1454: no writer** |
 
 ### Failure / recovery
 
@@ -304,7 +304,7 @@ Score **stays an activity**. Desks **no longer write** it; the **server** writes
 | S4 | live | live | target/better/unit update | score row `updated` | server/admin |
 | S5 | live/defined | retired | retire policy / admin | `activity.deleted` | who-may changes when desks stop recording |
 | S6 | retired | live/defined | revive on new server write | clear `deleted` | server |
-| S7 | * | refused | bad value | SQL refuse | keep |
+| S7 | * | refused | bad value | SQL refuse | keep **dropped, card 1454: no writer** |
 
 ### Findings (stay on score)
 

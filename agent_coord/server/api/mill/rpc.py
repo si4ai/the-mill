@@ -3319,16 +3319,12 @@ def _h_score(c: Book, body: dict[str, Any], project: str, owner: str | None) -> 
             except Exception:
                 pass
         if name in (
-            "hold.wait_ms",
             "hold.held_ms",
             "hold.contention_n",
             "hold.force_taken_n",
-            "hold.expired_n",
-            "hold-wait",
             "hold-held",
             "hold-contention",
             "hold-force-taken",
-            "hold-expired",
         ):
             try:
                 from agent_coord.server import hold_activity as ha

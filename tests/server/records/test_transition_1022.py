@@ -6,7 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from agent_coord.install.migrate import apply_transition_1022, transition_1022_needed
+from agent_coord.install.migrate import (
+    DROPPED_EDGES_1454,
+    _drop_unwritten_edges_1454,
+    apply_transition_1022,
+    transition_1022_needed,
+)
 from agent_coord.server import transition as tr
 from agent_coord.server.records.db import call
 from agent_coord.server.transition_enums import (
@@ -122,8 +127,8 @@ def test_synthetic_transition_insert_select_by_type_to_state(cn):
         cn,
         activity_type=ActivityType.wake,
         activity_id=wid,
-        from_state=State.idle,
-        to_state=State.push_pending,
+        from_state=State.none,
+        to_state=State.queued,
         reason=Reason.wake_queue,
         desk_id=0,
         role="office",
@@ -135,14 +140,14 @@ def test_synthetic_transition_insert_select_by_type_to_state(cn):
         "SELECT activity_type, activity_id, from_state, to_state, reason, desk_id"
         " FROM transition WHERE activity_type = %s AND to_state = %s"
         " ORDER BY id DESC LIMIT 1",
-        (ActivityType.wake.value, State.push_pending.value),
+        (ActivityType.wake.value, State.queued.value),
     )
     assert rows == [
         (
             ActivityType.wake.value,
             wid,
-            State.idle.value,
-            State.push_pending.value,
+            State.none.value,
+            State.queued.value,
             Reason.wake_queue.value,
             0,
         )
@@ -188,13 +193,13 @@ def test_unknown_edge_refused_by_sp_and_helper(cn):
 def test_helper_rejects_raw_string():
     """Enums only: a bare str for state/reason/type is TypeError."""
     with pytest.raises(TypeError):
-        tr.check_edge("wake", State.idle, State.push_pending, Reason.wake_queue)  # type: ignore[arg-type]
+        tr.check_edge("wake", State.none, State.queued, Reason.wake_queue)  # type: ignore[arg-type]
     with pytest.raises(TypeError):
-        tr.check_edge(ActivityType.wake, "idle", State.push_pending, Reason.wake_queue)  # type: ignore[arg-type]
+        tr.check_edge(ActivityType.wake, "none", State.queued, Reason.wake_queue)  # type: ignore[arg-type]
     with pytest.raises(TypeError):
-        tr.check_edge(ActivityType.wake, State.idle, "push_pending", Reason.wake_queue)  # type: ignore[arg-type]
+        tr.check_edge(ActivityType.wake, State.none, "queued", Reason.wake_queue)  # type: ignore[arg-type]
     with pytest.raises(TypeError):
-        tr.check_edge(ActivityType.wake, State.idle, State.push_pending, "wake_queue")  # type: ignore[arg-type]
+        tr.check_edge(ActivityType.wake, State.none, State.queued, "wake_queue")  # type: ignore[arg-type]
 
 
 def test_enum_values_fit_varchar_32_ascii():
@@ -208,8 +213,8 @@ def test_enum_values_fit_varchar_32_ascii():
 
 
 def test_allowed_edges_use_enums_and_cover_wake_create():
-    assert (ActivityType.wake, State.idle, State.push_pending, Reason.wake_queue) in tr.ALLOWED_TRANSITIONS
-    assert (ActivityType.wake, State.none, State.unread_owed, Reason.wake_owed) in tr.ALLOWED_TRANSITIONS
+    assert (ActivityType.wake, State.none, State.queued, Reason.wake_queue) in tr.ALLOWED_TRANSITIONS
+    assert (ActivityType.wake, State.queued, State.missed, Reason.wake_owed) in tr.ALLOWED_TRANSITIONS
     for edge in ALLOWED_TRANSITIONS:
         assert all(isinstance(x, (ActivityType, State, Reason)) for x in edge)
 
@@ -218,7 +223,9 @@ def test_state_map_coverage():
     """Every map row id (W1..S7 etc.) has at least one ALLOWED_TRANSITIONS edge (expansions ok)."""
     text = STATE_MAP.read_text(encoding="utf-8")
     # Map ids like | W1 | or | M1 | or | Tsk1 | in transition tables
-    ids = set(re.findall(r"^\|\s*([A-Za-z]+\d+)\s*\|", text, flags=re.M))
+    # Rows marked dropped by card 1454 have no edge on purpose; the doc keeps them as history.
+    live = [ln for ln in text.splitlines() if "dropped, card 1454" not in ln]
+    ids = set(re.findall(r"^\|\s*([A-Za-z]+\d+)\s*\|", "\n".join(live), flags=re.M))
     # Drop non-transition legend noise if any
     ids = {i for i in ids if re.match(r"^(W|M|T|D|H|S|Tsk)\d*$", i) or i.startswith("Tsk")}
     covered = set()
@@ -229,7 +236,7 @@ def test_state_map_coverage():
     # Map total ~70; our edges expand some rows
     missing = sorted(i for i in ids if i not in covered and re.sub(r"[a-z]$", "", i) not in covered)
     # Known map sections use W1-W18, M1-M9, T1-T15, D1-D11, H1-H9, S1-S7, Tsk1-Tsk8
-    assert len(ids) >= 60, sorted(ids)[:20]
+    assert len(ids) >= 45, sorted(ids)[:20]
     assert not missing, f"state-map ids not covered by ALLOWED_TRANSITIONS comments: {missing}; notes={AMBIGUOUS_MAP_NOTES[:2]}"
 
 
@@ -294,3 +301,38 @@ def test_new_name_id_at_least_100(cn):
         assert new_id >= 100, new_id
     finally:
         cur.close()
+
+
+def test_drop_1454_deletes_the_seed_rows_and_keeps_history(cn):
+    """Card 1454: an old book that still holds a dropped edge loses the seed row, not the log rows."""
+    wid = 910054
+    edge = ("wake", "idle", "push_pending", "wake_queue")
+    assert edge in DROPPED_EDGES_1454
+    _exec(
+        cn,
+        "INSERT INTO activity (type, id, desk_id, roster_id, act) VALUES ('wake', %s, 0, 1, 'create')",
+        (wid,),
+    )
+    _exec(
+        cn,
+        "INSERT IGNORE INTO transition_edge (activity_type, from_state, to_state, reason) VALUES (%s, %s, %s, %s)",
+        edge,
+    )
+    _exec(
+        cn,
+        "INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role)"
+        " VALUES ('wake', %s, 'idle', 'push_pending', 'wake_queue', 0, 'office')",
+        (wid,),
+    )
+    cn.commit()
+    sel = "SELECT COUNT(*) FROM transition_edge WHERE activity_type=%s AND from_state=%s AND to_state=%s AND reason=%s"
+    assert _q(cn, sel, edge)[0][0] == 1
+    first = _drop_unwritten_edges_1454(cn)
+    assert first and first[0].startswith("transition_edge.drop_unwritten_1454(")
+    assert _q(cn, sel, edge)[0][0] == 0
+    assert _drop_unwritten_edges_1454(cn) == []  # safe to repeat
+    kept = _q(cn, "SELECT COUNT(*) FROM transition WHERE activity_type='wake' AND activity_id=%s AND reason='wake_queue'", (wid,))
+    assert kept[0][0] == 1
+    with pytest.raises(Exception) as ei:
+        call(cn, "mill_transition_put", ["wake", wid, "idle", "push_pending", "wake_queue", 0, "office", None, None])
+    assert "unknown" in str(ei.value).lower()
