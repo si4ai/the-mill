@@ -439,7 +439,8 @@ CREATE TABLE IF NOT EXISTS score_evidence (
 -- card 1022: wake activity (= former push_queue). One row per wake/push at a desk.
 -- cause was kind (hint/mail/receipt/expired); state was outcome, plus queued/taken.
 -- activity row uses desk_id 0 (System); wake.desk_id is the desk being woken.
--- Hand-back does not delete: transition queued -> sent|missed|error -> taken.
+-- Hand-back does not delete: transition queued -> sent|missed|error -> taken. The 7-day roll-up
+-- (mill_push_expire) does delete untaken rows; each one is logged <state> -> expired first (card 1456).
 -- Card 1113: wake ids. mill_push_put / mill_push_expire insert a row, take LAST_INSERT_ID() as the
 -- wake (and its activity) id, and delete the row; the AUTO_INCREMENT counter is the sequence.
 -- Card 1171: idx_cause_id (cause, cause_id, state) serves mill_mail_delete's find.
@@ -613,6 +614,13 @@ INSERT IGNORE INTO transition_edge (activity_type, from_state, to_state, reason)
   ('wake','unread_owed','lease_live','wake_fail'),
   ('wake','unread_owed','lease_live','wake_sent'),
   ('wake','unread_owed','lost_unread','wake_lost');
+-- Card 1456: mill_push_expire ends each untaken wake it removes as expired (wake_expire).
+INSERT IGNORE INTO transition_edge (activity_type, from_state, to_state, reason) VALUES
+  ('wake','queued','expired','wake_expire'),
+  ('wake','sent','expired','wake_expire'),
+  ('wake','missed','expired','wake_expire'),
+  ('wake','error','expired','wake_expire'),
+  ('wake','retry_armed','expired','wake_expire');
 -- Card 1207: card rename (T16), once a doing row.
 INSERT IGNORE INTO transition_edge (activity_type, from_state, to_state, reason) VALUES
   ('todo','any','same','rename');

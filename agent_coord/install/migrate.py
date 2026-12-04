@@ -1854,6 +1854,33 @@ def _ensure_wake_lease_edges(cn) -> list[str]:
     return applied
 
 
+def _ensure_wake_rollup_edges(cn) -> list[str]:
+    """card 1456: each untaken wake the 7-day roll-up removes ends expired. Idempotent INSERT IGNORE."""
+    applied: list[str] = []
+    cur = cn.cursor()
+    try:
+        if not _table_exists(cur, "transition_edge"):
+            return applied
+        cur.execute(
+            "INSERT IGNORE INTO transition_edge"
+            " (activity_type, from_state, to_state, reason) VALUES"
+            " ('wake', 'queued', 'expired', 'wake_expire'),"
+            " ('wake', 'sent', 'expired', 'wake_expire'),"
+            " ('wake', 'missed', 'expired', 'wake_expire'),"
+            " ('wake', 'error', 'expired', 'wake_expire'),"
+            " ('wake', 'retry_armed', 'expired', 'wake_expire')"
+        )
+        if cur.rowcount:
+            applied.append("transition_edge.wake_rollup_1456")
+            cn.commit()
+    except Exception:
+        cn.rollback()
+        raise
+    finally:
+        cur.close()
+    return applied
+
+
 def _ensure_tw_call_edges(cn) -> list[str]:
     """card 1223: a run's forwarded mill call is a same-state tw_call row. Idempotent INSERT IGNORE."""
     applied: list[str] = []
@@ -3179,6 +3206,7 @@ def _ensure_steps(cn) -> dict[str, Any]:
             applied.extend(_ensure_transition_n(cn))
             applied.extend(_ensure_wake_retry_edge(cn))
             applied.extend(_ensure_wake_lease_edges(cn))
+            applied.extend(_ensure_wake_rollup_edges(cn))
             applied.extend(_ensure_tw_call_edges(cn))
             applied.extend(_ensure_mail_body_replace_edge(cn))
             # card 1113: wake.id is AUTO_INCREMENT, payload first (after the 1022 wake table).
