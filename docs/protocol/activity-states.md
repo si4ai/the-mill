@@ -8,6 +8,8 @@ Paths are from the repo root. `rpc.py` is `agent_coord/server/api/mill/rpc.py`; 
 
 Placeholders: `R` roster, `NEED` card need, `N` id, `D` desk, `F` body file, `NAME` hold or score name, `V` number.
 
+Refreshed per type at main f6daf985, with wake, connect, tw, label, tree and roster added: [state-review.md](state-review.md) (card 1099). Where the two disagree, state-review.md is the newer read.
+
 Related: [states.md](states.md) (desk loop, todo lifecycle, retire), [activity.md](../requirements/activity.md) (generic Live, Remembered, Gone), [records.md](records.md) (tables), [cli-desk.md](cli-desk.md) (full command forms).
 
 ## mail
