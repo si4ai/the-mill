@@ -122,8 +122,26 @@ def emit_reply(
     emit_answered(cn, mail_id=int(parent_id), desk_id=sid)
 
 
-def emit_mark(cn, *, mail_id: int, desk_id: int) -> None:
-    """M3 unread -> handled."""
+def emit_mark(cn, *, mail_id: int, desk_id: int, was_read: bool = False) -> None:
+    """M3 unread -> handled; M6 handled -> handled when the desk had already read it."""
+    mid = int(mail_id)
+    did = int(desk_id)
+    _safe_put(
+        cn,
+        activity_type=ActivityType.mail,
+        activity_id=mid,
+        from_state=State.handled if was_read else State.unread,
+        to_state=State.handled,
+        reason=Reason.mark,
+        desk_id=did,
+        role="recipient",
+        join_key=join_key(mid, did),
+        meta=None,
+    )
+
+
+def emit_thread_read(cn, *, mail_id: int, desk_id: int) -> None:
+    """M4 unread -> handled: a whole-letter mail-thread read stamped the row (card 1451)."""
     mid = int(mail_id)
     did = int(desk_id)
     _safe_put(
@@ -132,7 +150,7 @@ def emit_mark(cn, *, mail_id: int, desk_id: int) -> None:
         activity_id=mid,
         from_state=State.unread,
         to_state=State.handled,
-        reason=Reason.mark,
+        reason=Reason.thread_read,
         desk_id=did,
         role="recipient",
         join_key=join_key(mid, did),
@@ -336,3 +354,21 @@ def desk_id_for(cn, desk: str | None) -> int | None:
         return int(row[0]) if row else None
     finally:
         cur.close()
+
+
+def emit_body_replace(cn, *, mail_id: int, desk_id: int) -> None:
+    """M15 handled -> unread: a body replace cleared this desk's opened mark (card 1469)."""
+    mid = int(mail_id)
+    did = int(desk_id)
+    _safe_put(
+        cn,
+        activity_type=ActivityType.mail,
+        activity_id=mid,
+        from_state=State.handled,
+        to_state=State.unread,
+        reason=Reason.body_replace,
+        desk_id=did,
+        role="recipient",
+        join_key=join_key(mid, did),
+        meta=None,
+    )

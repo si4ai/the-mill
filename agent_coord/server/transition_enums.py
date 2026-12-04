@@ -84,6 +84,7 @@ class Reason(str, Enum):
     reply = "reply"
     mark = "mark"
     thread_read = "thread_read"
+    body_replace = "body_replace"
     preview = "preview"
     add_recipient = "add_recipient"
     remove_recipient = "remove_recipient"
@@ -196,6 +197,12 @@ ALLOWED_TRANSITIONS: frozenset[tuple[ActivityType, State, State, Reason]] = froz
         (ActivityType.wake, State.sent, State.missed, Reason.wake_owed),  # Q9 put_back
         (ActivityType.wake, State.missed, State.sent, Reason.wake_sent),  # Q10 mark live
         (ActivityType.wake, State.missed, State.error, Reason.wake_fail),  # Q11 mark error
+        # Card 1456: the 7-day roll-up (mill_push_expire) removes untaken rows; each one ends here.
+        (ActivityType.wake, State.queued, State.expired, Reason.wake_expire),  # Q12a roll-up
+        (ActivityType.wake, State.sent, State.expired, Reason.wake_expire),  # Q12b roll-up
+        (ActivityType.wake, State.missed, State.expired, Reason.wake_expire),  # Q12c roll-up
+        (ActivityType.wake, State.error, State.expired, Reason.wake_expire),  # Q12d roll-up
+        (ActivityType.wake, State.retry_armed, State.expired, Reason.wake_expire),  # Q12e roll-up
         (ActivityType.wake, State.idle, State.push_pending, Reason.wake_queue),  # W1
         (ActivityType.wake, State.none, State.unread_owed, Reason.wake_owed),  # W2
         (ActivityType.wake, State.push_pending, State.lease_live, Reason.wake_sent),  # W3a
@@ -237,6 +244,7 @@ ALLOWED_TRANSITIONS: frozenset[tuple[ActivityType, State, State, Reason]] = froz
         (ActivityType.mail, State.delivered, State.woken, Reason.woken),  # M11
         (ActivityType.mail, State.handled, State.answered, Reason.answered),  # M12
         (ActivityType.mail, State.unread, State.answered, Reason.answered),  # M12b
+        (ActivityType.mail, State.handled, State.unread, Reason.body_replace),  # M15
         (ActivityType.mail, State.any, State.refused, Reason.size_limit),  # M13
         (ActivityType.mail, State.any, State.refused, Reason.orphan_refuse),  # M14
         (ActivityType.todo, State.none, State.open, Reason.create),  # T1
