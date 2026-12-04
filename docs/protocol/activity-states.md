@@ -222,6 +222,8 @@ stateDiagram-v2
   retired --> defined: score R NAME --target T, no points yet [score_revive]
 ```
 
+Since card 1021 a desk cannot write a score (`_h_score` refuses it); the arrows are written by `records/score.py` `upsert`, `admin_upsert` and `delete` (the server tick and the probe), which log the move (card 1454). The commands in the table below are the 0.7.19 forms. A brand-new score that starts with a point is logged by `records/doing.py` (`last_run`) only; a point on a live score is not logged (one per tick per KPI).
+
 | # | From | To | Command | Code | Check |
 |---|------|----|---------|------|-------|
 | S1 | none | live, one point | `mill score R NAME V [--target T] [--better up] [--unit U] [--note N] [--at TIME]` | `rpc.py:2864` -> `sp_score.sql:174` `mill_score_point_add` | output `latest` V, `trend` new |
