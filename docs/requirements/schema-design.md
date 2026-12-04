@@ -197,6 +197,8 @@ Card 1163 replaced the pinned kind columns and the composite foreign keys. A poi
 
 Allowed edges live in `transition_edge` (seeded to match `transition_enums.ALLOWED_TRANSITIONS`). Card 1111 adds `wake` `error` -> `retry_armed` / `wake_retry` so a webhook failure that arms retry can be written after `missed` -> `error` / `wake_fail`. Existing books get the row from migrate (`_ensure_wake_retry_edge`). No new columns.
 
+Card 1469 logs the un-read a body replace causes: it adds `mail` `handled` -> `unread` / `body_replace`, written once per desk whose opened mark `notify_replaced_readers` clears, on the same connection as that UPDATE so the un-read and its row commit together. Existing books get the row from migrate (`_ensure_mail_body_replace_edge`). No new table or column.
+
 Card 1140 records the wake lease on the wake that rang it (join key `lease:TOKEN`): it adds `wake` `ring` -> `lease_live` / `wake_sent`, `lease_live` -> `cleared` / `clear`, and moves the lease end to `lease_live` -> `done` / `wake_done` and `lease_live` -> `expired` / `wake_expire` (they were `idle` and `expire`; the wake row's own state stays `taken`). Existing books get the new rows from migrate (`_ensure_wake_lease_edges`); the old rows stay, because older transition rows still use them. No new table or column.
 
 ## 12. Wake ids come from wake's own AUTO_INCREMENT
