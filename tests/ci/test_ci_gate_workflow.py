@@ -1,0 +1,227 @@
+"""ci_gate decides in one pass and publishes the required check."""
+from __future__ import annotations
+
+import sys
+import urllib.error
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+import ci.ci_gate as gate  # noqa: E402
+from ci.ci_gate import (  # noqa: E402
+    EXPECTED,
+    SIGNAL_JOBS,
+    evaluate,
+    evaluate_once,
+    pending,
+)
+
+WF = ROOT / ".github" / "workflows"
+
+
+def _workflow(name: str) -> str:
+    return (WF / name).read_text(encoding="utf-8")
+
+
+def test_no_workflow_holds_a_runner_to_wait_for_jobs():
+    """A polling ci_gate job holds a runner until the tests it waits for
+    finish. When many of those jobs are in flight they starve the test
+    jobs (org concurrent-job limit). The gate must decide in one pass
+    and exit, from a short final job in each watched workflow."""
+    for name in ("ci_gate.yml", "ci.yml", "pr_text.yml", "codeql.yml", "rco.yml", "validator.yml"):
+        text = _workflow(name)
+        assert "ci/ci_gate.py --wait" not in text
+        if name == "ci_gate.yml":
+            assert "timeout-minutes: 60" not in text
+            data = yaml.safe_load(text)
+            on = data.get("on", data.get(True))
+            assert "pull_request" not in on and "merge_group" not in on and "push" not in on
+            assert "workflow_dispatch" in on
+
+
+def test_each_watched_workflow_has_a_final_signal_job():
+    needed = {
+        "ci.yml": [
+            "select",
+            "build_pack",
+            "check_pack",
+            "hidden_code_report",
+            "mill_cli_smoke",
+            "pytest_no_sql_run",
+            "pytest_sql_run",
+            "pytest_sql",
+            "pytest_no_sql",
+            "precheck",
+        ],
+        "pr_text.yml": ["pr_text"],
+        "codeql.yml": ["analyze"],
+        "rco.yml": ["rco"],
+        "validator.yml": ["validator_pass"],
+    }
+    for name, expect in needed.items():
+        data = yaml.safe_load(_workflow(name))
+        job = data["jobs"]["ci_gate_signal"]
+        assert job["if"].replace(" ", "").startswith("always()")
+        got = job["needs"] if isinstance(job["needs"], list) else [job["needs"]]
+        assert set(got) == set(expect)
+        assert int(job["timeout-minutes"]) <= 5
+        assert job["permissions"]["checks"] == "write"
+        assert job["permissions"]["actions"] == "read"
+        blob = yaml.dump(job)
+        assert "ci/ci_gate.py --once --publish-check" in blob
+
+
+def test_evaluate_treats_skipped_and_success_as_ok():
+    ok, bad, _ = evaluate(
+        [
+            {"name": "pytest_sql", "conclusion": "success"},
+            {"name": "pr_text", "conclusion": "skipped"},
+            {"name": "analyze", "conclusion": "success"},
+        ]
+    )
+    assert ok and bad == []
+
+
+def test_evaluate_fails_on_failure_or_cancelled():
+    ok, bad, _ = evaluate(
+        [
+            {"name": "pytest_sql", "conclusion": "failure"},
+            {"name": "analyze", "conclusion": "cancelled"},
+        ]
+    )
+    assert not ok
+    assert "pytest_sql=failure" in bad
+    assert "analyze=cancelled" in bad
+
+
+def test_pending_waits_for_every_expected_workflow():
+    runs = [{"name": "ci", "status": "completed"}]
+    assert "missing workflow pr_text" in pending("pull_request", runs, [])
+    assert "missing workflow codeql" in pending("pull_request", runs, [])
+
+
+def test_pending_push_and_merge_group_do_not_wait_for_pr_text():
+    runs = [{"name": "ci", "status": "completed"}, {"name": "codeql", "status": "completed"}]
+    assert pending("push", runs, []) == []
+    assert pending("merge_group", runs, []) == []
+    assert "missing workflow pr_text" in pending("pull_request", runs, [])
+
+
+def test_pending_push_and_merge_group_still_wait_for_core_workflows():
+    assert "missing workflow ci" in pending("push", [], [])
+    assert "missing workflow codeql" in pending("merge_group", [], [])
+
+
+def _http(code, headers=None, body=""):
+    exc = urllib.error.HTTPError("u", code, "Forbidden", headers or {}, None)
+    exc.gate_body = body
+    return exc
+
+
+def _once(collector, publisher=None, event="pull_request", sleep=None, **kw):
+    return evaluate_once(
+        "si4ai/the-mill",
+        "abc",
+        "token",
+        event,
+        collector=collector,
+        publisher=publisher,
+        sleep=sleep or (lambda _n: pytest.fail("evaluate_once must not wait")),
+        **kw,
+    )
+
+
+def test_once_exits_zero_without_sleeping_when_jobs_are_pending():
+    expected_runs = [{"name": n, "status": "in_progress", "id": i} for i, n in enumerate(EXPECTED, 1)]
+    published = []
+
+    def collector(repo, sha, token):
+        return expected_runs, []
+
+    rc = _once(collector, publisher=lambda *a, **k: published.append(a))
+    assert rc == 0
+    assert published[0][0] == "in_progress"
+
+
+def test_once_fails_at_once_on_a_red_job_even_if_others_are_pending():
+    runs = [{"name": "ci", "status": "completed", "id": 1},
+            {"name": "codeql", "status": "in_progress", "id": 2}]
+    jobs = [{"name": "pytest_sql", "conclusion": "failure", "status": "completed"}]
+    published = []
+
+    def collector(repo, sha, token):
+        return runs, jobs
+
+    rc = _once(collector, publisher=lambda *a, **k: published.append(a))
+    assert rc == 1
+    assert published[0][0] == "completed"
+    assert published[0][1] == "failure"
+
+
+def test_once_succeeds_when_every_expected_workflow_is_green():
+    runs = [{"name": n, "status": "completed", "id": i} for i, n in enumerate(EXPECTED, 1)]
+    jobs = [{"name": "pytest_sql", "conclusion": "success", "status": "completed"},
+            {"name": "pr_text / event", "conclusion": "skipped", "status": "completed"}]
+    published = []
+
+    def collector(repo, sha, token):
+        return runs, jobs
+
+    rc = _once(collector, publisher=lambda *a, **k: published.append(a))
+    assert rc == 0
+    assert published[0][0] == "completed"
+    assert published[0][1] == "success"
+
+
+def test_once_fails_red_on_a_rate_limit_and_does_not_wait(capsys):
+    limited = _http(403, {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1796397500"}, "API rate limit exceeded")
+    seen = []
+    published = []
+
+    def collector(repo, sha, token):
+        seen.append(1)
+        raise limited
+
+    rc = _once(collector, publisher=lambda *a, **k: published.append(a))
+    assert rc == 1
+    assert len(seen) == 1
+    out = capsys.readouterr().out
+    assert "GitHub API rate limit exceeded" in out
+    assert published[0][0] == "completed"
+    assert published[0][1] == "failure"
+
+
+def test_pending_and_evaluate_ignore_the_signal_job():
+    """The signal job is in_progress in the workflow that just called
+    the gate. Waiting for itself would never finish."""
+    assert "ci_gate_signal" in SIGNAL_JOBS
+    runs = [{"name": n, "status": "completed"} for n in EXPECTED]
+    jobs = [
+        {"name": "pytest_sql", "status": "completed", "conclusion": "success"},
+        {"name": "ci_gate_signal", "status": "in_progress", "conclusion": ""},
+    ]
+    assert pending("pull_request", runs, jobs) == []
+    ok, bad, _ = evaluate(jobs)
+    assert ok and bad == []
+    ok, bad, _ = evaluate([{"name": "ci_gate_signal", "conclusion": "failure", "status": "completed"}])
+    assert ok and bad == []
+
+
+def test_a_permission_403_is_not_a_rate_limit():
+    denied = _http(403, {"x-ratelimit-remaining": "4990"}, '{"message": "Resource not accessible by integration"}')
+    assert not gate.rate_limited(denied)
+
+
+def test_pacific_hms_uses_the_us_dst_rule():
+    # 2nd sunday of March 2026 is the 8th; DST starts at 10:00 UTC
+    start = 1772964000  # 2026-03-08 10:00:00 UTC
+    assert gate.pacific_hms(start - 1) == "01:59:59"
+    assert gate.pacific_hms(start) == "03:00:00"
+    # 1st sunday of November 2026 is the 1st; DST ends at 09:00 UTC
+    end = 1793523600  # 2026-11-01 09:00:00 UTC
+    assert gate.pacific_hms(end - 1) == "01:59:59"
+    assert gate.pacific_hms(end) == "01:00:00"

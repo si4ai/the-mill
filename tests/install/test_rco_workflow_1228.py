@@ -79,9 +79,10 @@ def test_permissions_are_read_only() -> None:
     top = code.split("\njobs:\n", 1)[0]
     assert "permissions:\n  contents: read\n" in top
     job = code.split("\njobs:\n", 1)[1]
-    assert "    permissions:\n      contents: read\n      pull-requests: read\n" in job
-    assert "write" not in code and "secrets." not in code
-    assert "persist-credentials: false" in code and "fetch-depth: 0" in code
+    rco_job, _, _signal = job.partition("\n  ci_gate_signal:")
+    assert "    permissions:\n      contents: read\n      pull-requests: read\n" in rco_job
+    assert "write" not in rco_job and "secrets." not in code
+    assert "persist-credentials: false" in rco_job and "fetch-depth: 0" in rco_job
 
 
 def test_pull_request_report_is_advisory() -> None:

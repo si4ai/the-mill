@@ -257,7 +257,13 @@ def test_permissions_are_minimal() -> None:
                      ("codeql.yml", "analyze"): {"contents": "read", "security-events": "write"},
                      ("pr_text.yml", "pr_text"): {"contents": "read", "issues": "read", "pull-requests": "read"},
                      ("validator.yml", "validator_pass"): {"contents": "read", "pull-requests": "read", "statuses": "read"},
-                     ("rco.yml", "rco"): {"contents": "read", "pull-requests": "read"}}
+                     ("rco.yml", "rco"): {"contents": "read", "pull-requests": "read"},
+                     ("ci_gate.yml", "ci_gate"): {"contents": "read", "actions": "read", "checks": "write"},
+                     ("ci.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"},
+                     ("pr_text.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"},
+                     ("codeql.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"},
+                     ("rco.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"},
+                     ("validator.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"}}
     for p in _workflows():
         text = _code(p)
         top = _perm_block(text.split("\njobs:\n", 1)[0])
@@ -313,7 +319,8 @@ def test_pr_text_scans_every_posted_text_read_only() -> None:
     for ev in ("issues:", "issue_comment:", "schedule:", "workflow_dispatch:"):
         assert f"\n  {ev}" in on, ev
     code = _code(WF / "pr_text.yml")
-    assert "secrets." not in code and "write" not in code
+    assert "secrets." not in code
+    assert "write" not in _job(code, "pr_text")
     assert re.search(r"github\.event\.[\w.]*(title|body)", code) is None
     # Card 1336: the event and sweep jobs live in si4ai/.github at the pin.
     assert f"uses: si4ai/.github/.github/workflows/pr_text.yml@{SHARED_PIN}" in _job(code, "pr_text")
