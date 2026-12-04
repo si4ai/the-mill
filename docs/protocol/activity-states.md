@@ -2,7 +2,7 @@
 
 One page that answers "what state is X in, and what moves it." Each type has a diagram where one helps, a state table (explicit or implicit, written or not, how the Wall shows it), and a transition table with a Check column a cold desk can run. Hidden states from concurrency are in the last main section.
 
-It was read from the code at main `f6daf985`. The cited server, web and tw files are the same at release/0.8.20 `b61d5c64` (the base of PR #553). Card 1448 (connect-share) is unmerged work at `e82a14df` on that release; session findings below are input for 1448, not a second copy of it.
+It was read from the code at main `f6daf985`. The cited server, web and tw files are the same at release/0.8.20 `b61d5c64` (the base of PR #553). Card 1448 (connect-share) is unmerged work at `fc133efd` on that release; session findings below are input for 1448, not a second copy of it.
 
 The six activity types in `activity.type` (`agent_coord/server/sql/tables.sql:142`) are `mail`, `todo`, `doing`, `hold`, `score` and `wake`. Connect moves are logged under `doing`. Label, tree and roster are names (`name.type`, `tables.sql:67`) and have no transition log. The headings use those spellings. Where the CLI word differs, the section says so once.
 
@@ -259,7 +259,7 @@ Doing has no delete; ended runs stay for `--history`. A tw run has no text yet (
 | lost (the connect lost the run) | implicit | a crash event queued with cause `lost` (`agent_coord/client/tw/link.py:700-715`) | the link loses the run | as failed |
 | nested | explicit (parent link, card 1239) | row meta | start with a parent watch id | run tree |
 
-Ending a parent run does not end its children; each run has its own watch id. Card 1448 (connect-share) is open and has not landed at `e82a14df`. When it lands, add any new run-to-connect session states here. 1448 does not change how doings or tw runs are cleaned up after a disconnect.
+Ending a parent run does not end its children; each run has its own watch id. Card 1448 (connect-share) is open and has not landed at `fc133efd`. When it lands, add any new run-to-connect session states here. 1448 does not change how doings or tw runs are cleaned up after a disconnect.
 
 ## wake
 
@@ -329,7 +329,7 @@ The S1-S6 rows above are server or Admin writes. A desk `mill score R NAME V` or
 | reset | explicit (`token_hash` cleared; holds freed, doings cleared) | row; holds and doings logged; the `reset_seat` edge is never written | Admin `mill reset seat` (`sp_join.sql:135`) | not shown |
 | retired | explicit (`name.deleted`) | row | `mill retire` (`sp_beta_name.sql:173`) -> `reclaim` (`:218`) | not shown |
 
-Card 1448 at `e82a14df` (unmerged): one connect per desk owns `/ws`; children are sessions under it (`MILL_SOCK`, `MILL_SESSION`, the pairing pass planned in card 1448, `SESSIONS_MAX` 64). When that lands, add those session states here. 1448 does not change cleanup of doings, holds, tw runs or claims after a disconnect.
+Card 1448 at `fc133efd` (unmerged): one connect per desk owns `/ws`; children are sessions under it (`MILL_SOCK`, `MILL_SESSION`, the pairing pass planned in card 1448, `SESSIONS_MAX` 64). When that lands, add those session states here. 1448 does not change cleanup of doings, holds, tw runs or claims after a disconnect.
 
 ## label
 
@@ -375,7 +375,7 @@ Of the 111 allowed edges, 59 have a live writer and 52 have none. Writers were c
 
 ## Hidden states from concurrency (card 1099, part 2)
 
-The design under review is a desk shell, its subagents and their child processes sharing one sitting `mill connect`, with `tw` measuring the work. Card 1448 (connect-share, unmerged at `e82a14df`) is the session model for that: one connect per desk owns `/ws`; children are sessions under it (`MILL_SOCK`, `MILL_SESSION`, the pairing pass planned in card 1448, cap 64); there is no pid ancestry. Session findings here are input for 1448. 1448 Part A would run one socket's RPC frames concurrently (cap 64). That makes card **1269** (every command concurrency-safe) a hard dependency, because today's office loop is serial (`asgi.py:713-760` receives, handles and sends before the next frame).
+The design under review is a desk shell, its subagents and their child processes sharing one sitting `mill connect`, with `tw` measuring the work. Card 1448 (connect-share, unmerged at `fc133efd`) is the session model for that: one connect per desk owns `/ws`; children are sessions under it (`MILL_SOCK`, `MILL_SESSION`, the pairing pass planned in card 1448, cap 64); there is no pid ancestry. Session findings here are input for 1448. 1448 Part A would run one socket's RPC frames concurrently (cap 64). That makes card **1269** (every command concurrency-safe) a hard dependency, because today's office loop is serial (`asgi.py:713-760` receives, handles and sends before the next frame).
 
 This section lists states the tables above do not show. For each item: the race or crash, the lock or constraint that prevents it, or that nothing does, and whether a ProMeLa model in `verify/spin/` covers it. A live scratch-office run of parallel processes was not stood up in this pass (it would have shared or disturbed other work on the box). The claims below are from the code, from existing tests named in the rows, and from card 1448's already-measured serial queue.
 
