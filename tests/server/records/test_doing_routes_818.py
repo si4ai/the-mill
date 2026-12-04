@@ -77,8 +77,10 @@ def test_doing_all_is_the_connected_view(w, wall, monkeypatch):
     assert len(mine) == 1
     view = mine[0]
     # card 1242: reach (connect | wake | offline) and last_wake ride the same view.
-    assert set(view) == {"owner", "heartbeat", "alive", "stale", "reach", "last_wake", "n", "doings"} | (
+    # card 1448: sessions (the child sessions under its live connect) ride the same view.
+    assert set(view) == {"owner", "heartbeat", "alive", "stale", "reach", "last_wake", "n", "doings", "sessions"} | (
         {"project_id"} & set(view))
+    assert view["sessions"] == []
     assert view["reach"] in ("connect", "wake", "offline")
     assert view["n"] >= 2 and view["doings"][0]["state"] == "waiting"
     assert view["doings"][0]["created"] >= view["doings"][1]["created"]
