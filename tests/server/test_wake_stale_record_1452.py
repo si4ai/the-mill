@@ -12,7 +12,7 @@ import pytest
 
 from agent_coord.server import wake, wake_lease
 from agent_coord.server.records import score_part1
-from tests.server.test_wake_lease_record_1140 import _lapse, _ring, _rows, _token, hook  # noqa: F401
+from tests.server.test_wake_lease_record_1140 import _lapse, _ring, _rows, _token, hook  # noqa: F401 - hook is the fixture these tests use
 
 pytestmark = pytest.mark.sql
 
@@ -31,7 +31,7 @@ def _stale_share(cn, desk: str) -> dict:
     return next(r for r in rows if r["name"] == "stale_share")
 
 
-def test_stale_done_writes_one_wake_stale_row_and_the_share_counts_it(hook) -> None:  # noqa: F811
+def test_stale_done_writes_one_wake_stale_row_and_the_share_counts_it(hook) -> None:  # noqa: F811 - the hook argument is the imported fixture
     cn, desk = hook["cn"], hook["desk"]
     wid_old, _ = _ring(hook, 145201)
     old = _token(hook)
@@ -58,7 +58,7 @@ def test_stale_done_writes_one_wake_stale_row_and_the_share_counts_it(hook) -> N
     assert after["value"] == pytest.approx(after["num"] / after["den"])
 
 
-def test_stale_done_with_an_unknown_token_is_recorded_on_the_desks_newest_wake(hook) -> None:  # noqa: F811
+def test_stale_done_with_an_unknown_token_is_recorded_on_the_desks_newest_wake(hook) -> None:  # noqa: F811 - the hook argument is the imported fixture
     cn, desk = hook["cn"], hook["desk"]
     wid, _ = _ring(hook, 145203)
     cn.commit()
@@ -69,7 +69,7 @@ def test_stale_done_with_an_unknown_token_is_recorded_on_the_desks_newest_wake(h
     assert _stale_share(cn, desk)["num"] == 1
 
 
-def test_a_lease_with_a_stale_row_still_has_its_one_end_and_is_not_open(hook) -> None:  # noqa: F811
+def test_a_lease_with_a_stale_row_still_has_its_one_end_and_is_not_open(hook) -> None:  # noqa: F811 - the hook argument is the imported fixture
     cn, desk = hook["cn"], hook["desk"]
     _ring(hook, 145204)
     old = _token(hook)
