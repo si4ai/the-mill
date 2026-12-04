@@ -192,6 +192,10 @@ class HintBuf:
             pass
 
 
+# Card 1448: set by `mill connect DESK -- CMD`; a sit-exit HINT does not end the sit.
+KEEP_SIT_FOR_RUN = False
+
+
 def finish_sit_exit(
     buf: HintBuf,
     frame: dict[str, Any],
@@ -277,6 +281,12 @@ def _drain_one(
                 watch="skip",
                 q=buf.q.qsize(),
             )
+            return
+        if kind == "sit-exit" and KEEP_SIT_FOR_RUN:
+            # Card 1448: `mill connect DESK -- CMD` shares this sit with CMD and every
+            # session under it; a HINT no chat can take is printed, and the sit stays.
+            print(json.dumps({"ok": True, "mode": "hint", "desk": buf.desk, "hint": frame,
+                              "note": "connect runs a command; the session stays up"}, default=str), flush=True)
             return
         if kind == "sit-exit":
             # Card 1283: the reply for an open command has to land before the sit closes.

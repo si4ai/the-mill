@@ -801,6 +801,11 @@ def _desk_view(
     live = live or {"n": 0, "doings": []}
     out["n"] = int(live.get("n") or 0)
     out["doings"] = list(live.get("doings") or [])
+    # Card 1448: the child sessions under this desk's live connect, the same rows
+    # for `mill connected` and the Wall (GET /api/v1/doing reads this view).
+    from agent_coord.server.desk_sessions import for_desk
+
+    out["sessions"] = for_desk(who, out["doings"]) if sitting else []
     return out
 
 
