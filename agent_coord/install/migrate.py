@@ -352,10 +352,6 @@ def _ensure_payload_fk_drop(cn) -> list[str]:
 
 
 
-# reload_routines drops every function, so the skipped files' functions come back with the procedures.
-_ROUTINE_STMTS = ("drop procedure", "create procedure", "drop function", "create function")
-
-
 def _ensure_sp_after_edges(cn) -> list[str]:
     """card 1099: install the procedures that CALL mill_transition_put, only after
     the tip transition_edge add and prune have been committed."""
@@ -371,7 +367,7 @@ def _ensure_sp_after_edges(cn) -> list[str]:
             blob = sp.read_text(encoding="utf-8-sig")
             for stmt in split_script(blob):
                 low = stmt.strip().lower()
-                if low.startswith(_ROUTINE_STMTS):
+                if low.startswith("drop procedure") or low.startswith("create procedure"):
                     _apply_stmt(cur, stmt)
             applied.append(path_name)
         cn.commit()
