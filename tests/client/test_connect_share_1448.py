@@ -47,11 +47,11 @@ def test_the_parent_ends_a_session_by_name_or_tw_id():
 
 def test_only_the_root_session_may_pair_list_or_end():
     keys = sock.Keys()
-    child = keys.redeem(keys.issue("kid", "builder")["code"])["secret"]
+    child = keys.redeem(keys.issue("peer", "builder")["code"])["secret"]
     for op in ("pair", "pair_list", "pair_end"):
         reply = sock.handle_op(keys, "builder", {"op": op, "secret": child, "name": "x", "label": "x"})
         assert reply == {"ok": False, "error": sock.ERR_ROOT_ONLY}
-    assert sock.handle_op(keys, "builder", {"op": "status", "secret": child})["as"] == "kid"
+    assert sock.handle_op(keys, "builder", {"op": "status", "secret": child})["as"] == "peer"
     assert sock.handle_op(keys, "builder", {"op": "status", "secret": "wrong"})["ok"] is False
 
 
@@ -156,10 +156,10 @@ def test_a_paired_shell_is_stamped_and_ended_by_the_parent(tmp_path, monkeypatch
         code = sock.call(root, {"op": "pair", "secret": ep["secret"], "label": "docs", "tw": "tw-9"})["code"]
         got = sock.call(root, {"op": "pair_redeem", "code": code})
         again = sock.call(root, {"op": "pair_redeem", "code": code})
-        kid = {"sock": ep["sock"], "secret": got["secret"]}
-        first = sock.call(kid, {"id": "k1", "verb": "inbox", "args": {}, "secret": got["secret"]})
+        peer = {"sock": ep["sock"], "secret": got["secret"]}
+        first = sock.call(peer, {"id": "k1", "verb": "inbox", "args": {}, "secret": got["secret"]})
         ended = sock.call(root, {"op": "pair_end", "secret": ep["secret"], "name": "tw-9"})
-        after = sock.call(kid, {"id": "k2", "verb": "inbox", "args": {}, "secret": got["secret"]})
+        after = sock.call(peer, {"id": "k2", "verb": "inbox", "args": {}, "secret": got["secret"]})
         return again, first, ended, after
 
     (again, first, ended, after), sent = _sit(tmp_path, monkeypatch, body)
