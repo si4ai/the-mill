@@ -10,6 +10,8 @@ names none) and share join_key ``lease:TOKEN``:
     lease_live -> done    wake_done    mill wake-done or the automatic one (W9)
     lease_live -> expired wake_expire  lapsed; meta.late_s = seconds after the lapse (W12)
     lease_live -> cleared clear        Admin reset or retire (W12b)
+    lease_live -> idle    wake_stale   a wake-done named this lease while another was live,
+                                       or named a token the book never rang (W10; card 1452)
 
 Ring-to-done time is the ring row's ``at`` to the end row's ``at``. The wake
 row's own state is never touched here: it stays ``taken`` after take, so
@@ -145,6 +147,35 @@ def record_end(
         role="actor" if end == "done" else "office",
         join_key=join_key(token),
         meta=body,
+    )
+    return True
+
+
+def record_stale(cn, desk: str, token: str) -> bool:
+    """W10: a wake-done named a lease that is not the live one. It ends nothing, so
+    this is no end: one lease_live -> idle row under the named token, on the wake that
+    lease rang, or on the desk's newest wake when the book has no ring for the token.
+    False when the desk has no wake row to hang it on (nothing written)."""
+    from agent_coord.server.transition_enums import ActivityType, Reason, State, put
+
+    row = ring_row(cn, token)
+    if row is not None:
+        did, wid = row["desk_id"], row["wake_id"]
+    else:
+        did, wid = _anchor(cn, desk, 0)
+    if wid <= 0:
+        return False
+    put(
+        cn,
+        activity_type=ActivityType.wake,
+        activity_id=wid,
+        from_state=State.lease_live,
+        to_state=State.idle,
+        reason=Reason.wake_stale,
+        desk_id=did,
+        role="actor",
+        join_key=join_key(token),
+        meta={"lease": token},
     )
     return True
 
