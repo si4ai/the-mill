@@ -12,10 +12,6 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 0.8.20 (upcoming)
 
-- ci_gate counts only the newest run of each workflow and event on the
-  commit, so a pr_text run cancelled by a title or body edit no longer fails
-  the gate when the run that replaced it passed. A newest run that failed or
-  was cancelled still fails it, and a rate limit still fails red.
 - `mill pair --redeem` writes the `MILL_SESSION` export lines to the stdout
   file descriptor only when stdout is not a terminal, for
   `eval "$(mill pair --redeem CODE)"`. A terminal is refused before the
@@ -27,6 +23,10 @@ Upcoming changes are our current plan, not a promise; they can change or move at
   gives up after `MILL_RCO_HINT_S` seconds (default 10; 0 is off). The hint
   wording is a placeholder until Gardener writes it; the weekly count of
   overlaps flagged at claim against first found in CI is not built yet.
+- ci_gate counts only the newest run of each workflow and event on the
+  commit, so a pr_text run cancelled by a title or body edit no longer fails
+  the gate when the run that replaced it passed. A newest run that failed or
+  was cancelled still fails it, and a rate limit still fails red.
 - CI pins repo-context-optimizer 0.2.1 (hash-locked). pytest jobs install
   the wheel; the report job uses `rco tests`, `rco merge-check` and
   `rco map --preload` in place of the 0.1.7 command names.
