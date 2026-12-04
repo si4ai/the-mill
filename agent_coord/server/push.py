@@ -812,6 +812,28 @@ def ack_sync(cn, desk: str, ids) -> int:
 
 
 
+def _drop_copies(cn, desk: str, rows: list) -> list:
+    """Rows of the unread page minus the letters this desk only got as a copy. Soft-fails to all rows."""
+    ids = []
+    for r in rows:
+        try:
+            ids.append(int((r or {}).get("id") or 0))
+        except (TypeError, ValueError, AttributeError):
+            continue
+    ids = [i for i in ids if i > 0]
+    if not ids:
+        return rows
+    try:
+        from agent_coord.server.records import mail as rec_mail
+
+        quiet = rec_mail.copied_ids(cn, desk, ids)
+    except Exception:
+        return rows
+    if not quiet:
+        return rows
+    return [r for r in rows if not (isinstance(r, dict) and int(r.get("id") or 0) in quiet)]
+
+
 def unread_mail_frames(cn, desk: str, *, limit: int = 20) -> list[dict]:
     """#949: newest unread mailbox letters as sync/wake frames (opened IS NULL).
 
@@ -831,6 +853,8 @@ def unread_mail_frames(cn, desk: str, *, limit: int = 20) -> list[dict]:
         return []
     if not isinstance(rows, list):
         return []
+    # Card 1224: a copy (mail_to.asked 0, no receipt) is never a reason to ring the desk again.
+    rows = _drop_copies(cn, desk, rows)
     out: list[dict] = []
     for row in rows:
         if not isinstance(row, dict):

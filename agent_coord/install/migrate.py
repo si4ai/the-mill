@@ -920,6 +920,32 @@ def _ensure_mail_to_asked(cn) -> list[str]:
     return applied
 
 
+def _ensure_mail_to_turn(cn) -> list[str]:
+    """Card 1224: mail_to.turn_until, turn_end and idx_turn_until (the room turn lease).
+    Additive; each step checks the book, so a run killed between them converges."""
+    applied: list[str] = []
+    cur = cn.cursor()
+    try:
+        if not _table_exists(cur, "mail_to"):
+            return applied
+        if not _column_exists(cur, "mail_to", "turn_until"):
+            cur.execute("ALTER TABLE mail_to ADD COLUMN turn_until DATETIME(6) NULL AFTER asked")
+            applied.append("mail_to.turn_until")
+        if not _column_exists(cur, "mail_to", "turn_end"):
+            cur.execute("ALTER TABLE mail_to ADD COLUMN turn_end VARCHAR(12) NULL AFTER turn_until")
+            applied.append("mail_to.turn_end")
+        if not _index_exists(cur, "mail_to", "idx_turn_until"):
+            cur.execute("ALTER TABLE mail_to ADD KEY idx_turn_until (turn_until)")
+            applied.append("mail_to.idx_turn_until")
+        cn.commit()
+    except Exception:
+        cn.rollback()
+        raise
+    finally:
+        cur.close()
+    return applied
+
+
 def _ensure_todo_done_when(cn) -> list[str]:
     """#867: todo.done_when. 0.8.0: no todo.evidence shim (evidence lives on doing move rows;
     migrate_080 carries cloud-office evidence; the owner 2026-10-29: no old-field aliases)."""
@@ -1854,6 +1880,29 @@ def _ensure_wake_lease_edges(cn) -> list[str]:
     return applied
 
 
+def _ensure_wake_retry_taken_edge(cn) -> list[str]:
+    """card 1454: a retry_armed wake taken by the desk is a real row (mill_push_take). Idempotent INSERT IGNORE."""
+    applied: list[str] = []
+    cur = cn.cursor()
+    try:
+        if not _table_exists(cur, "transition_edge"):
+            return applied
+        cur.execute(
+            "INSERT IGNORE INTO transition_edge"
+            " (activity_type, from_state, to_state, reason) VALUES"
+            " ('wake', 'retry_armed', 'taken', 'wake_deliver')"
+        )
+        if cur.rowcount:
+            applied.append("transition_edge.wake_retry_taken_1454")
+            cn.commit()
+    except Exception:
+        cn.rollback()
+        raise
+    finally:
+        cur.close()
+    return applied
+
+
 def _ensure_wake_rollup_edges(cn) -> list[str]:
     """card 1456: each untaken wake the 7-day roll-up removes ends expired. Idempotent INSERT IGNORE."""
     applied: list[str] = []
@@ -1872,6 +1921,75 @@ def _ensure_wake_rollup_edges(cn) -> list[str]:
         )
         if cur.rowcount:
             applied.append("transition_edge.wake_rollup_1456")
+            cn.commit()
+    except Exception:
+        cn.rollback()
+        raise
+    finally:
+        cur.close()
+    return applied
+
+
+# Card 1454: allowed edges no code writes, dropped on the owner's word (2026-12-04). Only the seed
+# rows go; transition history rows stay (transition has no key to transition_edge).
+DROPPED_EDGES_1454 = (
+    ("doing", "active", "active", "doing_newer"),
+    ("doing", "active", "finished", "finish_drop"),
+    ("doing", "active", "finished", "finish_pass"),
+    ("doing", "active", "finished", "finish_reply"),
+    ("doing", "active", "waiting", "doing_wait"),
+    ("doing", "idle", "active", "doing_put"),
+    ("doing", "no_seat", "seated", "join"),
+    ("doing", "seated", "reset", "reset_seat"),
+    ("doing", "waiting", "waiting", "wait_cycle"),
+    ("hold", "any", "same", "hold_peek"),
+    ("hold", "held", "expired", "hold_expire"),
+    ("hold", "refused", "held", "hold_wait_acquire"),
+    ("mail", "any", "refused", "orphan_refuse"),
+    ("mail", "any", "refused", "size_limit"),
+    ("mail", "live", "deleted", "delete_probe"),
+    ("mail", "none", "live", "reply"),
+    ("mail", "unread", "unread", "preview"),
+    ("score", "any", "refused", "score_refuse"),
+    ("todo", "any", "same", "note"),
+    ("wake", "any", "coalesced", "wake_coalesce"),
+    ("wake", "any", "sitting", "wake_sit"),
+    ("wake", "any", "skipped", "wake_skip"),
+    ("wake", "fail", "retry_armed", "wake_retry"),
+    ("wake", "idle", "push_pending", "wake_queue"),
+    ("wake", "lease_live", "idle", "wake_sitting"),
+    ("wake", "lease_live", "trail", "wake_trail"),
+    ("wake", "left", "ring", "wake_ring"),
+    ("wake", "none", "unread_owed", "wake_owed"),
+    ("wake", "push_pending", "drained", "wake_deliver"),
+    ("wake", "push_pending", "lease_live", "wake_fail"),
+    ("wake", "push_pending", "lease_live", "wake_sent"),
+    ("wake", "retry_armed", "drained", "wake_drain"),
+    ("wake", "retry_armed", "idle", "wake_drain"),
+    ("wake", "sitting", "left", "wake_leave"),
+    ("wake", "unread_owed", "lease_live", "wake_fail"),
+    ("wake", "unread_owed", "lease_live", "wake_sent"),
+    ("wake", "unread_owed", "lost_unread", "wake_lost"),
+)
+
+
+def _drop_unwritten_edges_1454(cn) -> list[str]:
+    """card 1454: delete the dropped edges from transition_edge. Idempotent; history rows stay readable."""
+    applied: list[str] = []
+    cur = cn.cursor()
+    try:
+        if not _table_exists(cur, "transition_edge"):
+            return applied
+        gone = 0
+        for edge in DROPPED_EDGES_1454:
+            cur.execute(
+                "DELETE FROM transition_edge WHERE activity_type = %s AND from_state = %s"
+                " AND to_state = %s AND reason = %s",
+                edge,
+            )
+            gone += cur.rowcount
+        if gone:
+            applied.append("transition_edge.drop_unwritten_1454(%d)" % gone)
             cn.commit()
     except Exception:
         cn.rollback()
@@ -3163,6 +3281,8 @@ def _ensure_steps(cn) -> dict[str, Any]:
             applied.extend(_ensure_join_wake_on(cn))
             # #818 D1: before the routine reload (mill_mail_to_copied, mill_doing_now read it).
             applied.extend(_ensure_mail_to_asked(cn))
+            # card 1224: the room turn columns (additive).
+            applied.extend(_ensure_mail_to_turn(cn))
             # #818 D2: before the routine reload (mill_todo_update, mill_doing_now read it).
             applied.extend(_ensure_todo_claimed_at(cn))
             # #867: before the routine reload (mill_todo_select, cmd_pass read them).
@@ -3207,8 +3327,10 @@ def _ensure_steps(cn) -> dict[str, Any]:
             applied.extend(_ensure_wake_retry_edge(cn))
             applied.extend(_ensure_wake_lease_edges(cn))
             applied.extend(_ensure_wake_rollup_edges(cn))
+            applied.extend(_ensure_wake_retry_taken_edge(cn))
             applied.extend(_ensure_tw_call_edges(cn))
             applied.extend(_ensure_mail_body_replace_edge(cn))
+            applied.extend(_drop_unwritten_edges_1454(cn))
             # card 1113: wake.id is AUTO_INCREMENT, payload first (after the 1022 wake table).
             applied.extend(_ensure_wake_auto_id(cn))
             # card 1171: after the 1022 wake table exists.
