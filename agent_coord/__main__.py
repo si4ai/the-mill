@@ -1131,6 +1131,23 @@ def _build_parser() -> MillArgumentParser:
     cnct.add_argument("-r", "--refuse", dest="refuse", action="store_true", default=True, help=_REFUSE_HELP)
     cnct.add_argument("--take", dest="refuse", action="store_false", help=_TAKE_HELP)
 
+    # Card 1448: separate shells (subagents) join a sitting connect with a single-use pass.
+    pr = sub.add_parser(
+        "pair",
+        help="issue a single-use pass for a subagent shell, list or end sessions, or redeem a pass",
+        description=(
+            "Run in the connect's own shell (it holds the session secret): `mill pair LABEL [--tw ID]` "
+            "issues one single-use pass that lives 5 minutes; `--list` shows each session; "
+            "`--end NAME|TW_ID` ends one now. In the new shell: `eval \"$(mill pair --redeem PASS)\"` "
+            "spends the pass once and exports that shell's own session (never on a command line)."
+        ),
+    )
+    pr.add_argument("label", nargs="?", default="", help="short label for the session, e.g. 'pytest card 1448'")
+    pr.add_argument("--tw", default="", help="tw run id that names the session (default: this tw run, if any)")
+    pr.add_argument("--list", dest="pair_list", action="store_true", help="list this connect's sessions")
+    pr.add_argument("--end", dest="pair_end", default="", help="end one session now, by name or tw run id")
+    pr.add_argument("--redeem", dest="pair_redeem", default="", help="spend a pass once; prints export lines for eval")
+
     rt = sub.add_parser(
         "route",
         help="this-PC HINT->program map (not mill-wall). list|add|rm. See mill briefing route.",
@@ -1827,9 +1844,17 @@ def _run_parsed(p: MillArgumentParser, argv: list[str] | None) -> int:
     from agent_coord.client.session_errors import remember_typed
 
     remember_typed(list(raw))
+    run_argv: list[str] = []
+    if "--" in raw and "connect" in raw[: raw.index("--")]:
+        # Card 1448: `mill connect DESK -- CMD ARGS` runs CMD inside this session.
+        cut = raw.index("--")
+        run_argv = list(raw[cut + 1 :])
+        raw = list(raw[:cut])
     _office, raw = pull_office_flag(list(raw))
     bind_cli_office(_office)
     args = p.parse_args(normalize_seat_argv(raw))
+    if run_argv:
+        args.run = run_argv
     if bool(getattr(args, "verbose", False)):
         import os as _dbg_os
 
@@ -2018,6 +2043,10 @@ def _run_parsed(p: MillArgumentParser, argv: list[str] | None) -> int:
             return 0
             print("mill watch: list|add|rm", file=sys.stderr, flush=True)
             return 1
+        if args.cmd == "pair":
+            from agent_coord.client.seat.pair import run_pair
+
+            return run_pair(args)
         if args.cmd == "route":
             import shlex
 

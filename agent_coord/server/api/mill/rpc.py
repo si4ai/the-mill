@@ -801,6 +801,11 @@ def _desk_view(
     live = live or {"n": 0, "doings": []}
     out["n"] = int(live.get("n") or 0)
     out["doings"] = list(live.get("doings") or [])
+    # Card 1448: the child sessions under this desk's live connect, the same rows
+    # for `mill connected` and the Wall (GET /api/v1/doing reads this view).
+    from agent_coord.server.desk_sessions import for_desk
+
+    out["sessions"] = for_desk(who, out["doings"]) if sitting else []
     return out
 
 
@@ -2191,6 +2196,15 @@ def _mark_shown(c: Book, ids: list[int], desk: str) -> list[int]:
     done = [i for i in want if i in unread]
     for mid in done:
         rec_opened.insert(c._cn, mid, desk)
+    if done:
+        # Card 1451: the log follows mail_to. Each row this read stamped is one unread -> handled.
+        try:
+            from agent_coord.server import mail_activity as ma
+
+            for mid in done:
+                ma.emit_thread_read(c._cn, mail_id=mid, desk_id=int(did))
+        except Exception:
+            pass
     return done
 
 
@@ -4161,6 +4175,8 @@ def _h_mark(c: Book, body: dict[str, Any], project: str, owner: str | None) -> A
         dests = rec_mail.to_list(c._cn, mid)
         if who not in {_stored(row.get("desk") or "") for row in dests}:
             raise CoordError("mark: mail %s is not in this desk's mailbox" % mid)
+    # Card 1451: a letter this desk already read is handled -> handled, not unread -> handled again.
+    already = rec_opened.read_ids(c._cn, ids, who)
     for mid in ids:
         rec_opened.insert(c._cn, mid, who)
     try:
@@ -4168,7 +4184,8 @@ def _h_mark(c: Book, body: dict[str, Any], project: str, owner: str | None) -> A
 
         did = ma.desk_id_for(c._cn, who) or 0
         for mid in ids:
-            ma.emit_mark(c._cn, mail_id=int(mid), desk_id=int(did))
+            ma.emit_mark(c._cn, mail_id=int(mid), desk_id=int(did), was_read=int(mid) in already)
+            already.add(int(mid))
     except Exception:
         pass
     # Card 1098 item 5b: auto wake-done when the lease's letters are all picked up.

@@ -19,7 +19,7 @@ Upcoming changes are our current plan, not a promise; they can change or move at
   gives up after `MILL_RCO_HINT_S` seconds (default 10; 0 is off). The hint
   wording is a placeholder until Gardener writes it; the weekly count of
   overlaps flagged at claim against first found in CI is not built yet.
-- CI pins repo-context-optimizer 0.2.0 (hash-locked). pytest jobs install
+- CI pins repo-context-optimizer 0.2.1 (hash-locked). pytest jobs install
   the wheel; the report job uses `rco tests`, `rco merge-check` and
   `rco map --preload` in place of the 0.1.7 command names.
 - cards 1291 and 1305: the rco report tests pin the contract report

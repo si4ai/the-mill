@@ -38,6 +38,9 @@ def open_session(desk: str, token: str, *, refuse: bool, parent: int) -> Running
     """Start the socket thread. The bridge appears when the seat is ours."""
     from agent_coord.client.ws import hold_sync_lines, start_ws_thread, write_connect_starting
 
+    from agent_coord.client.seat.sock import forget_env
+
+    forget_env()  # card 1448: this process sits its own seat, not an inherited one
     stop = threading.Event()
     outcome: dict[str, Any] = {}
     write_connect_starting(desk, pid=os.getpid(), parent_pid=parent)
@@ -90,8 +93,19 @@ def hold(
     refuse: bool,
     parent_gone: Callable[[int], bool],
     project: str = "",
+    run: list[str] | None = None,
 ) -> int:
-    """mill connect: open the socket and block until the sit ends."""
+    """mill connect: open the socket and block until the sit ends.
+
+    run (card 1448): `mill connect DESK -- CMD ARGS` starts CMD once the bridge is
+    up, with MILL_SOCK and MILL_SESSION in its environment, so CMD and everything
+    it starts use this session with no flag. The connect exits with CMD's exit code
+    when CMD ends. The bearer stays in this process.
+    """
+    if run:
+        from agent_coord.server import hint_buf
+
+        hint_buf.KEEP_SIT_FOR_RUN = True
     running = open_session(desk, token, refuse=refuse, parent=parent)
     threading.Thread(
         target=_focus,
@@ -109,10 +123,18 @@ def hold(
         previous = signal.signal(signal.SIGTERM, _on_term)
     except (ValueError, OSError):
         previous = None
+    child = None
     try:
+        if run:
+            child = _start_run(running, run)
+            if child is None:
+                return int(running.outcome.get("exit") or 1)
         try:
             while not running.stop.is_set():
-                if parent_gone(parent):
+                if child is not None and child.poll() is not None:
+                    running.stop.set()
+                    return int(child.returncode)
+                if child is None and parent_gone(parent):
                     running.stop.set()
                     from agent_coord.client.session_errors import parent_exited_notice
 
@@ -125,6 +147,11 @@ def hold(
         except KeyboardInterrupt:
             running.stop.set()
             return 0
+        if child is not None:
+            # The sit ended first: every session it shared is over. CMD keeps its own life.
+            code = int(running.outcome.get("exit") or 0)
+            child.wait()
+            return code
         return int(running.outcome.get("exit") or 0)
     finally:
         if previous is not None:
@@ -133,6 +160,34 @@ def hold(
             except (ValueError, OSError):
                 pass
         release(running)
+
+
+def _start_run(running: Running, run: list[str]) -> Any:
+    """Start CMD with this sit's session in its environment once the bridge is up."""
+    import subprocess
+
+    from agent_coord.client.seat.sock import ENV_SESSION, ENV_SOCK
+    from agent_coord.client.ws import read_rpc_bridge
+
+    deadline = time.monotonic() + _READY_WAIT_S
+    ep = None
+    while time.monotonic() < deadline and not running.stop.is_set():
+        ep = read_rpc_bridge(running.desk)
+        if ep and int(ep.get("pid") or 0) == os.getpid() and ep.get("sock"):
+            break
+        ep = None
+        running.stop.wait(_POLL_S)
+    if ep is None:
+        print(json.dumps({"ok": False, "error": "connect: the session did not come up; CMD not started"}), flush=True)
+        return None
+    env = os.environ.copy()
+    env[ENV_SOCK] = str(ep["sock"])
+    env[ENV_SESSION] = str(ep["secret"])
+    try:
+        return subprocess.Popen(list(run), env=env)
+    except OSError as e:
+        print(json.dumps({"ok": False, "error": "connect: CMD did not start: %s" % e}), flush=True)
+        return None
 
 
 def command(body: dict[str, Any]) -> Any:
