@@ -89,43 +89,38 @@ BEGIN
   DECLARE v_lock BIGINT UNSIGNED;
   DECLARE v_desk BIGINT UNSIGNED;
   DECLARE v_jk VARCHAR(96);
-  DECLARE v_ok INT DEFAULT 0;
-  DECLARE v_bad INT DEFAULT 0;
-  SET @mill_edge_refused = 0;
-  SELECT JSON_ARRAYAGG(g.id) INTO v_ids
-    FROM doing g
-    JOIN activity a ON a.type = 'doing' AND a.id = g.id
-   WHERE g.desk_id = p_desk AND MILL_DOING_LIVE(g.id);
+  -- card 1099: one mill_transition_put per live doing, in ascending id. A refused edge fails
+  -- the whole call (no handler): the callers (reset, retire, leave) roll back, so a doing is
+  -- never left live-and-cleared with no log row. Lock order: the desk's seat shared (the
+  -- callers hold it exclusive), then each doing row exclusive by primary key.
+  SELECT COUNT(*) INTO v_lock FROM seat WHERE desk_id = p_desk FOR SHARE;
+  -- Ascending ids: MySQL has no JSON_ARRAYAGG(... ORDER BY); the ordered derived table with
+  -- LIMIT keeps its ORDER BY (the old inline INSERT ... SELECT had ORDER BY g.id).
+  SELECT JSON_ARRAYAGG(o.id) INTO v_ids FROM (
+    SELECT g.id FROM doing g
+      JOIN activity a ON a.type = 'doing' AND a.id = g.id
+     WHERE g.desk_id = p_desk AND MILL_DOING_LIVE(g.id)
+     ORDER BY g.id LIMIT 18446744073709551615) AS o;
   IF v_ids IS NOT NULL THEN
     SET v_n = JSON_LENGTH(v_ids);
     WHILE v_i < v_n DO
       SET v_id = CAST(JSON_UNQUOTE(JSON_EXTRACT(v_ids, CONCAT('$[', v_i, ']'))) AS UNSIGNED);
       IF v_id IS NOT NULL AND v_id <> 0 THEN
+        SET v_desk = NULL;
         SELECT id, desk_id INTO v_lock, v_desk FROM doing WHERE id = v_id FOR UPDATE;
+        -- Reset per row: a SELECT INTO that finds no row keeps the previous value.
+        SET v_jk = NULL;
         SELECT l.join_key INTO v_jk FROM transition l
          WHERE l.activity_type = 'doing' AND l.activity_id = v_id AND l.join_key LIKE 'task:%'
          ORDER BY l.id DESC LIMIT 1;
-        SAVEPOINT mill_edge;
-        BEGIN
-          DECLARE EXIT HANDLER FOR SQLEXCEPTION
-          BEGIN
-            ROLLBACK TO SAVEPOINT mill_edge;
-            SET @mill_edge_refused = IFNULL(@mill_edge_refused, 0) + 1;
-            SET v_bad = v_bad + 1;
-          END;
+        IF v_desk IS NOT NULL THEN
           CALL mill_transition_put(
-            'doing', v_id, 'any', 'cleared', 'clear', v_desk, 'actor', v_jk,
-            JSON_OBJECT('cause', p_cause, 'by', IFNULL(p_by, v_desk)));
-          SET v_ok = v_ok + 1;
-        END;
-        RELEASE SAVEPOINT mill_edge;
+            'doing', v_id, 'any', 'cleared', 'clear', p_desk, 'actor', v_jk,
+            JSON_OBJECT('cause', p_cause, 'by', IFNULL(p_by, p_desk)));
+        END IF;
       END IF;
       SET v_i = v_i + 1;
     END WHILE;
-  END IF;
-  IF v_ok = 0 AND v_bad > 0 THEN
-    SIGNAL SQLSTATE '45000'
-      SET MESSAGE_TEXT = 'mill_transition_put: unknown (activity_type, from_state, to_state, reason)';
   END IF;
 END //
 

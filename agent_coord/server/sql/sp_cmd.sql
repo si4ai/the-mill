@@ -375,8 +375,16 @@ BEGIN
   DECLARE v_lock INT;
   DECLARE v_state VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin;
   DECLARE v_desk BIGINT UNSIGNED;
+  DECLARE v_marked INT DEFAULT 0;
   DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_state = NULL;
-  -- Lock order (card 1113): the wake row exclusive first, by primary key (type, id).
+  -- Lock order (card 1099): the wake's desk seat shared first (mill_mail_delete takes the seat,
+  -- then the wake; the transition write below reads the same seat), then the wake row exclusive
+  -- by primary key (type, id), as every wake write does (card 1113).
+  SET v_desk = NULL;
+  SELECT desk_id INTO v_desk FROM wake WHERE type = 'wake' AND id = p_push;
+  IF v_desk IS NOT NULL THEN
+    SELECT COUNT(*) INTO v_lock FROM seat WHERE desk_id = v_desk FOR SHARE;
+  END IF;
   SELECT COUNT(*) INTO v_lock FROM wake WHERE type = 'wake' AND id = p_push FOR UPDATE;
   SET v_state = NULL;
   SELECT state, desk_id INTO v_state, v_desk
@@ -384,8 +392,9 @@ BEGIN
   IF v_state IS NOT NULL THEN
     CALL mill_transition_put('wake', p_push, v_state, 'missed', 'wake_owed', v_desk, 'office', NULL, NULL);
     UPDATE wake SET state = 'missed', payload = p_payload WHERE id = p_push AND type = 'wake' AND state = 'sent';
+    SET v_marked = ROW_COUNT();
   END IF;
-  SELECT ROW_COUNT() AS marked;
+  SELECT v_marked AS marked;
 END //
 
 -- Card 1098 item 5: queued|missed row becomes p_outcome (sent, missed, error).
@@ -398,10 +407,16 @@ BEGIN
   DECLARE v_lock INT;
   DECLARE v_state VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin;
   DECLARE v_desk BIGINT UNSIGNED;
+  DECLARE v_marked INT DEFAULT 0;
   DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_state = NULL;
-  -- Lock order (card 1113): the wake row exclusive before the transition write.
-  -- card 1099: AND state <> p_outcome on the copy and the UPDATE, so a mark of
+  -- Lock order (card 1099): the wake's desk seat shared, then the wake row exclusive
+  -- (see cmd_push_put_back). AND state <> p_outcome on the copy and the UPDATE: a mark of
   -- missed on a row already missed is a no-op (that tuple is not an allowed edge).
+  SET v_desk = NULL;
+  SELECT desk_id INTO v_desk FROM wake WHERE type = 'wake' AND id = p_push;
+  IF v_desk IS NOT NULL THEN
+    SELECT COUNT(*) INTO v_lock FROM seat WHERE desk_id = v_desk FOR SHARE;
+  END IF;
   SELECT COUNT(*) INTO v_lock FROM wake WHERE type = 'wake' AND id = p_push FOR UPDATE;
   SET v_state = NULL;
   SELECT state, desk_id INTO v_state, v_desk
@@ -419,11 +434,13 @@ BEGIN
     UPDATE wake SET state = p_outcome
      WHERE id = p_push AND type = 'wake'
        AND state IN ('queued', 'missed') AND state <> p_outcome;
+    SET v_marked = ROW_COUNT();
   END IF;
-  SELECT ROW_COUNT() AS marked;
+  SELECT v_marked AS marked;
 END //
 
 -- L1: cmd_push_sent(p_desk, p_ids JSON). Deletes only this desk's rows (#831).
+-- Result: sent (rows taken) and refused (rows a refused edge skipped; 0 when every row logged).
 CREATE PROCEDURE cmd_push_sent(
   IN p_desk BIGINT UNSIGNED,
   IN p_ids  JSON
@@ -438,33 +455,40 @@ BEGIN
   DECLARE v_bad INT DEFAULT 0;
   DECLARE v_state VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin;
   DECLARE v_desk BIGINT UNSIGNED;
-  -- card 1099: find ids with a plain read (no JOIN JSON_TABLE lock), then lock each
-  -- wake by primary key, CALL mill_transition_put, and update that row.
+  -- Lock order (card 1099): this desk's seat shared (mill_mail_delete takes the seat, then the
+  -- wake), then each named wake exclusive by primary key in ascending id (mill_push_take scans
+  -- by idx_desk in the same order). Find the ids with a plain read: no JOIN JSON_TABLE lock.
   SET @mill_edge_refused = 0;
-  SELECT JSON_ARRAYAGG(p.id) INTO v_wakes
-    FROM wake p
-    JOIN JSON_TABLE(p_ids, '$[*]' COLUMNS (id BIGINT UNSIGNED PATH '$')) j ON j.id = p.id
-   WHERE p.desk_id = p_desk AND p.type = 'wake' AND p.state <> 'taken';
+  SELECT COUNT(*) INTO v_lock FROM seat WHERE desk_id = p_desk FOR SHARE;
+  -- Ascending ids: MySQL has no JSON_ARRAYAGG(... ORDER BY); the ordered derived table with
+  -- LIMIT keeps its ORDER BY.
+  SELECT JSON_ARRAYAGG(o.id) INTO v_wakes FROM (
+    SELECT p.id FROM wake p
+      JOIN JSON_TABLE(p_ids, '$[*]' COLUMNS (id BIGINT UNSIGNED PATH '$')) j ON j.id = p.id
+     WHERE p.desk_id = p_desk AND p.type = 'wake' AND p.state <> 'taken'
+     ORDER BY p.id LIMIT 18446744073709551615) AS o;
   IF v_wakes IS NOT NULL THEN
     SET v_n = JSON_LENGTH(v_wakes);
     WHILE v_i < v_n DO
       SET v_wid = CAST(JSON_UNQUOTE(JSON_EXTRACT(v_wakes, CONCAT('$[', v_i, ']'))) AS UNSIGNED);
       IF v_wid IS NOT NULL AND v_wid <> 0 THEN
-        SELECT id INTO v_lock FROM wake WHERE type = 'wake' AND id = v_wid FOR UPDATE;
+        SELECT COUNT(*) INTO v_lock FROM wake WHERE type = 'wake' AND id = v_wid FOR UPDATE;
         SET v_state = NULL;
         SELECT state, desk_id INTO v_state, v_desk
           FROM wake WHERE type = 'wake' AND id = v_wid AND desk_id = p_desk AND state <> 'taken';
         IF v_state IS NOT NULL THEN
           SAVEPOINT mill_edge;
           BEGIN
-            DECLARE EXIT HANDLER FOR SQLEXCEPTION
+            -- Only the refusal from mill_transition_put (SQLSTATE 45000). A lock wait, a
+            -- deadlock or an FK error is not a refusal and ends the call.
+            DECLARE EXIT HANDLER FOR SQLSTATE '45000'
             BEGIN
               ROLLBACK TO SAVEPOINT mill_edge;
               SET @mill_edge_refused = IFNULL(@mill_edge_refused, 0) + 1;
               SET v_bad = v_bad + 1;
             END;
             CALL mill_transition_put(
-              'wake', v_wid, v_state, 'taken', 'wake_deliver', v_desk, 'office', NULL, NULL);
+              'wake', v_wid, v_state, 'taken', 'wake_deliver', p_desk, 'office', NULL, NULL);
             UPDATE wake SET state = 'taken'
              WHERE type = 'wake' AND id = v_wid AND state <> 'taken';
             SET v_ok = v_ok + 1;
@@ -479,7 +503,7 @@ BEGIN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'mill_transition_put: unknown (activity_type, from_state, to_state, reason)';
   END IF;
-  SELECT v_ok AS sent;
+  SELECT v_ok AS sent, v_bad AS refused;
 END //
 
 -- Today only (0.8.0 reads letter_to.read_at): a desk's read cursor on one tree.

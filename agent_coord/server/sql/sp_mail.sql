@@ -338,10 +338,14 @@ BEGIN
   -- Find by cause/cause_id (idx_cause_id) with a plain read, then lock, copy, and update
   -- each row only by primary key (type, id).
   SET @mill_edge_refused = 0;
-  SELECT JSON_ARRAYAGG(id) INTO v_wakes FROM wake
-   WHERE cause IN ('mail', 'receipt')
-     AND cause_id = p_id
-     AND state <> 'taken';
+  -- Ascending ids: MySQL has no JSON_ARRAYAGG(... ORDER BY), so the ordered derived table
+  -- with LIMIT (which keeps its ORDER BY) feeds the aggregate.
+  SELECT JSON_ARRAYAGG(o.id) INTO v_wakes FROM (
+    SELECT id FROM wake
+     WHERE cause IN ('mail', 'receipt')
+       AND cause_id = p_id
+       AND state <> 'taken'
+     ORDER BY id LIMIT 18446744073709551615) AS o;
   IF v_wakes IS NOT NULL THEN
     SET v_i = 0;
     SET v_n = JSON_LENGTH(v_wakes);
@@ -355,7 +359,9 @@ BEGIN
         IF v_wstate IS NOT NULL THEN
           SAVEPOINT mill_edge;
           BEGIN
-            DECLARE EXIT HANDLER FOR SQLEXCEPTION
+            -- Only the refusal from mill_transition_put (SQLSTATE 45000). Any other error
+            -- reaches the procedure handler above: roll back and resignal.
+            DECLARE EXIT HANDLER FOR SQLSTATE '45000'
             BEGIN
               ROLLBACK TO SAVEPOINT mill_edge;
               SET @mill_edge_refused = IFNULL(@mill_edge_refused, 0) + 1;

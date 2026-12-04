@@ -7,7 +7,7 @@ from typing import Any
 
 from agent_coord.const import CONST_DESK
 
-from .db import Inline, call
+from .db import Inline, call, edge_refused
 
 
 # #627: a stored row carries this key only when it reached the desk as a room
@@ -165,7 +165,8 @@ def expire(cn) -> dict[str, Any]:
     """Roll up untaken wake rows past 7 days for every desk. One expired line per desk keeps the counts."""
     rows = call(cn, "mill_push_expire", [])
     row = rows[0] if rows else {}
-    return {"deleted": int(row.get("deleted") or 0), "cut": str(row.get("cut") or "")}
+    refused = edge_refused(cn, "mill_push_expire")
+    return {"deleted": int(row.get("deleted") or 0), "cut": str(row.get("cut") or ""), "refused": refused}
 
 
 class Held(list):
@@ -206,11 +207,14 @@ def ack(cn, desk: str, ids) -> int:
     if not keep:
         return 0
     rows = call(cn, "cmd_push_sent", [Inline("MILL_DESK_ID(%s)", bare(desk, CONST_DESK)), json.dumps(keep)])
+    edge_refused(cn, "cmd_push_sent", int((rows[0].get("refused") if rows else 0) or 0))
     return int((rows[0].get("sent") if rows else 0) or 0)
 
 
 def take(cn, desk: str) -> list[dict]:
-    return _items(call(cn, "mill_push_take", [desk]))
+    rows = call(cn, "mill_push_take", [desk])
+    edge_refused(cn, "mill_push_take")
+    return _items(rows)
 
 
 def _items(rows) -> list[dict]:

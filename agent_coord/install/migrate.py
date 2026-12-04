@@ -475,7 +475,9 @@ def _ensure_activity_soft_delete(cn) -> list[str]:
         for path_name, keep in (
             # 0.6.13 writer gaps: mail insert (payload first, LAST_INSERT_ID, then activity #216; project|role),
             # to_put (no project mint), hold release + reclaim gate, score delete (p_id, p_desk).
-            ("sp_mail.sql", ("mill_mail_delete", "mill_mail_insert", "mill_mail_to_put")),
+            # card 1099: mill_mail_delete is not here; it CALLs mill_transition_put and installs in
+            # _ensure_sp_after_edges with the rest of sp_mail.sql.
+            ("sp_mail.sql", ("mill_mail_insert", "mill_mail_to_put")),
             # Delete SPs take the card off every tree plan (mill_tree_detach, children move up).
             ("sp_tree.sql", ("mill_tree_remove", "mill_tree_detach")),
             ("sp_todo.sql", ("mill_todo_delete", "mill_todo_select", "mill_todo_insert", "mill_todo_insert_attached")),
@@ -1259,7 +1261,8 @@ def apply_roster_070(cn) -> list[str]:
         raise
     finally:
         cur.close()
-    return [ROSTER_070] + reload_routines(cn)
+    # card 1099: the five files that CALL mill_transition_put wait for _ensure_sp_after_edges.
+    return [ROSTER_070] + reload_routines(cn, skip_files=_SP_AFTER_EDGES)
 
 
 def doing_818_needed(cn) -> bool:
