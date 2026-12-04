@@ -90,6 +90,8 @@ class Reason(str, Enum):
     rename = "rename"
     connect = "connect"
     disconnect = "disconnect"
+    busy = "busy"
+    superseded = "superseded"
     clear = "clear"
     tw_start = "tw_start"
     tw_wait = "tw_wait"
@@ -202,6 +204,8 @@ ALLOWED_TRANSITIONS: frozenset[tuple[ActivityType, State, State, Reason]] = froz
         (ActivityType.todo, State.any, State.same, Reason.rename),  # T16
         (ActivityType.doing, State.seated, State.connected, Reason.connect),  # D2
         (ActivityType.doing, State.connected, State.seated, Reason.disconnect),  # D3
+        (ActivityType.doing, State.connected, State.connected, Reason.busy),  # 1453 refused sit
+        (ActivityType.doing, State.connected, State.seated, Reason.superseded),  # 1453 --take
         (ActivityType.doing, State.any, State.cleared, Reason.clear),  # D10
         (ActivityType.doing, State.idle, State.active, Reason.tw_start),  # Tsk1
         (ActivityType.doing, State.active, State.waiting, Reason.tw_wait),  # Tsk2
