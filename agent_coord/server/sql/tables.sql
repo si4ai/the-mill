@@ -585,6 +585,9 @@ INSERT IGNORE INTO transition_edge (activity_type, from_state, to_state, reason)
   ('wake','missed','expired','wake_expire'),
   ('wake','error','expired','wake_expire'),
   ('wake','retry_armed','expired','wake_expire');
+-- Card 1454: a wake row that armed a retry is later taken by the desk (mill_push_take writes the row).
+INSERT IGNORE INTO transition_edge (activity_type, from_state, to_state, reason) VALUES
+  ('wake','retry_armed','taken','wake_deliver');
 -- Card 1207: card rename (T16), once a doing row.
 INSERT IGNORE INTO transition_edge (activity_type, from_state, to_state, reason) VALUES
   ('todo','any','same','rename');

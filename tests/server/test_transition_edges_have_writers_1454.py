@@ -226,3 +226,21 @@ def test_dropped_edges_are_not_allowed_and_not_seeded():
 
     assert len(DROPPED_EDGES_1454) == len(set(DROPPED_EDGES_1454)) == 37
     assert not set(DROPPED_EDGES_1454) & _allowed()
+
+
+def test_every_state_a_wake_row_can_hold_has_a_taken_edge():
+    """The direct `INSERT INTO transition ... SELECT state, 'taken'` sites skip mill_transition_put's check.
+
+    This is the check they skip: each state a wake row can hold when the desk takes it must be an
+    allowed from-state for `taken` / `wake_deliver`. A row in retry_armed was written before
+    card 1454 without that edge (found by a real retry, tests/server/test_retry_armed_taken_1454.py).
+    """
+    held = {"queued", "sent", "missed", "error", "retry_armed"}  # push.put outcomes, mark outcomes, _record_wake_retry
+    literal_sets: set[str] = set()
+    for path in list(PKG.rglob("*.py")) + list(SQL.glob("*.sql")):
+        for m in re.finditer(r"UPDATE wake\s+SET state\s*=\s*'(\w+)'", path.read_text(encoding="utf-8")):
+            literal_sets.add(m.group(1))
+    assert literal_sets <= held | {"taken"}, f"a wake row can now hold a state this test does not know: {literal_sets - held - {'taken'}}"
+    allowed = _allowed()
+    missing = sorted(s for s in held if ("wake", s, "taken", "wake_deliver") not in allowed)
+    assert not missing, f"mill_push_take, mill_push_take_ids and the reply path write these without an allowed edge: {missing}"
