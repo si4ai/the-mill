@@ -32,7 +32,7 @@ SELF_WORKFLOW = "ci_gate"
 SIGNAL_JOBS = ("ci_gate_signal",)
 OK = {"success", "skipped"}
 BAD = {"failure", "cancelled", "startup_failure", "timed_out", "action_required"}
-SKIP_JOBS = frozenset(SIGNAL_JOBS)
+SKIP_JOBS = frozenset(SIGNAL_JOBS + (SELF_WORKFLOW,))
 
 
 def evaluate(jobs: list[dict]) -> tuple[bool, list[str], dict[str, str]]:
@@ -42,6 +42,7 @@ def evaluate(jobs: list[dict]) -> tuple[bool, list[str], dict[str, str]]:
     this sha, already excluding this gate. In-progress jobs are not
     ok or bad yet; pending() treats them as not done. Signal jobs are
     ignored so a still-running publisher does not fail the gate.
+    The published check named ci_gate is ignored for the same reason.
     """
     results: dict[str, str] = {}
     bad: list[str] = []

@@ -11,8 +11,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-import ci.ci_gate as gate  # noqa: E402
-from ci.ci_gate import (  # noqa: E402
+import ci.ci_gate as gate  # noqa: E402  # import after sys.path insert
+from ci.ci_gate import (  # noqa: E402  # import after sys.path insert
     EXPECTED,
     SIGNAL_JOBS,
     evaluate,
@@ -211,6 +211,24 @@ def test_pending_and_evaluate_ignore_the_signal_job():
     assert ok and bad == []
     ok, bad, _ = evaluate([{"name": "ci_gate_signal", "conclusion": "failure", "status": "completed"}])
     assert ok and bad == []
+
+
+def test_pending_and_evaluate_ignore_the_published_ci_gate_check():
+    """A prior signal publishes a check named ci_gate. That name must
+    not fail or block a later signal on the same sha."""
+    runs = [{"name": n, "status": "completed"} for n in EXPECTED]
+    jobs = [
+        {"name": "pytest_sql", "status": "completed", "conclusion": "success"},
+        {"name": "ci_gate", "status": "completed", "conclusion": "failure"},
+    ]
+    assert pending("pull_request", runs, jobs) == []
+    ok, bad, _ = evaluate(jobs)
+    assert ok and bad == []
+    jobs_ip = [
+        {"name": "pytest_sql", "status": "completed", "conclusion": "success"},
+        {"name": "ci_gate", "status": "in_progress", "conclusion": ""},
+    ]
+    assert pending("pull_request", runs, jobs_ip) == []
 
 
 def test_a_permission_403_is_not_a_rate_limit():
