@@ -23,6 +23,7 @@ from typing import Any
 
 DEFAULT_S = 30 * 60
 CAP_S = 4 * 60 * 60
+SWEEP_EVERY_S = 30
 
 _DURATION = re.compile(r"^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$")
 _DONE = re.compile(r"\bstate:\s*done\b", re.IGNORECASE)

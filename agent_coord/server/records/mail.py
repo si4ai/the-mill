@@ -449,6 +449,27 @@ def read_stamps(cn, mail_ids: list[int]) -> dict[int, Any]:
         cur.close()
 
 
+def copied_ids(cn, desk: str, mail_ids: list[int]) -> set[int]:
+    """Card 1224: of these letters, the ones this desk holds only as a copy (asked 0, no receipt)."""
+    from agent_coord.server.records.name import bare, get as name_get
+
+    ids = _mail_id_list(mail_ids)
+    did = name_get(cn, bare(desk, CONST_DESK), CONST_DESK) if desk else None
+    if not ids or not did:
+        return set()
+    marks = ",".join(["%s"] * len(ids))
+    cur = cn.cursor()
+    try:
+        cur.execute(
+            "SELECT id FROM mail_to WHERE type = 'mail' AND desk_id = %s AND asked = 0 AND receipt = 0"
+            " AND id IN (" + marks + ")",
+            (int(did), *ids),
+        )
+        return {int(r[0]) for r in cur.fetchall() or []}
+    finally:
+        cur.close()
+
+
 def letter_row(cn, mail_id: int) -> dict | None:
     """One letter row: id, created, desk (sender slug), sender_roster, body."""
     return letters_by_id(cn, [int(mail_id)]).get(int(mail_id))
