@@ -185,3 +185,61 @@ def test_two_mill_homes_never_share_a_socket_path(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENT_COORD_MILL_HOME", str(tmp_path / "b"))
     b = sock.socket_name("builder", "office-a")
     assert a != b and a.endswith("-builder.sock") and b.endswith("-builder.sock")
+
+
+def test_redeem_refuses_a_terminal_and_does_not_spend_the_pass(tmp_path, monkeypatch, capfd):
+    """A terminal would show MILL_SESSION; redeem must refuse before spending the pass."""
+    from types import SimpleNamespace
+
+    from agent_coord.client.seat import pair
+
+    def body(ep):
+        root = {"sock": ep["sock"], "secret": ep["secret"]}
+        code = sock.call(root, {"op": "pair", "secret": ep["secret"], "label": "docs"})["code"]
+        monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+        rc = pair.run_pair(SimpleNamespace(pair_redeem=code, pair_list=False, pair_end="", label="", tw=""))
+        out = capfd.readouterr()
+        again = sock.call(root, {"op": "pair_redeem", "code": code})
+        return rc, out.out, out.err, again, code
+
+    (rc, out, err, again, code), _ = _sit(tmp_path, monkeypatch, body)
+    assert rc == 1
+    text = out + err
+    assert "export %s=" % sock.ENV_SOCK not in text
+    assert "export %s=" % sock.ENV_SESSION not in text
+    assert again.get("ok") is True and again.get("secret")
+    assert again["secret"] not in text
+
+
+def test_redeem_eval_exports_a_session_the_child_inherits(tmp_path, monkeypatch):
+    """eval \"$(mill pair --redeem CODE)\" sets MILL_SESSION when stdout is not a terminal."""
+    def body(ep):
+        root = {"sock": ep["sock"], "secret": ep["secret"]}
+        code = sock.call(root, {"op": "pair", "secret": ep["secret"], "label": "docs"})["code"]
+        env = {k: v for k, v in os.environ.items() if k not in (sock.ENV_SOCK, sock.ENV_SESSION)}
+        env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2])
+        script = (
+            "import sys\n"
+            "from types import SimpleNamespace\n"
+            "from agent_coord.client.seat import pair\n"
+            "sys.exit(pair.run_pair(SimpleNamespace("
+            "pair_redeem=sys.argv[1], pair_list=False, pair_end='', label='', tw='')))\n"
+        )
+        run = subprocess.run(
+            [
+                "bash", "-c",
+                'eval "$("$1" -c "$2" "$3")" && "$1" -c "$4"',
+                "bash", sys.executable, script, code,
+                "import json, os; from agent_coord.client.seat import sock; "
+                "ep={'sock': os.environ['MILL_SOCK'], 'secret': os.environ['MILL_SESSION']}; "
+                "print(json.dumps(sock.call(ep, {'id': 'k1', 'verb': 'inbox', 'args': {}, 'secret': ep['secret']})))",
+            ],
+            env=env, capture_output=True, text=True, timeout=60,
+        )
+        return run
+
+    run, sent = _sit(tmp_path, monkeypatch, body)
+    assert run.returncode == 0, run.stderr
+    assert sock.ENV_SESSION not in run.stderr
+    assert json.loads(run.stdout.strip().splitlines()[-1])["ok"] is True
+    assert [m.get("verb") for m in sent if "id" in m] == ["inbox"]
