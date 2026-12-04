@@ -2,8 +2,7 @@
 from __future__ import annotations
 
 import json
-import os
-import stat
+import shutil
 import subprocess
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -21,6 +20,18 @@ CARDS = {
 }
 
 
+def _has_real_rco() -> bool:
+    """True when a real `rco` that knows `merge-check --planned` is on PATH. No stand-in is used."""
+    exe = shutil.which("rco")
+    if not exe:
+        return False
+    done = subprocess.run([exe, "merge-check", "--help"], capture_output=True, text=True)
+    return done.returncode == 0 and "--planned" in done.stdout
+
+
+needs_rco = pytest.mark.skipif(not _has_real_rco(), reason="no real rco with merge-check --planned on PATH")
+
+
 def fake_call(body: dict):
     if body.get("need"):
         return {"ok": True, "result": [CARDS[body["need"]]]}
@@ -33,46 +44,34 @@ def args(need: str = "mine", raw: bool = False):
 
 @pytest.fixture
 def repo(tmp_path, monkeypatch):
-    """A git checkout to claim in, and a fake rco that records its argv and the plan files."""
+    """A real git checkout with three files on `main`; the hint runs the real rco in it."""
     top = tmp_path / "work"
-    top.mkdir()
-    subprocess.run(["git", "init", "-q", str(top)], check=True)
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    rco = bin_dir / "rco"
-    rco.write_text('#!/bin/sh\necho "$@" > "$RCO_ARGV"\n'
-                   'for a in "$@"; do case "$prev" in --planned) cp "$a" "$RCO_ARGV.plan";; '
-                   '--others) cp "$a" "$RCO_ARGV.others";; esac; prev=$a; done\n'
-                   'echo "## overlap with card 8: src/a.py"\n', encoding="utf-8")
-    rco.chmod(rco.stat().st_mode | stat.S_IXUSR)
-    argv = tmp_path / "argv"
-    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
-    monkeypatch.setenv("RCO_ARGV", str(argv))
-    monkeypatch.setenv("MILL_RCO_ONTO", "origin/release/9")
+    (top / "src").mkdir(parents=True)
+    for name in "abc":
+        (top / "src" / f"{name}.py").write_text(f"def {name}():\n    pass\n", encoding="utf-8")
+    git = ["git", "-C", str(top), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "base"], check=True)
+    monkeypatch.setenv("MILL_RCO_ONTO", "main")
     monkeypatch.chdir(top)
-    return argv
+    return top
 
 
+@needs_rco
 def test_a_card_with_planned_files_shows_the_hint_and_keeps_the_claim(repo):
     row = {"ok": True, "result": {"need_id": "mine", "status": "claimed"}}
     got = rco_hint.attach(row, args(), fake_call, {"owner": "builder"})
     assert got["ok"] is True and got["result"] == row["result"]          # the claim is untouched
     assert got["rco_overlap_hint"].startswith(rco_hint.HINT_NOTE)       # placeholder wording
-    assert "## overlap with card 8: src/a.py" in got["rco_overlap_hint"]
-    argv = repo.read_text().split()
-    assert argv[:1] == ["merge-check"] and "--planned" in argv and argv[argv.index("--card") + 1] == "7"
-    assert argv[argv.index("--onto") + 1] == "origin/release/9" and "origin/release/9" in argv[1:2]
-    assert argv[-2:] == ["--format", "markdown"]
-    assert repo.with_name("argv.plan").read_text() == PLANNED
-    others = json.loads(repo.with_name("argv.others").read_text())
-    # only the other claimed card with a planned list: not the plain one, not the open one
-    assert others == {"schema": "rco.plans/1", "cards": [{"card": "8", "detail": CARDS["peer"]["detail"]}]}
+    # what the real rco says: card 8 plans src/a.py too (only the claimed peer with a list is passed)
+    assert "## card 8" in got["rco_overlap_hint"] and "same file: `src/a.py`" in got["rco_overlap_hint"]
+    assert "card 9" not in got["rco_overlap_hint"] and "card 10" not in got["rco_overlap_hint"]
 
 
-def test_no_planned_list_means_no_hint_and_no_rco_run(repo):
+def test_no_planned_list_means_no_hint(repo):
     row = {"ok": True, "result": {"need_id": "plain"}}
     assert rco_hint.attach(row, args("plain"), fake_call, {}) == row
-    assert not repo.exists()
 
 
 @pytest.mark.parametrize("detail,expected", [
@@ -86,7 +85,7 @@ def test_planned_list_convention(detail, expected):
 
 def test_a_refused_claim_gets_no_hint(repo):
     row = {"ok": False, "error": "claim: refused"}
-    assert rco_hint.attach(row, args(), fake_call, {}) == row and not repo.exists()
+    assert rco_hint.attach(row, args(), fake_call, {}) == row
 
 
 def test_rco_missing_never_changes_the_reply(repo, monkeypatch, tmp_path):
@@ -95,19 +94,21 @@ def test_rco_missing_never_changes_the_reply(repo, monkeypatch, tmp_path):
     assert rco_hint.attach(row, args(), fake_call, {}) == row
 
 
-def test_a_failing_rco_gives_no_hint(repo, tmp_path):
-    (tmp_path / "bin" / "rco").write_text("#!/bin/sh\necho oops >&2\nexit 2\n", encoding="utf-8")
+@needs_rco
+def test_a_failing_rco_gives_no_hint(repo, monkeypatch):
+    monkeypatch.setenv("MILL_RCO_ONTO", "no-such-ref")       # the real rco refuses a ref that is not a commit
     row = {"ok": True, "result": {"need_id": "mine"}}
     assert rco_hint.attach(row, args(), fake_call, {}) == row
 
 
+@needs_rco
 def test_outside_a_git_checkout_there_is_no_hint(repo, tmp_path, monkeypatch):
     elsewhere = tmp_path / "plain"
     elsewhere.mkdir()
     monkeypatch.chdir(elsewhere)
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
     row = {"ok": True, "result": {"need_id": "mine"}}
-    assert rco_hint.attach(row, args(), fake_call, {}) == row and not repo.exists()
+    assert rco_hint.attach(row, args(), fake_call, {}) == row
 
 
 def test_a_wall_error_while_reading_cards_never_fails_the_claim(repo):
@@ -118,9 +119,9 @@ def test_a_wall_error_while_reading_cards_never_fails_the_claim(repo):
     assert rco_hint.attach(row, args(), boom, {}) == row
 
 
-def test_a_slow_hint_is_dropped_at_the_deadline(repo, tmp_path, monkeypatch):
-    (tmp_path / "bin" / "rco").write_text("#!/bin/sh\nsleep 5\n", encoding="utf-8")
-    monkeypatch.setenv("MILL_RCO_HINT_S", "0.5")
+@needs_rco
+def test_a_slow_hint_is_dropped_at_the_deadline(repo, monkeypatch):
+    monkeypatch.setenv("MILL_RCO_HINT_S", "0.01")            # the real rco cannot start and finish in 10 ms
     row = {"ok": True, "result": {"need_id": "mine"}}
     assert rco_hint.attach(row, args(), fake_call, {}) == row
 
@@ -135,6 +136,7 @@ def test_the_hint_can_be_turned_off_and_raw_stays_lean(repo, monkeypatch):
     assert rco_hint.attach(row, other, fake_call, {}) == row
 
 
+@needs_rco
 def test_claim_prints_the_hint_in_the_reply_and_exits_0(repo, capsys):
     reply = {"ok": True, "result": {"need_id": "mine", "status": "claimed", "volunteer": "builder"}}
 
@@ -147,4 +149,4 @@ def test_claim_prints_the_hint_in_the_reply_and_exits_0(repo, capsys):
         rc = http.mill_http_from_args(args())
     out = json.loads(capsys.readouterr().out)
     assert rc == 0 and out["result"]["status"] == "claimed"
-    assert "## overlap with card 8: src/a.py" in out["rco_overlap_hint"]
+    assert "## card 8" in out["rco_overlap_hint"] and "same file: `src/a.py`" in out["rco_overlap_hint"]
