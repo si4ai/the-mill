@@ -78,6 +78,14 @@ stateDiagram-v2
   retired --> prior: reclaim todo (status it had) [reclaim]
 ```
 
+The activity row itself goes live to retired and back (F103). Those names are not transition_edge states.
+
+```mermaid
+stateDiagram-v2
+  live --> retired: retire todo
+  retired --> live: reclaim todo
+```
+
 ```mermaid
 sequenceDiagram
   participant Desk as Desk mill send

@@ -133,21 +133,15 @@ def handle(c, body: dict[str, Any], project: str, owner: str | None) -> dict[str
     gone = _activity_deleted(c._cn, typ, rid)
     facts["state"] = "deleted" if gone is not None else "unchanged"
     if typ == "todo" and gone is not None:
-        # Card 1454: todo live -> deleted / delete_probe. The delete procedure logs nothing itself.
+        # Card 1454: todo live -> deleted / delete_probe, via the todo write entry.
         try:
-            from agent_coord.server import transition as tr
-            from agent_coord.server.transition_enums import ActivityType, Reason, State
+            from agent_coord.server import todo_activity as ta
             from agent_coord.server.records import name as rec_name
 
-            tr.put(
+            ta.emit_delete_probe(
                 c._cn,
-                activity_type=ActivityType.todo,
-                activity_id=int(rid),
-                from_state=State.live,
-                to_state=State.deleted,
-                reason=Reason.delete_probe,
+                todo_id=int(rid),
                 desk_id=int(rec_name.get(c._cn, _nm(owner), "desk") or 0),
-                role="actor",
             )
         except Exception:
             pass

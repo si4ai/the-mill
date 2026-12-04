@@ -175,8 +175,8 @@ def node_recipients(cn, mail_id: int) -> dict[tuple[int, int], bool]:
 
     The node `mill add|remove mail:ID WHO` changes (sp_mail.sql mill_mail_to_node_put). Best effort: {} on a failure.
     """
-    cur = cn.cursor()
     try:
+        cur = cn.cursor()
         cur.execute(
             "SELECT mt.id, mt.desk_id, mt.opened IS NULL FROM mail_to mt WHERE mt.type = 'mail' AND mt.id IN ("
             " SELECT m.id FROM mail m WHERE m.type = 'mail' AND (m.id = %s OR m.id IN ("
@@ -188,7 +188,10 @@ def node_recipients(cn, mail_id: int) -> dict[tuple[int, int], bool]:
     except Exception:
         return {}
     finally:
-        cur.close()
+        try:
+            cur.close()
+        except Exception:
+            pass
 
 
 def log_node_recipient_change(cn, mail_id: int, before: dict[tuple[int, int], bool]) -> None:
