@@ -14,7 +14,8 @@ def _snap(cn, desk_b: str, kpi: str) -> dict | None:
         cur.execute(
             "SELECT s.id, a.deleted IS NOT NULL,"
             " EXISTS (SELECT 1 FROM score_point p WHERE p.score_id = s.id),"
-            " JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.target')), s.desk_id"
+            " JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.target')), s.desk_id,"
+            " IFNULL(JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.reading')), '')"
             " FROM score s LEFT JOIN activity a ON a.type = 'score' AND a.id = s.id"
             " WHERE s.kpi = %s AND s.desk_id = (SELECT id FROM name WHERE type = 'desk' AND name = %s) LIMIT 1",
             (kpi, desk_b),
@@ -24,7 +25,7 @@ def _snap(cn, desk_b: str, kpi: str) -> dict | None:
         cur.close()
     if not row:
         return None
-    return {"id": int(row[0]), "retired": bool(row[1]), "points": bool(row[2]), "target": row[3], "desk": int(row[4])}
+    return {"id": int(row[0]), "retired": bool(row[1]), "points": bool(row[2]), "target": row[3], "desk": int(row[4]), "reading": str(row[5] or "")}
 
 
 def _snap_by_id(cn, score_id: int) -> dict | None:
@@ -46,7 +47,9 @@ def _state(snap: dict | None) -> str:
         return "none"
     if snap["retired"]:
         return "retired"
-    return "live" if snap["points"] else "defined"
+    # A reading counts as live even when no numeric score_point row exists
+    # (doing.task.last_run stores "active"/"finished" in meta.reading only).
+    return "live" if snap["points"] or snap.get("reading") else "defined"
 
 
 def _log_change(cn, before: dict | None, after: dict | None) -> None:
