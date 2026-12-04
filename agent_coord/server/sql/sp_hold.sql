@@ -246,6 +246,7 @@ BEGIN
     SET v_id = v_next;
     SET v_hdesk = NULL;
     SELECT desk_id INTO v_hdesk FROM hold WHERE id = v_id FOR UPDATE;
+    -- Guard only: the MIN(id) read above already locked this row with desk_id = p_desk.
     IF v_hdesk <=> p_desk THEN
       CALL mill_transition_put(
         'hold', v_id, 'held', 'free', v_reason, p_desk, 'holder',
