@@ -61,6 +61,7 @@ WAKE_STEPS: dict[tuple[str, str, str], str] = {
     ("missed", "expired", "wake_expire"): "Q12c",
     ("error", "expired", "wake_expire"): "Q12d",
     ("retry_armed", "expired", "wake_expire"): "Q12e",
+    ("retry_armed", "taken", "wake_deliver"): "Q13",
     ("ring", "lease_live", "wake_sent"): "W3c",
     ("error", "retry_armed", "wake_retry"): "W5c",
     ("lease_live", "done", "wake_done"): "W9",

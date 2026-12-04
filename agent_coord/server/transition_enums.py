@@ -162,6 +162,7 @@ ALLOWED_TRANSITIONS: frozenset[tuple[ActivityType, State, State, Reason]] = froz
         (ActivityType.wake, State.missed, State.expired, Reason.wake_expire),  # Q12c roll-up
         (ActivityType.wake, State.error, State.expired, Reason.wake_expire),  # Q12d roll-up
         (ActivityType.wake, State.retry_armed, State.expired, Reason.wake_expire),  # Q12e roll-up
+        (ActivityType.wake, State.retry_armed, State.taken, Reason.wake_deliver),  # Q13 card 1454
         # Card 1140: the lease record (wake_lease.py): the ring starts it (W3c); it ends
         # done (W9), expired (W12) or cleared by a reset or retire (W12b).
         (ActivityType.wake, State.ring, State.lease_live, Reason.wake_sent),  # W3c
