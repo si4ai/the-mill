@@ -15,7 +15,7 @@ def _room_letter(o, n: int, *, named: bool) -> str:
     )
 
 
-def test_a_named_letter_mid_run_rings_once_after_done(office) -> None:  # noqa: F811
+def test_a_named_letter_mid_run_rings_once_after_done(office) -> None:  # noqa: F811  # office is the imported armed-desk fixture
     _room_letter(office, 1, named=True)
     assert len(_posts(office, "builder")) == 1  # the run starts
     _room_letter(office, 2, named=True)  # the opener's next turn lands while it runs
@@ -28,7 +28,7 @@ def test_a_named_letter_mid_run_rings_once_after_done(office) -> None:  # noqa: 
     assert len(_posts(office, "builder")) == 2
 
 
-def test_two_named_letters_mid_run_still_make_one_follow_up(office) -> None:  # noqa: F811
+def test_two_named_letters_mid_run_still_make_one_follow_up(office) -> None:  # noqa: F811  # office is the imported armed-desk fixture
     _room_letter(office, 1, named=True)
     _room_letter(office, 2, named=True)
     _room_letter(office, 3, named=True)
@@ -37,7 +37,7 @@ def test_two_named_letters_mid_run_still_make_one_follow_up(office) -> None:  # 
     assert len(got) == 2 and got[1]["wake"]["pending_count"] == 2
 
 
-def test_a_copy_mid_run_adds_no_ring(office) -> None:  # noqa: F811
+def test_a_copy_mid_run_adds_no_ring(office) -> None:  # noqa: F811  # office is the imported armed-desk fixture
     _room_letter(office, 1, named=True)
     _room_letter(office, 2, named=False)  # a copy of the same room
     assert wake.lease_done(office["cn"], "builder") == "none"
