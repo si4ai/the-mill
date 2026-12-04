@@ -7,6 +7,89 @@ from .db import call
 from agent_coord.helpers.ident import iso6
 
 
+def _snap(cn, desk_b: str, kpi: str) -> dict | None:
+    """The score (desk, kpi) as the transition log sees it, or None when it does not exist (card 1454)."""
+    cur = cn.cursor()
+    try:
+        cur.execute(
+            "SELECT s.id, a.deleted IS NOT NULL,"
+            " EXISTS (SELECT 1 FROM score_point p WHERE p.score_id = s.id),"
+            " JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.target')), s.desk_id"
+            " FROM score s LEFT JOIN activity a ON a.type = 'score' AND a.id = s.id"
+            " WHERE s.kpi = %s AND s.desk_id = (SELECT id FROM name WHERE type = 'desk' AND name = %s) LIMIT 1",
+            (kpi, desk_b),
+        )
+        row = cur.fetchone()
+    finally:
+        cur.close()
+    if not row:
+        return None
+    return {"id": int(row[0]), "retired": bool(row[1]), "points": bool(row[2]), "target": row[3], "desk": int(row[4])}
+
+
+def _snap_by_id(cn, score_id: int) -> dict | None:
+    cur = cn.cursor()
+    try:
+        cur.execute("SELECT desk_id, kpi FROM score WHERE id = %s", (score_id,))
+        row = cur.fetchone()
+        if not row:
+            return None
+        cur.execute("SELECT name FROM name WHERE id = %s", (int(row[0]),))
+        who = cur.fetchone()
+    finally:
+        cur.close()
+    return _snap(cn, str(who[0]), str(row[1])) if who else None
+
+
+def _state(snap: dict | None) -> str:
+    if snap is None:
+        return "none"
+    if snap["retired"]:
+        return "retired"
+    return "live" if snap["points"] else "defined"
+
+
+def _log_change(cn, before: dict | None, after: dict | None) -> None:
+    """Write the one transition row a score write caused (card 1454). Best effort: a log failure never fails the write.
+
+    none -> defined (score_define); defined -> live, first point (score_point); retired -> defined|live
+    (score_revive); live -> live when the target changed (score_retarget); defined|live -> retired
+    (score_retire). A point on a live score is not logged here: a tick writes one per KPI per pass.
+    """
+    try:
+        from agent_coord.server import transition as tr
+        from agent_coord.server.transition_enums import ActivityType, Reason, State
+
+        was, now = _state(before), _state(after)
+        if after is None or was == "none" and now == "live":
+            return  # a brand-new score that starts with a point is logged by its writer (doing.py last_run)
+        reason = None
+        if was == "none" and now == "defined":
+            reason = Reason.score_define
+        elif was == "defined" and now == "live":
+            reason = Reason.score_point
+        elif was == "retired" and now in ("defined", "live"):
+            reason = Reason.score_revive
+        elif was == "live" and now == "live" and (before or {}).get("target") != after["target"]:
+            reason = Reason.score_retarget
+        elif was in ("defined", "live") and now == "retired":
+            reason = Reason.score_retire
+        if reason is None:
+            return
+        tr.put(
+            cn,
+            activity_type=ActivityType.score,
+            activity_id=after["id"],
+            from_state=State(was),
+            to_state=State(now),
+            reason=reason,
+            desk_id=after["desk"],
+            role="actor",
+        )
+    except Exception:
+        return
+
+
 def upsert(
     cn,
     project: str,
@@ -18,11 +101,14 @@ def upsert(
 ) -> list[dict]:
     from agent_coord.server.records.name import bare
 
-    return call(
+    before = _snap(cn, bare(desk, CONST_DESK), kpi)
+    rows = call(
         cn,
         "mill_score_upsert",
         [bare(project, CONST_ROSTER), bare(desk, CONST_DESK), kpi, value, target, note],
     )
+    _log_change(cn, before, _snap(cn, bare(desk, CONST_DESK), kpi))
+    return rows
 
 
 def admin_upsert(cn, kpi: str, value: str = "", target: str = "", note: str = "", desk: str = "") -> list[dict]:
@@ -32,7 +118,10 @@ def admin_upsert(cn, kpi: str, value: str = "", target: str = "", note: str = ""
     desk_b = bare(desk, CONST_DESK) if desk else ""
     if not desk_b:
         return []
-    return call(cn, "mill_score_admin_upsert", [desk_b, kpi, value, target, note])
+    before = _snap(cn, desk_b, kpi)
+    rows = call(cn, "mill_score_admin_upsert", [desk_b, kpi, value, target, note])
+    _log_change(cn, before, _snap(cn, desk_b, kpi))
+    return rows
 
 
 def delete(cn, score_id: int, desk: str) -> list[dict]:
@@ -43,7 +132,10 @@ def delete(cn, score_id: int, desk: str) -> list[dict]:
     desk_b = bare(desk, CONST_DESK) if desk else ""
     if not desk_b:
         raise CoordError("score delete: desk required")
-    return call(cn, "mill_score_delete", [score_id, desk_b])
+    before = _snap_by_id(cn, int(score_id))
+    rows = call(cn, "mill_score_delete", [score_id, desk_b])
+    _log_change(cn, before, _snap_by_id(cn, int(score_id)))
+    return rows
 
 
 def select_rosters(cn, names: list[str]) -> list[tuple[str, dict]]:

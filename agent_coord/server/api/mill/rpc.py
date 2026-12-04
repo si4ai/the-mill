@@ -2000,12 +2000,17 @@ def _h_reply(c: Book, body: dict[str, Any], project: str, owner: str | None) -> 
     if self_bare:
         from agent_coord.server.records import opened as rec_opened
 
+        # Card 1454: the parent the desk had already read goes handled -> answered, not unread -> answered.
+        try:
+            was_read = int(mail_id) in rec_opened.read_ids(c._cn, [int(mail_id)], self_bare)
+        except Exception:
+            was_read = False
         rec_opened.insert(c._cn, int(mail_id), self_bare)
         try:
             from agent_coord.server import mail_activity as ma
 
             did = ma.desk_id_for(c._cn, self_bare) or 0
-            ma.emit_answered(c._cn, mail_id=int(mail_id), desk_id=int(did))
+            ma.emit_answered(c._cn, mail_id=int(mail_id), desk_id=int(did), was_read=was_read)
         except Exception:
             pass
         # Card 1098 item 5b: auto wake-done after answer when nothing addressed waits.
@@ -3693,9 +3698,13 @@ def _add_remove(c: Book, body: dict[str, Any], owner: str | None) -> Any:
                 "you are not its sender, a recipient, or a participant of its room "
                 "(you may add yourself)"
             )
+        from agent_coord.server import mail_activity as ma
+
+        node_before = ma.node_recipients(c._cn, nid)  # card 1454: the log is the diff of this
         if command == "add":
             before = {_stored(r.get("desk") or "") for r in rec_mail.to_list(c._cn, nid) or []}
             out.update(rec_mail.to_node_put(c._cn, nid, who_id))
+            ma.log_node_recipient_change(c._cn, nid, node_before)
             try:
                 from agent_coord.server.mail_push import compact_mail
                 from agent_coord.server.push import emit
@@ -3710,6 +3719,7 @@ def _add_remove(c: Book, body: dict[str, Any], owner: str | None) -> Any:
                 pass
         else:
             out.update(rec_mail.to_node_delete(c._cn, nid, who_id))
+            ma.log_node_recipient_change(c._cn, nid, node_before)
         return out
     if command == "add":
         hint = bound_watcher_hint(str(raw_hint or ""))
