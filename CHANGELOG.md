@@ -12,6 +12,13 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 0.8.20 (upcoming)
 
+- card 1446: `mill claim` on a card with a `Planned files:` list, in a git
+  checkout with `rco` on PATH, adds `rco_overlap_hint` to the reply: the
+  `rco merge-check --planned` report against the other claimed cards of the
+  roster and the open PR branches. It never blocks or fails a claim and
+  gives up after `MILL_RCO_HINT_S` seconds (default 10; 0 is off). The hint
+  wording is a placeholder until Gardener writes it; the weekly count of
+  overlaps flagged at claim against first found in CI is not built yet.
 - CI pins repo-context-optimizer 0.2.0 (hash-locked). pytest jobs install
   the wheel; the report job uses `rco tests`, `rco merge-check` and
   `rco map --preload` in place of the 0.1.7 command names.

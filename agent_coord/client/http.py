@@ -935,6 +935,11 @@ def mill_http_from_args(args: Any) -> int:
         from agent_coord.client.older import attach_older_once
 
         row = attach_older_once(row)
+    if cmd_now == "claim":
+        # Card 1446: a claim with planned files shows the rco overlap hint; it never blocks.
+        from agent_coord.client import rco_hint
+
+        row = rco_hint.attach(row, args, mill_http_call, body)
     refused_hold = isinstance(row, dict) and _refused_hold(args, row)
     if refused_hold:
         row = _hold_refusal(row)
