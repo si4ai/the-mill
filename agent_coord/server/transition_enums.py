@@ -84,6 +84,7 @@ class Reason(str, Enum):
     reply = "reply"
     mark = "mark"
     thread_read = "thread_read"
+    body_replace = "body_replace"
     preview = "preview"
     add_recipient = "add_recipient"
     remove_recipient = "remove_recipient"
@@ -243,6 +244,7 @@ ALLOWED_TRANSITIONS: frozenset[tuple[ActivityType, State, State, Reason]] = froz
         (ActivityType.mail, State.delivered, State.woken, Reason.woken),  # M11
         (ActivityType.mail, State.handled, State.answered, Reason.answered),  # M12
         (ActivityType.mail, State.unread, State.answered, Reason.answered),  # M12b
+        (ActivityType.mail, State.handled, State.unread, Reason.body_replace),  # M15
         (ActivityType.mail, State.any, State.refused, Reason.size_limit),  # M13
         (ActivityType.mail, State.any, State.refused, Reason.orphan_refuse),  # M14
         (ActivityType.todo, State.none, State.open, Reason.create),  # T1

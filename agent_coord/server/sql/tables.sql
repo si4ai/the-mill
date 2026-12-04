@@ -537,6 +537,7 @@ INSERT IGNORE INTO transition_edge (activity_type, from_state, to_state, reason)
   ('mail','handled','answered','answered'),
   ('mail','handled','handled','mark'),
   ('mail','handled','removed','remove_recipient'),
+  ('mail','handled','unread','body_replace'),
   ('mail','live','deleted','delete_probe'),
   ('mail','live','delivered','delivered'),
   ('mail','none','live','reply'),
