@@ -69,7 +69,7 @@ stateDiagram-v2
 | M8 | recipient | removed from N and under it | `mill remove mail:N D` | none | `mail_to` rows deleted |
 | M9 | live | deleted | none | `deleted` stamped | gap, as in 0.7.19 |
 
-Card 1022 also allows mail edges for delivery and answers (`delivered`, `woken`, `answered`) in `transition_edge`. They are `transition` rows about a letter, not new `mail_to` states, and are not drawn here.
+Card 1022 also allows mail edges for delivery and answers (`delivered`, `woken`, `answered`, and the `size_limit` and `orphan_refuse` refusals) in `transition_edge`. They are `transition` rows about a letter, not new `mail_to` states, and are not drawn here.
 
 Changes from 0.7.19:
 
@@ -197,7 +197,7 @@ stateDiagram-v2
 
 Every focus or move write first locks the desk's seat row (`SELECT ... FROM seat WHERE desk_id = D FOR UPDATE`), then inserts the row, then sets `seat.doing_id` when the row is a focus row.
 
-Card 1022 records these as `doing` transition reasons: `connect`, `disconnect`, `clear`. Card 1454 dropped the others the card listed (`join`, `reset_seat`, `doing_put`, `doing_newer`, `doing_wait`, `finish_reply`, `finish_pass`, `finish_drop`).
+Card 1022 records these as `doing` transition reasons: `join`, `connect`, `disconnect`, `reset_seat`, `doing_put`, `doing_newer`, `doing_wait`, `finish_reply`, `finish_pass`, `finish_drop`, `clear`.
 
 Changes from 0.7.19:
 
@@ -245,7 +245,7 @@ Not transitions:
 
 - `match` writes no `tw_*` row; it only wakes the desk.
 - `overflow` and `retry` are metrics (`doing.task.buffer_overflow_n`, `doing.task.retry_give_up_n` scores), never a transition.
-- `tw_stale` (Tsk6) and `clear` on a task (Tsk7) are allowed edges in `transition_edge`, but nothing writes them yet (parked). The `wait_cycle` edge (Tsk8) was dropped by card 1454.
+- `tw_stale` (Tsk6), `clear` on a task (Tsk7) and `wait_cycle` (Tsk8) are allowed edges in `transition_edge`, but nothing writes them yet (parked).
 
 Cap: a desk may have at most 8 live task rows (act `task` with no `finished`, `failed`, `stale` or `cleared` transition; `TASK_CAP`). A `start` that would be the 9th replies `ok: false`, `code: cap`, and writes nothing: no row, no transition, no wake. The count is read `FOR SHARE` under the seat row lock `mill_doing_task` takes, so two concurrent starts cannot both pass it (#360). Finished and failed runs do not count.
 
