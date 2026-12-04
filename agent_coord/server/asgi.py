@@ -912,15 +912,31 @@ def make_asgi_app(
                 except Exception:
                     await asyncio.sleep(PUSH_EXPIRE_EVERY_S)
 
+        async def _room_turns() -> None:
+            # Card 1224: end each lapsed room turn once and ring its opener once.
+            from agent_coord.server.room_turn import SWEEP_EVERY_S, run_sweep
+
+            loop = asyncio.get_running_loop()
+            while True:
+                try:
+                    await asyncio.sleep(SWEEP_EVERY_S)
+                    await loop.run_in_executor(None, run_sweep)
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    await asyncio.sleep(SWEEP_EVERY_S)
+
         ping_task = asyncio.create_task(_ping())
         score_task = asyncio.create_task(_score())
         expire_task = asyncio.create_task(_push_expire())
+        turn_task = asyncio.create_task(_room_turns())
         warm_task = asyncio.create_task(_warm_paths())
         yield
         warm_task.cancel()
         ping_task.cancel()
         score_task.cancel()
         expire_task.cancel()
+        turn_task.cancel()
 
     _http = ["GET", "POST", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS"]
 

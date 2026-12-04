@@ -286,6 +286,8 @@ def _apply_1022_after_080(cn) -> None:
     migrate.apply_history_1133(cn)
     migrate._ensure_mail_read_stamp(cn)  # card 1276 (ensure runs it earlier; append after the 1133 stamps)
     migrate._ensure_label_updated(cn)  # card 1153 (ensure runs it before apply_080; 0.8.0 keeps the column)
+    migrate._ensure_mail_to_asked(cn)  # #818 D1
+    migrate._ensure_mail_to_turn(cn)  # card 1224 (the room turn lease; ensure runs it after asked)
     migrate.apply_1163(cn)
     migrate._ensure_name_type_idx(cn)  # card 1234
     migrate.apply_1200(cn)
@@ -303,8 +305,9 @@ ADDED = {"desk_key", "act", "peer_id", "doing_id", "focus_label_id", "trashed",
          "meta", "body_updated", "body_updater_id"}  # card 1133 (a plain-text card body stays as it is)
 DROPPED = {"evidence", "weight", "n"}
 # Added on one table only, where the name is common elsewhere: label.updated (card 1153),
-# mail.read_stamp (card 1276). Old rows keep NULL; the row compare ignores the new column.
-ADDED_IN = {"label": {"updated"}, "mail": {"read_stamp"}}
+# mail.read_stamp (card 1276), mail_to.turn_until and turn_end (card 1224).
+# Old rows keep NULL; the row compare ignores the new column.
+ADDED_IN = {"label": {"updated"}, "mail": {"read_stamp"}, "mail_to": {"turn_until", "turn_end"}}
 # A card's status -> the act of its one seeded move row (BETA-CHANGES.md, the act list; claimed by another desk is
 # assign).
 SEED_ACT = {"open": "create", "parked": "park", "claimed": "claim", "shipped": "ship", "done": "done"}

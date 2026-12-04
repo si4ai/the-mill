@@ -115,6 +115,90 @@
  *                fail L06)
  */
 
+#ifndef ROOM
+#define ROOM 0
+#endif
+#if ROOM
+/*
+ * ROOM (card 1464 B, card 1224): one room letter from the opener to a named desk D, copied to
+ * a desk C. The model is the ring decision of the code in this repo's rooms build:
+ *   agent_coord/server/api/mill/rpc.py _copy_desks, _h_send (room_only)  a copy is mail_to.asked 0
+ *   agent_coord/server/mail_push.py push_mail, wake_reason_for_dest      room_only dests get reason room
+ *   agent_coord/server/push.py emit                                      reason room never POSTs; an
+ *                                                                        addressed one POSTs under the lease
+ *   agent_coord/server/push.py unread_mail_frames (_drop_copies)         an unread copy never re-rings
+ *   agent_coord/server/wake.py _hold_or_take, lease_done                 a letter that lands while D runs is
+ *                                                                        held; wake-done sends one trailing POST
+ *   agent_coord/server/room_turn.py sweep                                a lapsed turn ends once and rings the
+ *                                                                        opener once
+ * Properties (ltl): no_copy_ring (a copy is never rung), one_ring (D is woken once for the letter,
+ * even when it was mid-run), named_woken (D is always woken, liveness), opener_once (a lapsed turn
+ * rings the opener once).
+ * Mutations (each must fail its property): MUT_COPY_RINGS, MUT_UNREAD_COPY, MUT_TRAIL_TWICE,
+ * MUT_DROP_HELD, MUT_EXPIRE_TWICE.
+ */
+byte ring_d, ring_c, ring_o;
+bool run_d, held_d, sent_l, lapsed, turn_live;
+
+proctype Emitter() {                          /* the letter lands (send; emit per dest) */
+  atomic {
+    if
+    :: run_d -> held_d = true                        /* _hold_or_take: a live lease holds it back */
+    :: else -> ring_d++; run_d = true                /* addressed, no lease: one POST, takes the lease */
+    fi;
+#if MUT_COPY_RINGS
+    ring_c++;                                        /* mutation: a copy POSTs as if named */
+#endif
+    sent_l = true;
+    turn_live = true                                 /* room_turn.start: D's lease on the letter */
+  }
+}
+
+proctype RunD() {                             /* D's run ends: mill wake-done */
+  do
+  :: atomic { run_d && sent_l ->
+       run_d = false;
+       if
+       :: held_d ->
+            held_d = false;
+#if MUT_DROP_HELD
+            skip                                     /* mutation: wake-done sends no trailing POST */
+#else
+            ring_d++; run_d = true;                  /* _send_trailing: the one follow-up ring */
+#if MUT_TRAIL_TWICE
+            ring_d++                                 /* mutation: two follow-ups */
+#endif
+#endif
+       :: else -> skip
+       fi;
+#if MUT_UNREAD_COPY
+       ring_c++                                      /* mutation: ring-on-leave counts the unread copy */
+#endif
+     }
+  :: !run_d && !held_d && sent_l -> break
+  od
+}
+
+proctype Clock() {                            /* room_turn.sweep: the lease lapses once */
+  atomic { sent_l && turn_live -> turn_live = false; lapsed = true; ring_o++ };   /* the ending UPDATE wins once */
+#if MUT_EXPIRE_TWICE
+  atomic { lapsed -> ring_o++ }                      /* mutation: a second sweep rings again */
+#endif
+}
+
+init {                                               /* D is mid-run when the letter lands, or idle */
+  atomic {
+    if :: run_d = true :: run_d = false fi;
+    run Emitter(); run RunD(); run Clock()
+  }
+}
+
+ltl no_copy_ring { [] (ring_c == 0) }
+ltl one_ring { [] (ring_d <= 1) }
+ltl named_woken { <> (ring_d == 1) }
+ltl opener_once { [] (ring_o <= 1) }
+
+#else
 #ifndef LIVE
 #define LIVE 0
 #endif
@@ -1186,3 +1270,5 @@ ltl all_handled { <> (dlv == ALL && (!UNREAD || (opened & MAILMASK) == MAILMASK)
 ltl no_dup_done { [] (!dup_done) }
 
 #endif /* LIVE */
+
+#endif /* ROOM */
