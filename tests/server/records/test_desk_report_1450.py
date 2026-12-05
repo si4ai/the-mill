@@ -211,7 +211,9 @@ def test_the_cli_and_the_endpoint_answer_alike(s, wall):
     code, api = _get(wall, f"/api/v1/desk-report?desks={s.a}&cards=1")
     assert code == 200, api
     for body in (cli, api):
+        # Both ends come from the clock at call time, so a second can pass between the two calls.
         body.pop("until")
+        body.pop("since")
     assert cli == api
     row = _row(api, s.a)
     assert row["live"]["running_runs"] == 1 and row["live"]["reach"] in ("connect", "wake", "offline")
