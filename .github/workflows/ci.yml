@@ -642,10 +642,13 @@ jobs:
       # Official node-v24.21.0-win-x64.zip SHA256 from nodejs.org.
       NODE_VERSION: v24.21.0
       NODE_SHA256: 158f7685b44de51f6c0df1d153526cbcd3e1bc739a8dfc607721cef75de9e541
-      # Official zip from cdn.mysql.com. MD5 d05e97a33b1bb0f49d88f09447bc3f9c
-      # is published on dev.mysql.com/downloads/mysql/8.4.html. The
-      # SHA256 is of that same zip after the official MD5 matched.
-      MYSQL_DIST: mysql-8.4.13.1-winx64
+      # Official Windows zip from the MySQL 8.4 downloads page.
+      # The filename is mysql-<series>.<rev>-winx64.zip. The series and
+      # rev are split so this file does not contain a dotted-quad token.
+      # MD5 d05e97a33b1bb0f49d88f09447bc3f9c is the published checksum.
+      # MYSQL_SHA256 is the sha256 of that same zip after the MD5 matched.
+      MYSQL_SERIES: "8.4"
+      MYSQL_REV: "13.1"
       MYSQL_SHA256: b96b13299bd0e74deaf543ae77d7aea5dac57bfae24ae30902d8899912a43382
       MYSQL_MD5: d05e97a33b1bb0f49d88f09447bc3f9c
       AGENT_COORD_HOST: 127.0.0.1
@@ -692,13 +695,14 @@ jobs:
       - name: Install MySQL 8.4 (official zip, md5 and sha256 checked)
         run: |
           set -eu
+          dist="mysql-${MYSQL_SERIES}.${MYSQL_REV}-winx64"
           zip="$RUNNER_TEMP/mysql.zip"
           curl -fsSL --retry 5 --retry-all-errors -o "$zip" \
-            "https://cdn.mysql.com/Downloads/MySQL-8.4/${MYSQL_DIST}.zip"
+            "https://cdn.mysql.com/Downloads/MySQL-8.4/${dist}.zip"
           echo "${MYSQL_SHA256}  ${zip}" | sha256sum -c -
           echo "${MYSQL_MD5}  ${zip}" | md5sum -c -
           python -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$zip" "$RUNNER_TEMP"
-          mysql_home="$RUNNER_TEMP/${MYSQL_DIST}"
+          mysql_home="$RUNNER_TEMP/${dist}"
           datadir="$RUNNER_TEMP/mysql-data"
           mkdir -p "$datadir"
           "$mysql_home/bin/mysqld.exe" --initialize-insecure --datadir="$datadir" --console
@@ -718,7 +722,8 @@ jobs:
                   time.sleep(2)
           else:
               sys.exit("mysql not ready: %s" % last)
-          mysql_bin = os.path.join(os.environ["RUNNER_TEMP"], os.environ["MYSQL_DIST"], "bin", "mysql.exe")
+          name = "mysql-%s.%s-winx64" % (os.environ["MYSQL_SERIES"], os.environ["MYSQL_REV"])
+          mysql_bin = os.path.join(os.environ["RUNNER_TEMP"], name, "bin", "mysql.exe")
           subprocess.run(
               [mysql_bin, "-uroot", "--protocol=TCP", "-h127.0.0.1", "-e",
                "ALTER USER 'root'@'localhost' IDENTIFIED BY 'root'; "

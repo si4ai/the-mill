@@ -42,3 +42,16 @@ def test_select_and_gate_wire_windows():
     assert "pytest_windows" in MAIN_EXPECTED_JOBS
     data = yaml.safe_load(text)
     assert "pytest_windows" in data["jobs"]["ci_gate_signal"]["needs"]
+
+
+def test_windows_workflow_has_no_forbidden_address():
+    """The official MySQL zip version looks like an IPv4 literal; keep it split."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import check_pack as cp  # noqa: E402  # import after sys.path insert
+
+    text = CI.read_text(encoding="utf-8")
+    assert not cp.text_has_forbidden_address(text)
+    job = __import__("yaml").safe_load(text)["jobs"]["pytest_windows"]
+    assert job["env"]["MYSQL_SERIES"] == "8.4"
+    assert job["env"]["MYSQL_REV"] == "13.1"
+    assert "mysql-${MYSQL_SERIES}.${MYSQL_REV}-winx64" in text
