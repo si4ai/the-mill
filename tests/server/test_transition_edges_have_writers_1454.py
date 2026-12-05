@@ -200,6 +200,8 @@ def test_every_site_with_a_variable_state_or_reason_is_declared():
         "server/todo_activity.py": 1,
         "server/wake_lease.py": 1,
         "server/sql/sp_cmd.sql": 1,
+        "server/sql/sp_hold.sql": 1,
+        "server/sql/sp_push.sql": 1,
     }
     got: dict[str, int] = {}
     for site in unresolved:
@@ -229,11 +231,10 @@ def test_dropped_edges_are_not_allowed_and_not_seeded():
 
 
 def test_every_state_a_wake_row_can_hold_has_a_taken_edge():
-    """The direct `INSERT INTO transition ... SELECT state, 'taken'` sites skip mill_transition_put's check.
-
-    This is the check they skip: each state a wake row can hold when the desk takes it must be an
-    allowed from-state for `taken` / `wake_deliver`. A row in retry_armed was written before
-    card 1454 without that edge (found by a real retry, tests/server/test_retry_armed_taken_1454.py).
+    """Each state a wake row can hold when the desk takes it must be an allowed from-state
+    for `taken` / `wake_deliver`. mill_push_take, cmd_push_sent and mill_mail_delete now
+    CALL mill_transition_put, so a missing from-state is refused. A row in retry_armed
+    was written before card 1454 without that edge (tests/server/test_retry_armed_taken_1454.py).
     """
     held = {"queued", "sent", "missed", "error", "retry_armed"}  # push.put outcomes, mark outcomes, _record_wake_retry
     literal_sets: set[str] = set()

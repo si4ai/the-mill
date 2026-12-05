@@ -71,7 +71,32 @@ def run_pair(args: Any) -> int:
     return 0
 
 
+def _stdout_is_terminal() -> bool:
+    """True when stdout would show the session secret on a screen, or we cannot tell."""
+    try:
+        return bool(sys.stdout.isatty())
+    except Exception:
+        return True
+
+
+def _write_exports(sock_path: str, secret: str) -> None:
+    """Deliver eval lines on the stdout file descriptor (a pipe), not through print()."""
+    lines = "export %s=%s\nexport %s=%s\n" % (
+        sock.ENV_SOCK,
+        shlex.quote(sock_path),
+        sock.ENV_SESSION,
+        shlex.quote(secret),
+    )
+    os.write(sys.stdout.fileno(), lines.encode())
+
+
 def _redeem(code: str) -> int:
+    # Refuse a terminal first so the pass is not spent and the secret is not shown.
+    if _stdout_is_terminal():
+        return _fail(
+            "pair: redeem writes export lines for eval; stdout is a terminal",
+            'eval "$(mill pair --redeem CODE)"',
+        )
     desk = code.rsplit("-", 1)[0] if "-" in code else ""
     if not desk:
         return _fail(sock.ERR_CODE)
@@ -81,13 +106,13 @@ def _redeem(code: str) -> int:
         except (OSError, ValueError):
             continue
         if reply.get("ok"):
-            # Shell lines for eval: the session secret goes to this shell's environment,
-            # never to a command line.
-            print("export %s=%s" % (sock.ENV_SOCK, shlex.quote(str(path))))
-            print("export %s=%s" % (sock.ENV_SESSION, shlex.quote(str(reply["secret"]))))
+            # The session secret goes to this shell's environment through eval on a
+            # pipe, never to a terminal or a command line.
+            _write_exports(str(path), str(reply["secret"]))
             print(
                 "# mill: this shell is session %s of desk %s%s"
                 % (reply.get("name"), reply.get("desk"), (" (%s)" % reply["label"]) if reply.get("label") else ""),
+                file=sys.stderr,
                 flush=True,
             )
             return 0
