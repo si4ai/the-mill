@@ -126,3 +126,5 @@ changelog
 contract
 planned
 sorting
+america
+angeles
