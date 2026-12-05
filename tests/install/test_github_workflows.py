@@ -14,6 +14,7 @@ import textwrap
 from pathlib import Path
 
 import pytest
+import yaml
 
 from tests.shared_github import SHARED_PIN
 
@@ -257,7 +258,8 @@ def _perm_block(text: str) -> dict[str, str]:
 
 def test_permissions_are_minimal() -> None:
     """Top level read-only (release: none); id-token: write only in publish_pypi."""
-    allowed_write = {("release.yml", "publish_pypi"): {"id-token": "write"},
+    allowed_write = {("release.yml", "ci"): {"contents": "read", "actions": "read", "checks": "write"},
+                     ("release.yml", "publish_pypi"): {"id-token": "write"},
                      ("codeql.yml", "analyze"): {"contents": "read", "security-events": "write"},
                      ("pr_text.yml", "pr_text"): {"contents": "read", "issues": "read", "pull-requests": "read"},
                      ("validator.yml", "validator_pass"): {"contents": "read", "pull-requests": "read", "statuses": "read"},
@@ -284,6 +286,111 @@ def test_permissions_are_minimal() -> None:
         if p.name != "release.yml":
             assert "id-token" not in text, p.name
     assert _code(WF / "release.yml").count("id-token: write") == 1
+
+_PERM_RANK = {"none": 0, "read": 1, "write": 2}
+
+
+def _declared_permissions(workflow: dict, job: dict) -> dict[str, str]:
+    """Job-level permissions if set, else the workflow top-level mapping."""
+    raw = job.get("permissions", workflow.get("permissions", {}))
+    if raw in (None, {}):
+        return {}
+    if raw == "read-all":
+        return {"*": "read"}
+    if raw == "write-all":
+        return {"*": "write"}
+    if not isinstance(raw, dict):
+        return {"<scalar>": str(raw)}
+    return {str(k): str(v) for k, v in raw.items()}
+
+
+def _permission_shortfalls(granted: dict[str, str], requested: dict[str, str]) -> list[str]:
+    """Scopes the caller does not grant at the level a nested job requests.
+
+    write covers read. A missing scope is none. A top-level * grant (read-all
+    or write-all) covers every scope at that level.
+    """
+    miss: list[str] = []
+    star = granted.get("*", "none")
+    for scope, level in requested.items():
+        if scope == "*":
+            have = star
+        else:
+            have = granted.get(scope, star)
+        if _PERM_RANK.get(have, 0) < _PERM_RANK.get(level, 99):
+            miss.append(f"{scope}: {level} (have {have})")
+    return miss
+
+
+def _reusable_permission_shortfalls(caller_wf: dict, called_wf: dict, caller_job: dict) -> list[str]:
+    """One line per nested job whose requested permissions exceed the caller."""
+    granted = _declared_permissions(caller_wf, caller_job)
+    out: list[str] = []
+    for name, job in (called_wf.get("jobs") or {}).items():
+        if not isinstance(job, dict):
+            continue
+        miss = _permission_shortfalls(granted, _declared_permissions(called_wf, job))
+        if miss:
+            out.append(f"{name}: {', '.join(miss)}")
+    return out
+
+
+def test_reusable_caller_grants_called_job_permissions() -> None:
+    """A reusable-workflow caller cannot raise permissions, so each nested
+    job's request must already be granted by the caller. A short grant fails
+    the calling workflow at startup (release.yml calling ci.yml)."""
+    short: list[str] = []
+    for p in _workflows():
+        data = yaml.safe_load(p.read_text(encoding="utf-8"))
+        jobs = data.get("jobs") or {}
+        for name, job in jobs.items():
+            if not isinstance(job, dict):
+                continue
+            uses = job.get("uses") or ""
+            if not isinstance(uses, str) or not uses.startswith("./"):
+                continue
+            path = uses[2:].split("@", 1)[0]
+            called = yaml.safe_load((ROOT / path).read_text(encoding="utf-8"))
+            miss = _reusable_permission_shortfalls(data, called, job)
+            if miss:
+                short.append(f"{p.name} job {name} -> {uses}: " + "; ".join(miss))
+    assert not short, short
+
+
+def test_reusable_caller_permissions_detect_a_shortfall() -> None:
+    """The check fails on the short grant that blocked the v* tag release."""
+    caller = {
+        "permissions": {},
+        "jobs": {
+            "ci": {
+                "permissions": {"contents": "read"},
+                "uses": "./ci.yml",
+            }
+        },
+    }
+    called = {
+        "permissions": {"contents": "read"},
+        "jobs": {
+            "build_pack": {"runs-on": "ubuntu-24.04"},
+            "ci_gate_signal": {
+                "permissions": {
+                    "contents": "read",
+                    "actions": "read",
+                    "checks": "write",
+                }
+            },
+        },
+    }
+    miss = _reusable_permission_shortfalls(caller, called, caller["jobs"]["ci"])
+    assert miss and any("ci_gate_signal" in line and "checks: write" in line for line in miss), miss
+    caller["jobs"]["ci"]["permissions"] = {
+        "contents": "read",
+        "actions": "read",
+        "checks": "write",
+    }
+    assert _reusable_permission_shortfalls(caller, called, caller["jobs"]["ci"]) == []
+
+
 
 def test_pack_rebuilds_byte_identical_in_ci_and_release() -> None:
     """F78: CI and release verify rebuild the commit and compare sha256 with dist/."""
@@ -370,7 +477,7 @@ def test_check_pack_scans_every_commit_on_pull_request() -> None:
 
 def test_validator_pass_runs_in_the_queue_outside_ci() -> None:
     """#810 (F110): validator_pass runs on merge_group and pull_request, in its
-    own workflow (release.yml calls ci.yml with contents read only)."""
+    own workflow, not in ci.yml."""
     code = _code(WF / "validator.yml")
     on = _on_block(code)
     assert re.search(r"^  merge_group:", on, re.M) and re.search(r"^  pull_request:", on, re.M), on

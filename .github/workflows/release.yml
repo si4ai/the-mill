@@ -21,6 +21,8 @@ jobs:
   ci:
     permissions:
       contents: read
+      actions: read
+      checks: write
     uses: ./.github/workflows/ci.yml
     # The private-name list for check_pack (#339); not a credential.
     secrets:
