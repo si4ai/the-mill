@@ -45,7 +45,7 @@ Upcoming changes are our current plan, not a promise; they can change or move at
   commit, so a pr_text run cancelled by a title or body edit no longer fails
   the gate when the run that replaced it passed. A newest run that failed or
   was cancelled still fails it, and a rate limit still fails red.
-- CI pins repo-context-optimizer 0.2.1 (hash-locked). pytest jobs install
+- CI pins repo-context-optimizer 0.2.2 (hash-locked). pytest jobs install
   the wheel; the report job uses `rco tests`, `rco merge-check` and
   `rco map --preload` in place of the 0.1.7 command names.
 - cards 1291 and 1305: the rco report tests pin the contract report
