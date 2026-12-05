@@ -11,6 +11,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "tools" / "docs_only.py"
+# A tab and a newline in a path exercise the NUL-separated diff; Windows cannot create
+# such a file, so there the same check runs with a space and a dot-separated name.
+WEIRD_NAME = "docs/space and.tab and newline.md" if os.name == "nt" else "docs/space and\ttab\nand newline.md"
 
 
 def git(repo: Path, *args: str) -> str:
@@ -58,7 +61,7 @@ def pr(base: str, head: str) -> dict:
 @pytest.mark.parametrize("path,skip", [
     ("README.md", True), ("CHANGELOG.md", True), ("LICENSE", True),
     ("docs/dev/guide.md", True), (".github/guide.md", True),
-    ("docs/space and\ttab\nand newline.md", True),
+    (WEIRD_NAME, True),
     ("docs/protocol/route-template.py", False),
     ("docs/protocol/hint-handler/examples/stub_handler.py", False),
     ("docs/protocol/hint-handler/tools/hint_handler/main.py", False),

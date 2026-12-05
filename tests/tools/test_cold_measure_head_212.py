@@ -4,11 +4,14 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+# venv.EnvBuilder puts the interpreter in Scripts on Windows, bin elsewhere.
+VENV_BIN = "Scripts" if os.name == "nt" else "bin"
 
 
 def _mod():
@@ -201,7 +204,7 @@ def test_build_and_install_pip_target_env_and_kit_survive(tmp_path: Path, monkey
     whl.write_bytes(b"wheel")
 
     def fake_create(self, path):  # noqa: ANN001
-        b = Path(path) / "bin"
+        b = Path(path) / VENV_BIN
         b.mkdir(parents=True)
         py = b / "python"
         py.write_text("#!/bin/sh\n", encoding="utf-8")
@@ -222,7 +225,7 @@ def test_build_and_install_pip_target_env_and_kit_survive(tmp_path: Path, monkey
     force = [s for s in seen if "--force-reinstall" in s[0]]
     assert force, seen
     cmd, env, cwd = force[-1]
-    assert cmd[0] == str(out / "venv" / "bin" / "python"), cmd[0]
+    assert cmd[0] == str(out / "venv" / VENV_BIN / "python"), cmd[0]
     assert env is not None and "PYTHONPATH" not in env
     assert cwd == str(out)
 
@@ -230,7 +233,7 @@ def test_build_and_install_pip_target_env_and_kit_survive(tmp_path: Path, monkey
 def test_refuse_recreate_when_venv_symlink_to_live(tmp_path: Path, monkeypatch) -> None:
     mod = _mod()
     live = tmp_path / "live"
-    live_bin = live / "bin"
+    live_bin = live / VENV_BIN
     live_bin.mkdir(parents=True)
     mill = live_bin / "mill"
     mill.write_text("#!/bin/sh\n", encoding="utf-8")
@@ -256,8 +259,8 @@ def test_recreate_unlinks_nonlive_venv_symlink_and_uses_out_python(tmp_path: Pat
     out.mkdir()
     (out / "JOIN.md").write_text("keep-me\n", encoding="utf-8")
     target = tmp_path / "other-venv"
-    (target / "bin").mkdir(parents=True)
-    (target / "bin" / "python").write_text("#!/bin/sh\n", encoding="utf-8")
+    (target / VENV_BIN).mkdir(parents=True)
+    (target / VENV_BIN / "python").write_text("#!/bin/sh\n", encoding="utf-8")
     (out / "venv").symlink_to(target)
     dist = head / "dist"
     dist.mkdir()
@@ -265,7 +268,7 @@ def test_recreate_unlinks_nonlive_venv_symlink_and_uses_out_python(tmp_path: Pat
     whl.write_bytes(b"wheel")
 
     def fake_create(self, path):  # noqa: ANN001
-        b = Path(path) / "bin"
+        b = Path(path) / VENV_BIN
         b.mkdir(parents=True)
         py = b / "python"
         py.write_text("#!/bin/sh\n", encoding="utf-8")
@@ -289,7 +292,7 @@ def test_recreate_unlinks_nonlive_venv_symlink_and_uses_out_python(tmp_path: Pat
     force = [s for s in seen if "--force-reinstall" in s[0]]
     assert force, seen
     cmd, env, cwd = force[-1]
-    assert cmd[0] == str(out / "venv" / "bin" / "python"), cmd[0]
+    assert cmd[0] == str(out / "venv" / VENV_BIN / "python"), cmd[0]
     assert env is not None and "PYTHONPATH" not in env
     assert cwd == str(out)
 
@@ -302,15 +305,15 @@ def test_recreate_rmtree_existing_venv_kit_survives(tmp_path: Path, monkeypatch)
     out.mkdir()
     (out / "JOIN.md").write_text("keep-me\n", encoding="utf-8")
     old = out / "venv"
-    (old / "bin").mkdir(parents=True)
-    (old / "bin" / "python").write_text("#!/bin/sh\nold\n", encoding="utf-8")
+    (old / VENV_BIN).mkdir(parents=True)
+    (old / VENV_BIN / "python").write_text("#!/bin/sh\nold\n", encoding="utf-8")
     dist = head / "dist"
     dist.mkdir()
     whl = dist / "the_mill-0.0.0-py3-none-any.whl"
     whl.write_bytes(b"wheel")
 
     def fake_create(self, path):  # noqa: ANN001
-        b = Path(path) / "bin"
+        b = Path(path) / VENV_BIN
         b.mkdir(parents=True)
         py = b / "python"
         py.write_text("#!/bin/sh\n", encoding="utf-8")
@@ -327,8 +330,8 @@ def test_recreate_rmtree_existing_venv_kit_survives(tmp_path: Path, monkeypatch)
     got = mod.build_and_install(head, out, recreate=True)
     assert got == whl
     assert (out / "JOIN.md").read_text(encoding="utf-8") == "keep-me\n"
-    assert (out / "venv" / "bin" / "python").is_file()
+    assert (out / "venv" / VENV_BIN / "python").is_file()
     force = [s for s in seen if "--force-reinstall" in s[0]]
     assert force, seen
     cmd = force[-1][0]
-    assert cmd[0] == str(out / "venv" / "bin" / "python"), cmd[0]
+    assert cmd[0] == str(out / "venv" / VENV_BIN / "python"), cmd[0]

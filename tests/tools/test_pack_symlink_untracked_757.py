@@ -205,7 +205,7 @@ def test_real_build_symlink_and_untracked_fail_check_pack(tmp_path):
     def seed_clone(dest: Path) -> Path:
         dest.parent.mkdir(parents=True, exist_ok=True)
         subprocess.check_call(
-            ["git", "clone", "-q", "--local", str(ROOT), str(dest)],
+            ["git", "clone", "-q", "--local", "--no-hardlinks", str(ROOT), str(dest)],
         )
         _git(dest, "config", "user.email", "builder@users.noreply.github.com")
         _git(dest, "config", "user.name", "builder")
@@ -271,7 +271,7 @@ def test_untracked_root_setup_cfg_fails_check_pack(tmp_path):
         return subprocess.run(args, cwd=cwd, capture_output=True, text=True, env=base, check=False)
 
     dest = tmp_path / "rootcfg"
-    subprocess.check_call(["git", "clone", "-q", "--local", str(ROOT), str(dest)])
+    subprocess.check_call(["git", "clone", "-q", "--local", "--no-hardlinks", str(ROOT), str(dest)])
     _git(dest, "config", "user.email", "builder@users.noreply.github.com")
     _git(dest, "config", "user.name", "builder")
     _git(dest, "config", "core.hooksPath", "/dev/null")
