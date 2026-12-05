@@ -29,6 +29,7 @@ COMMANDS = frozenset(
         "mark",
         "inbox",
         "rooms",
+        "report",
         "hold",
         "drop",
         "attach",
@@ -471,6 +472,22 @@ def body_from_args(args: Any) -> dict[str, Any]:
             if body.get("history"):
                 raise CoordError("connected: --limit is for the live list, not --history")
             body["connected_limit"] = int(raw_limit)
+    # Card 1450: mill report desk. The office keeps no project for it; --who is the desks list.
+    if command == "report":
+        body.pop("project", None)
+        body["kind"] = str(getattr(args, "what", "") or "")
+        body.pop("desk", None)
+        for key, wire in (("window", "window"), ("who", "desks")):
+            val = str(getattr(args, key, "") or "").strip()
+            if val:
+                body[wire] = val
+        if bool(getattr(args, "cards", False)):
+            body["cards"] = True
+        limit = getattr(args, "card_limit", None)
+        if limit is not None:
+            if not getattr(args, "cards", False):
+                raise CoordError("report: --card-limit goes with --cards")
+            body["card_limit"] = int(limit)
     if command in ("hold", "drop"):
         from agent_coord.helpers.bounds import resource_name
 

@@ -492,6 +492,15 @@ connected label_any
 connected office
 connected yes
 connected sender_desk
+report (command)
+report what
+report who
+report window
+report cards
+report card_limit
+report office
+report yes
+report sender_desk
 attach (command)
 attach project
 attach type_a

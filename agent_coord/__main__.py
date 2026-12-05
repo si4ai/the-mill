@@ -1646,6 +1646,18 @@ def _build_parser() -> MillArgumentParser:
     )
     _label_flags(se, read=True)
 
+    rep = sub.add_parser(
+        "report",
+        help="mill report desk [--who DESK,DESK] [--window 1d|7d|30d] [--cards]: how each desk works its cards "
+        "(passed, still claimed, claim-to-pass minutes, ETA hit rate, passed back, tw run ends and failed kinds)",
+    )
+    rep.add_argument("what", choices=["desk"], help="the report: desk (one row per desk)")
+    rep.add_argument("--who", default="", metavar="DESK[,DESK]", help="only these desks (default: every desk with activity)")
+    rep.add_argument("--window", choices=["1d", "7d", "30d"], default="", help="the last 1, 7 or 30 days (default 7d)")
+    rep.add_argument("--cards", action="store_true", help="list each desk's cards under it")
+    rep.add_argument("--card-limit", type=int, default=None, dest="card_limit", metavar="N",
+                     help="with --cards: at most N cards a desk, newest first (1-200, default 50)")
+
     att = sub.add_parser(
         "attach",
         help="put child under parent (hidden plan name). type_a/id_a parent, type_b/id_b child. --tree if on two plans",
