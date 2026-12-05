@@ -57,6 +57,10 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 - ci_gate: read only the gate's own event wave
 - ci: pin repo-context-optimizer 0.2.2
 - card 1224: hub-room section in skill.md
+- client: atomic file writes retry a refused rename on Windows
+- tests: wall and non-wall suites pass on the Windows runner, with no skips
+- ci: check_pack allows the ordinary words america, angeles and command at a mid-line start
+- ci: pin filelock 4.3.0 so pip-audit on the lock is clean
 
 ## Last changes
 
