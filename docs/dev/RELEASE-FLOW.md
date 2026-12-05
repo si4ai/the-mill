@@ -135,3 +135,11 @@ page is the mill path on top of those rules.
   job. The fix is fewer API calls.
 - Seat invites for mill desks use the project roster (`the-mill`), not
   the Office roster.
+- Any merge into `main`, whether a release-branch fold or anything
+  else, runs the Windows test job (when the repo has one) and the
+  Validator pass. A Windows failure blocks that merge. Card PRs and
+  merge-queue runs into `release/**` skip Windows. This repo does not
+  yet have a Windows job.
+- Prefer landing PRs, Dependabot included, through the release-branch
+  fold rather than straight into `main`. This is a preference, not a
+  `dependabot.yml` rule.
