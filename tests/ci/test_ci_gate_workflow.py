@@ -15,9 +15,12 @@ import ci.ci_gate as gate  # noqa: E402  # import after sys.path insert
 from ci.ci_gate import (  # noqa: E402  # import after sys.path insert
     EXPECTED,
     MAIN_EXPECTED_JOBS,
+    SETTLE_SLEEP_S,
+    SETTLE_TRIES,
     SIGNAL_JOBS,
     evaluate,
     evaluate_once,
+    lagging_unfinished,
     pending,
     targets_main,
 )
@@ -461,3 +464,98 @@ def test_pending_waits_for_missing_windows_on_main():
     jobs = [{"name": "pytest_sql", "status": "completed", "conclusion": "success"}]
     assert "job pytest_windows=missing" in pending("merge_group", runs, jobs, into_main=True)
     assert pending("merge_group", runs, jobs, into_main=False) == []
+
+
+def _merge_group_last_signal_jobs(pytest_no_sql_status, pytest_no_sql_conclusion):
+    runs = [
+        {"name": "ci", "status": "in_progress", "id": 1},
+        {"name": "codeql", "status": "completed", "id": 2},
+        {"name": "validator", "status": "completed", "id": 3},
+    ]
+    jobs = [
+        {"name": "pytest_no_sql", "status": pytest_no_sql_status,
+         "conclusion": pytest_no_sql_conclusion, "workflow": "ci"},
+        {"name": "pytest_sql", "status": "completed", "conclusion": "success", "workflow": "ci"},
+        {"name": "ci_gate_signal", "status": "in_progress", "conclusion": "", "workflow": "ci"},
+        {"name": "analyze / analyze (python)", "status": "completed",
+         "conclusion": "success", "workflow": "codeql"},
+        {"name": "validator_pass", "status": "completed", "conclusion": "skipped",
+         "workflow": "validator"},
+    ]
+    return runs, jobs
+
+
+def test_pending_treats_a_job_with_a_conclusion_as_finished():
+    """The jobs API can leave status=in_progress after conclusion is set."""
+    runs, jobs = _merge_group_last_signal_jobs("in_progress", "success")
+    assert pending("merge_group", runs, jobs) == []
+
+
+def test_the_last_signal_completes_the_check_after_a_just_finished_job_settles():
+    """Reproduce the #587 merge-queue stall.
+
+    On the #587 merge_group head 71c053af, pytest_no_sql completed at
+    05:45:05Z and ci_gate_signal started at 05:45:06Z (needs already
+    green). The last signal still printed
+    'waiting: run ci=in_progress; job pytest_no_sql=in_progress' at
+    05:45:09Z, published that as the required check, and exited. No
+    later signal ran, so ci_gate stayed in_progress after every
+    workflow had succeeded.
+    """
+    published = []
+    seen = []
+    slept = []
+
+    def collector(repo, sha, token):
+        seen.append(1)
+        if len(seen) == 1:
+            return _merge_group_last_signal_jobs("in_progress", "")
+        return _merge_group_last_signal_jobs("completed", "success")
+
+    rc = evaluate_once(
+        "si4ai/the-mill",
+        "71c053af",
+        "token",
+        "merge_group",
+        collector=collector,
+        publisher=lambda *a, **k: published.append(a),
+        sleep=slept.append,
+    )
+    assert rc == 0
+    assert len(seen) == 2
+    assert slept == [SETTLE_SLEEP_S]
+    assert published == [("completed", "success", "ci_gate ok")]
+
+
+def test_the_last_signal_gives_up_after_bounded_settle_tries():
+    published = []
+    seen = []
+    slept = []
+
+    def collector(repo, sha, token):
+        seen.append(1)
+        return _merge_group_last_signal_jobs("in_progress", "")
+
+    rc = evaluate_once(
+        "si4ai/the-mill",
+        "71c053af",
+        "token",
+        "merge_group",
+        collector=collector,
+        publisher=lambda *a, **k: published.append(a),
+        sleep=slept.append,
+    )
+    assert rc == 0
+    assert len(seen) == SETTLE_TRIES + 1
+    assert slept == [SETTLE_SLEEP_S] * SETTLE_TRIES
+    assert published[0][0] == "in_progress"
+    assert "job pytest_no_sql=in_progress" in published[0][2]
+
+
+def test_once_does_not_sleep_while_other_jobs_are_still_running():
+    assert not lagging_unfinished(
+        ["run ci=in_progress", "run codeql=in_progress",
+         "job hidden_code_report=in_progress", "job select=in_progress",
+         "job build_pack=in_progress", "job analyze / analyze (python)=in_progress",
+         "job analyze / analyze (actions)=in_progress"]
+    )
