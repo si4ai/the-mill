@@ -41,7 +41,7 @@ console.log(JSON.stringify({
 
 def run(opts: dict | None = None) -> dict:
     out = subprocess.run([NODE, "-e", SCRIPT, "--", str(RD), str(FIXTURE), NOW, json.dumps(opts or {})],
-                         capture_output=True, text=True, check=False, timeout=30)
+                         capture_output=True, text=True, encoding="utf-8", check=False, timeout=30)
     if out.returncode:
         raise AssertionError(out.stderr or out.stdout)
     return json.loads(out.stdout)

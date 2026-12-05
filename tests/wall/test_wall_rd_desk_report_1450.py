@@ -39,7 +39,7 @@ console.log(JSON.stringify({m: m, html: V.deskReport(m), win: V.drWin(m.win)}));
 
 def paint(rep, cards=None, **opts) -> dict:
     arg = json.dumps({"rep": rep, "cards": cards or {}, "opts": opts})
-    out = subprocess.run([NODE, "-e", SCRIPT, "--", str(RD), arg], capture_output=True, text=True, check=True, timeout=30)
+    out = subprocess.run([NODE, "-e", SCRIPT, "--", str(RD), arg], capture_output=True, text=True, encoding="utf-8", check=True, timeout=30)
     return json.loads(out.stdout)
 
 

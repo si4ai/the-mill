@@ -37,7 +37,7 @@ FRESH = {"owner": "builder", "alive": True, "stale": False, "n": 1,
 
 def _node(script: str, *args: str) -> dict:
     env = dict(os.environ, TZ="America/Los_Angeles")
-    out = subprocess.run(["node", "-e", script, *args], capture_output=True, text=True, check=True, env=env).stdout
+    out = subprocess.run(["node", "-e", script, *args], capture_output=True, text=True, encoding="utf-8", check=True, env=env).stdout
     return json.loads(out)
 
 

@@ -83,7 +83,7 @@ console.log(JSON.stringify({
 
 def run() -> dict:
     out = subprocess.run([NODE, "-e", SCRIPT, "--", str(DEFAULT), json.dumps(CARDS), json.dumps(NODES)],
-                         capture_output=True, text=True, check=True, timeout=30)
+                         capture_output=True, text=True, encoding="utf-8", check=True, timeout=30)
     return json.loads(out.stdout)
 
 

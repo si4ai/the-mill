@@ -285,7 +285,7 @@ def _validator(tool: str, script: str, config: str, files: list[Path], extra: li
         )
     engines = _node_engines()
     if engines:
-        have = subprocess.run([node, "--version"], capture_output=True, text=True).stdout.strip()
+        have = subprocess.run([node, "--version"], capture_output=True, text=True, encoding="utf-8").stdout.strip()
         if not _node_in_range(have, engines):
             raise AssertionError(
                 "Node.js " + engines + " is needed for the wall validators (tools/wall-validators"

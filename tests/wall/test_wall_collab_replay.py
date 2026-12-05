@@ -192,7 +192,7 @@ console.log(JSON.stringify({
 
 def run(scope: dict | None = None, count: str = "300", data: dict = OFFICE) -> dict:
     out = subprocess.run([NODE, "-e", SCRIPT, "--", str(RD), json.dumps(data), NOW, json.dumps(scope or {}), str(count)],
-                         capture_output=True, text=True, check=True, timeout=30)
+                         capture_output=True, text=True, encoding="utf-8", check=True, timeout=30)
     return json.loads(out.stdout)
 
 
@@ -503,7 +503,7 @@ console.log(JSON.stringify(cases.map(e => R.stateDesks(Object.assign({peers: []}
 
 
 def state_of(*events):
-    out = subprocess.run([NODE, "-e", STATE_SCRIPT, str(RD), json.dumps(list(events))], capture_output=True, text=True, check=True)
+    out = subprocess.run([NODE, "-e", STATE_SCRIPT, str(RD), json.dumps(list(events))], capture_output=True, text=True, encoding="utf-8", check=True)
     return json.loads(out.stdout)
 
 
@@ -659,7 +659,7 @@ def test_group_mode_merges_by_lane_kind_and_time_and_is_the_default():
 
 
 def _node(script: str) -> dict:
-    out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30)
+    out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, encoding="utf-8", check=True, timeout=30)
     return json.loads(out.stdout)
 
 

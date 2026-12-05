@@ -50,7 +50,7 @@ def _run(rows=ROWS, now=NOW):
         pytest.skip("node not installed")
     out = subprocess.run(
         ["node", "-e", HARNESS, str(DATA), json.dumps(rows), now],
-        capture_output=True, text=True, check=True,
+        capture_output=True, text=True, encoding="utf-8", check=True,
     )
     return json.loads(out.stdout)
 
@@ -130,7 +130,8 @@ PAINT = r"""
 const fs = require('fs');
 global.window = global;
 (0, eval)(fs.readFileSync(process.argv[1], 'utf8'));
-const boot = fs.readFileSync(process.argv[2], 'utf8');
+// A Windows checkout may give boot.js CRLF line ends; the slices below match on \n.
+const boot = fs.readFileSync(process.argv[2], 'utf8').replace(/\r\n/g, '\n');
 function fn(name) {
   const i = boot.indexOf('function ' + name + '(');
   if (i < 0) throw new Error('no ' + name);
@@ -168,7 +169,7 @@ def _paint(*row_sets):
         pytest.skip("node not installed")
     out = subprocess.run(
         ["node", "-e", PAINT, str(DATA), str(BOOT), json.dumps(list(row_sets)), NOW],
-        capture_output=True, text=True, check=True,
+        capture_output=True, text=True, encoding="utf-8", check=True,
     )
     return json.loads(out.stdout)
 
@@ -212,7 +213,7 @@ def _order():
         pytest.skip("node not installed")
     out = subprocess.run(
         ["node", "-e", ORDER_HARNESS, str(DATA), json.dumps(STATIONS), json.dumps(ROSTERS)],
-        capture_output=True, text=True, check=True,
+        capture_output=True, text=True, encoding="utf-8", check=True,
     )
     return json.loads(out.stdout)
 

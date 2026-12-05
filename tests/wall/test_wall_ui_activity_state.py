@@ -35,7 +35,7 @@ def test_pill_paints_only_known_states():
         "activityStatePill({state: null}), activityStatePill({}), activityStatePill(null),"
         "activityStatePill({state: '<b>x</b>'}), activityStatePill({state: 'DELETED'})]));"
     )
-    out = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run([node, "-e", script], capture_output=True, text=True, encoding="utf-8", check=True).stdout
     deleted, sent, none1, none2, none3, junk, upper = json.loads(out)
     assert 'class="act-state st-deleted"' in deleted and ">deleted<" in deleted
     assert 'class="act-state st-sent"' in sent and ">sent<" in sent
@@ -102,7 +102,7 @@ def test_history_diary_paints_events_not_daily_evidence():
         "const diaryMin = presenceRowsForUi({diary: true});\n"
         "console.log(JSON.stringify({diary, chartDaily, chartMin, diaryMin}));"
     )
-    out = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout)
+    out = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
     d = out["diary"]
     assert [r["kind"] for r in d] == ["mail", "todo"]
     assert d[0]["at"] == "2026-10-09T13:23:05" and d[0]["state"] == "sent"

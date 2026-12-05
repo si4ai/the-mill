@@ -64,7 +64,7 @@ def _run(mode: str) -> dict:
     env = dict(os.environ, TZ="America/Los_Angeles")
     out = subprocess.run(
         ["node", "-e", HARNESS, str(SCORE), str(IMPACT), str(FIXTURE), mode, BARE.pattern],
-        capture_output=True, text=True, check=True, env=env,
+        capture_output=True, text=True, encoding="utf-8", check=True, env=env,
     ).stdout
     return json.loads(out)
 
@@ -151,7 +151,7 @@ def _run_raw() -> str:
         "const k=[{kpi:'doing.task.dwell_active_ms',owner:'auditor',value:'10215.394999999999'}];"
         "process.stdout.write(scoreSpendHtml(scoreSpendModel(k,{}),0));"
     )
-    return subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
+    return subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout
 
 
 def test_activity_buckets_today_by_type_and_task_only(sample):
