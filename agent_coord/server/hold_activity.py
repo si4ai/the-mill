@@ -1,39 +1,29 @@
 """Card 981: hold feature transitions + score views (no new schema).
 
-Emits into shared `transition` via mill_transition_put using existing H1-H9
-edges only. Meta carries ids/counts/flags - never resource names, desk names,
+Emits into shared `transition` via mill_transition_put using existing hold edges
+only. Meta carries ids/counts/flags - never resource names, desk names,
 or hosts. hold.blocked ms stays on the PERFORMANCE path (hold_blocked).
 """
 from __future__ import annotations
 
 import statistics
-import threading
 from typing import Any
 
 from agent_coord.server import transition as tr
 from agent_coord.server.transition_enums import ActivityType, Reason, State
 
-_pending_lock = threading.Lock()
-# (desk_id, hold_id) refused and still waiting to acquire
-_pending_wait: set[tuple[int, int]] = set()
 
-KPI_WAIT = "hold.wait_ms"
 KPI_HELD = "hold.held_ms"
 KPI_CONTENTION = "hold.contention_n"
 KPI_FORCE = "hold.force_taken_n"
-KPI_EXPIRED = "hold.expired_n"
 
 SCORE_NAMES = {
-    KPI_WAIT,
     KPI_HELD,
     KPI_CONTENTION,
     KPI_FORCE,
-    KPI_EXPIRED,
-    "hold-wait",
     "hold-held",
     "hold-contention",
     "hold-force-taken",
-    "hold-expired",
     # Card 1267: contention read from hold_refuse transitions (contention_view).
     "hold-same-desk",
     "hold-cross-desk",
@@ -188,72 +178,6 @@ def emit_refuse(
     )
 
 
-def emit_wait_acquire(cn, *, hold_id: int, desk_id: int) -> None:
-    """H8 refused->held / hold_wait_acquire (waiter finally granted)."""
-    hid = int(hold_id)
-    did = int(desk_id)
-    if hid <= 0 or did <= 0:
-        return
-    _safe_put(
-        cn,
-        activity_type=ActivityType.hold,
-        activity_id=hid,
-        from_state=State.refused,
-        to_state=State.held,
-        reason=Reason.hold_wait_acquire,
-        desk_id=did,
-        role="holder",
-        join_key=join_key(hid, did),
-        meta=None,
-    )
-
-
-def emit_expire(cn, *, hold_id: int, desk_id: int) -> None:
-    """H9 held->expired / hold_expire (TTL path; count ready for 1013)."""
-    hid = int(hold_id)
-    did = int(desk_id)
-    if hid <= 0 or did <= 0:
-        return
-    _safe_put(
-        cn,
-        activity_type=ActivityType.hold,
-        activity_id=hid,
-        from_state=State.held,
-        to_state=State.expired,
-        reason=Reason.hold_expire,
-        desk_id=did,
-        role="holder",
-        join_key=join_key(hid, did),
-        meta=None,
-    )
-
-
-
-def note_refused(desk_id: int, hold_id: int) -> None:
-    did, hid = int(desk_id), int(hold_id)
-    if did <= 0 or hid <= 0:
-        return
-    with _pending_lock:
-        _pending_wait.add((did, hid))
-
-
-def take_waited(desk_id: int, hold_id: int) -> bool:
-    """True when this desk had a refuse on hold_id (clears the flag)."""
-    did, hid = int(desk_id), int(hold_id)
-    if did <= 0 or hid <= 0:
-        return False
-    with _pending_lock:
-        if (did, hid) in _pending_wait:
-            _pending_wait.discard((did, hid))
-            return True
-    return False
-
-
-def reset_for_tests() -> None:
-    with _pending_lock:
-        _pending_wait.clear()
-
-
 def desk_id_for(cn, desk: str | None) -> int | None:
     if not desk:
         return None
@@ -314,7 +238,7 @@ def _count(n: int) -> dict[str, Any]:
 
 
 def score_view(cn, desk_id: int | None = None) -> dict[str, Any]:
-    """Median+worst wait/held; contention / force / expired counts.
+    """Median+worst held; contention / force counts.
 
     Empty samples omitted (card 1019). desk_id scopes to that desk's history;
     None is the office rollup.
@@ -327,14 +251,11 @@ def score_view(cn, desk_id: int | None = None) -> dict[str, Any]:
             continue
         by_key.setdefault(jk, []).append(r)
 
-    wait_ms: list[float] = []
     held_ms: list[float] = []
     contention = 0
     force_n = 0
-    expired_n = 0
 
     for jk, events in by_key.items():
-        refuse_at = None
         grant_at = None
         end_at = None
         for e in events:
@@ -342,38 +263,25 @@ def score_view(cn, desk_id: int | None = None) -> dict[str, Any]:
             at = e.get("at")
             if reason == "hold_refuse":
                 contention += 1
-                if refuse_at is None:
-                    refuse_at = at
-            if reason in ("hold_grant", "hold_wait_acquire") and grant_at is None:
+            if reason == "hold_grant" and grant_at is None:
                 grant_at = at
-            if reason == "hold_wait_acquire" and refuse_at is not None:
-                ms = _ms(refuse_at, at)
-                if ms is not None:
-                    wait_ms.append(ms)
-            if reason in ("hold_drop", "hold_force", "hold_expire"):
+            if reason in ("hold_drop", "hold_force"):
                 end_at = at
             if reason == "hold_force":
                 force_n += 1
-            if reason == "hold_expire":
-                expired_n += 1
         if grant_at is not None and end_at is not None:
             ms = _ms(grant_at, end_at)
             if ms is not None:
                 held_ms.append(ms)
 
     out: dict[str, Any] = {"unit": "hold"}
-    w = _summary(wait_ms)
-    if w is not None:
-        out["wait_ms"] = w
     h = _summary(held_ms)
     if h is not None:
         out["held_ms"] = h
-    if contention > 0 or wait_ms or held_ms or force_n or expired_n:
+    if contention > 0 or held_ms or force_n:
         out["contention_n"] = _count(contention)
-    if force_n > 0 or wait_ms or held_ms or contention or expired_n:
+    if force_n > 0 or held_ms or contention:
         out["force_taken_n"] = _count(force_n)
-    if expired_n > 0 or wait_ms or held_ms or contention or force_n:
-        out["expired_n"] = _count(expired_n)
     return out
 
 
@@ -385,16 +293,12 @@ def score_view_for_name(cn, name: str, desk_id: int | None = None) -> dict[str, 
         return {"score": name, **view[part], "top_resources": view["top_resources"]}
     view = score_view(cn, desk_id=desk_id)
     key = {
-        KPI_WAIT: "wait_ms",
-        "hold-wait": "wait_ms",
         KPI_HELD: "held_ms",
         "hold-held": "held_ms",
         KPI_CONTENTION: "contention_n",
         "hold-contention": "contention_n",
         KPI_FORCE: "force_taken_n",
         "hold-force-taken": "force_taken_n",
-        KPI_EXPIRED: "expired_n",
-        "hold-expired": "expired_n",
     }.get(name)
     if not key:
         return {}

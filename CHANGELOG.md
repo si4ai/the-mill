@@ -10,6 +10,53 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 ## New changes
 
+0.8.20 (upcoming)
+
+- the merge-queue check in `ci/test_select.py` runs the suites on the
+  queue merge when the branch tip has moved past the PR head, or when a
+  stacked entry shares files with the entries ahead, instead of failing
+  the entry. It still skips when the PR was already tested on that base,
+  or when a stacked entry shares no files (card 1477).
+- card 1477: the merge-queue check in `ci/test_select.py` no longer fails a
+  batched entry queued behind another one. Its base is the entry ahead, not
+  the branch tip; it passes when the PR was tested on the tip and the entries
+  ahead change none of its files.
+- card 1477: `ci/queue_batch.py` picks which armed pull requests enter the merge
+  queue together. It asks `rco merge-check --order` which of them overlap each
+  other or what is already queued, keeps a non-overlapping group (up to 4), and
+  holds the rest (auto-merge off, label `queue-hold`) until the batch ahead
+  lands. Without a clear rco answer it arms one at a time, only when the queue
+  is empty. Dry run by default; `--apply` changes pull requests.
+- `mill pair --redeem` writes the `MILL_SESSION` export lines to the stdout
+  file descriptor only when stdout is not a terminal, for
+  `eval "$(mill pair --redeem CODE)"`. A terminal is refused before the
+  pass is spent, so the session secret is not printed on a screen.
+- card 1446: `mill claim` on a card with a `Planned files:` list, in a git
+  checkout with `rco` on PATH, adds `rco_overlap_hint` to the reply: the
+  `rco merge-check --planned` report against the other claimed cards of the
+  roster and the open PR branches. It never blocks or fails a claim and
+  gives up after `MILL_RCO_HINT_S` seconds (default 10; 0 is off). The hint
+  wording is a placeholder until Gardener writes it; the weekly count of
+  overlaps flagged at claim against first found in CI is not built yet.
+- ci_gate counts only the newest run of each workflow and event on the
+  commit, so a pr_text run cancelled by a title or body edit no longer fails
+  the gate when the run that replaced it passed. A newest run that failed or
+  was cancelled still fails it, and a rate limit still fails red.
+- CI pins repo-context-optimizer 0.2.1 (hash-locked). pytest jobs install
+  the wheel; the report job uses `rco tests`, `rco merge-check` and
+  `rco map --preload` in place of the 0.1.7 command names.
+- cards 1291 and 1305: the rco report tests pin the contract report
+  `run()` exit mapping, and the token-metrics tests cover pack footers
+  over, equal to and under budget so the threshold, overrun, and
+  `pack_overrun` mutants fail. `check` now requires `pack_overrun`.
+- CI pytest runs the tests `rco tests` selects, keeping the sql / not-sql
+  marker split, and falls back to the full suite if rco errors. The full
+  suites also run once on the fold of a release branch into main. An
+  always-running ci_gate fails on a failed or cancelled job.
+- validator_pass runs only when the base is main, so card PRs onto a
+  release branch do not fail ci_gate. Validator still gates the fold
+  into main.
+
 0.8.19 (2026-11-27)
 
 - card 1293: record the 0.8.18 failure-class list

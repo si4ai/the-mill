@@ -28,6 +28,7 @@ _LOCAL = frozenset(
         "wall-src",
         "local",
         "status",
+        "pair",  # card 1448: a local op on the connect socket, not a wall handler
     }
 )
 _NAME = re.compile(r"^[a-z][a-z0-9-]*$")

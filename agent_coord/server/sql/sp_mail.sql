@@ -306,6 +306,8 @@ BEGIN
   DECLARE v_wid BIGINT UNSIGNED;
   DECLARE v_i INT DEFAULT 0;
   DECLARE v_n INT DEFAULT 0;
+  DECLARE v_wstate VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin;
+  DECLARE v_wdesk BIGINT UNSIGNED;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     ROLLBACK;
@@ -335,10 +337,15 @@ BEGIN
   -- and take next-key locks on other desks' rows; the plan flips with row counts and stats.
   -- Find by cause/cause_id (idx_cause_id) with a plain read, then lock, copy, and update
   -- each row only by primary key (type, id).
-  SELECT JSON_ARRAYAGG(id) INTO v_wakes FROM wake
-   WHERE cause IN ('mail', 'receipt')
-     AND cause_id = p_id
-     AND state <> 'taken';
+  SET @mill_edge_refused = 0;
+  -- Ascending ids: MySQL has no JSON_ARRAYAGG(... ORDER BY), so the ordered derived table
+  -- with LIMIT (which keeps its ORDER BY) feeds the aggregate.
+  SELECT JSON_ARRAYAGG(o.id) INTO v_wakes FROM (
+    SELECT id FROM wake
+     WHERE cause IN ('mail', 'receipt')
+       AND cause_id = p_id
+       AND state <> 'taken'
+     ORDER BY id LIMIT 18446744073709551615) AS o;
   IF v_wakes IS NOT NULL THEN
     SET v_i = 0;
     SET v_n = JSON_LENGTH(v_wakes);
@@ -346,11 +353,26 @@ BEGIN
       SET v_wid = CAST(JSON_UNQUOTE(JSON_EXTRACT(v_wakes, CONCAT('$[', v_i, ']'))) AS UNSIGNED);
       IF v_wid IS NOT NULL AND v_wid <> 0 THEN
         SELECT id INTO v_lock FROM wake WHERE type = 'wake' AND id = v_wid FOR UPDATE;
-        INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role)
-        SELECT 'wake', id, state, 'taken', 'wake_deliver', desk_id, 'office'
-          FROM wake WHERE type = 'wake' AND id = v_wid AND state <> 'taken';
-        UPDATE wake SET state = 'taken'
-         WHERE type = 'wake' AND id = v_wid AND state <> 'taken';
+        SET v_wstate = NULL;
+        SELECT state, desk_id INTO v_wstate, v_wdesk
+          FROM wake WHERE type = 'wake' AND id = v_wid AND state <> 'taken' FOR UPDATE;
+        IF v_wstate IS NOT NULL THEN
+          SAVEPOINT mill_edge;
+          BEGIN
+            -- Only the refusal from mill_transition_put (SQLSTATE 45000). Any other error
+            -- reaches the procedure handler above: roll back and resignal.
+            DECLARE EXIT HANDLER FOR SQLSTATE '45000'
+            BEGIN
+              ROLLBACK TO SAVEPOINT mill_edge;
+              SET @mill_edge_refused = IFNULL(@mill_edge_refused, 0) + 1;
+            END;
+            CALL mill_transition_put(
+              'wake', v_wid, v_wstate, 'taken', 'wake_deliver', v_wdesk, 'office', NULL, NULL);
+            UPDATE wake SET state = 'taken'
+             WHERE type = 'wake' AND id = v_wid AND state <> 'taken';
+          END;
+          RELEASE SAVEPOINT mill_edge;
+        END IF;
       END IF;
       SET v_i = v_i + 1;
     END WHILE;

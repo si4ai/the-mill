@@ -11,6 +11,7 @@ from agent_coord.client.tokens import token_hash
 from agent_coord.server.api.mill import rpc
 from agent_coord.server.records import hold as rec_hold
 from agent_coord.server.records import join as rec_join
+from tests import sql_book
 from tests.server.records.conftest import admin_desk, seed_names
 
 pytestmark = pytest.mark.sql
@@ -22,6 +23,12 @@ DEAD = "d881-dead"
 
 @pytest.fixture()
 def book(cn):
+    # cn is module scoped (tests/conftest.py) and truncates once per module.
+    # Without a reset here the second test re-takes holds the first left held
+    # (h881/c by DEAD after reset, h881/a and h881/b by GONE after retire), and
+    # mill_hold_upsert refuses a held name without its key: ok=0. It only
+    # passed when xdist ran another module between the two tests.
+    sql_book.reset_data(cn)
     seed_names(cn, (R, "roster"), (GONE, "desk"), (DEAD, "desk"))
     adm = admin_desk(cn)
     for d in (GONE, DEAD):
