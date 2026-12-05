@@ -12,6 +12,9 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 0.8.20 (upcoming)
 
+- precheck in the merge queue diffs against the queue target branch, not
+  always main. `github.base_ref` is empty on merge_group, so the job now
+  reads `merge_group.base_ref` as well.
 - the merge-queue check in `ci/test_select.py` runs the suites on the
   queue merge when the branch tip has moved past the PR head, or when a
   stacked entry shares files with the entries ahead, instead of failing
