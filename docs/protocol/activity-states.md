@@ -192,6 +192,8 @@ stateDiagram-v2
   %% transitions: doing
   seated --> connected: mill connect, first socket [connect]
   connected --> seated: last socket gone [disconnect]
+  connected --> connected: second sit refused [busy]
+  connected --> seated: mill connect --take [superseded]
   idle --> active: tw start [tw_start]
   active --> waiting: tw stall [tw_wait]
   waiting --> active: tw resume [tw_resume]
