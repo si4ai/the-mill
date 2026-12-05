@@ -314,6 +314,10 @@ A workflow rerun keeps the original event payload, so `pr_text` and
 those checks on the current text. When a lock file bump lands, check
 that it does not drop setuptools or pip.
 
+Prefer to retarget Dependabot PRs onto the open release branch so they
+land with the fold, rather than opening them straight to `main`. This
+is a preference, not a `dependabot.yml` rule.
+
 ## Kept by Builder
 
 - Version bumps (also through a PR; Validator merges a release after a Pass).
