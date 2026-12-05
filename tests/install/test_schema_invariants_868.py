@@ -35,6 +35,7 @@ SHORT_TEXT_OK = {
     ("transition_edge", "from_state"): "allowed-edge prior state, ascii",
     ("transition_edge", "to_state"): "allowed-edge new state, ascii",
     ("transition_edge", "reason"): "allowed-edge reason key, ascii",
+    ("mail_to", "turn_end"): "turn lease end reason (answered, expired, superseded, closed), ascii",
 }
 # Id-like columns that are not BIGINT UNSIGNED (main's id type, owner decision 2026-10-24), with the reason.
 ID_TYPE_OK = {

@@ -123,3 +123,5 @@ typical
 ring
 minimal
 changelog
+contract
+planned

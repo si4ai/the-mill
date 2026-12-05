@@ -9,14 +9,19 @@ An unknown job name, a broken map or a missing GITHUB_OUTPUT exits 1.
       CI mode. The suites run once per change, on the pull request head:
       that is the run Validator's Pass measures. A pull_request diffs
       base...head and runs every job if any changed file selects one, else
-      none. merge_group never runs a job: it passes when base_sha is an
-      ancestor of the PR head (refs/pull/N/head, N from the queue ref), so
-      nothing merged ahead of the tested code, and exits 1 otherwise or when
-      it cannot tell, which turns the required gate checks red. A push (to
-      main, or a v* tag through release.yml's workflow_call, whose event is
-      the caller's) runs no job: that code ran the suites on its PR. Any
-      other event (workflow_dispatch), a malformed sha, a failed diff or an
-      empty diff runs every job. The same code never runs the suites twice.
+      none. merge_group runs no job when base_sha is an ancestor of the PR
+      head (refs/pull/N/head, N from the queue ref): nothing merged ahead of
+      the tested code. A batched entry queued behind others also runs no
+      job when the PR was tested on the branch tip, base_sha is that tip
+      plus the entries ahead, and the entries ahead change none of the
+      PR's files (card 1477). When the tip has moved, or a stacked entry
+      shares files, it runs every job on the queue merge. It exits 1 only
+      when it cannot read the event or the PR head, which turns the
+      required gate checks red. A push (to main, or a v* tag through
+      release.yml's workflow_call, whose event is the caller's) runs no
+      job: that code ran the suites on its PR. Any other event
+      (workflow_dispatch), a malformed sha, a failed diff or an empty
+      diff runs every job.
   python3 ci/test_select.py --base REV [--head REV]
       Local mode. Prints the jobs the map selects, one per line.
 
@@ -48,15 +53,29 @@ VERSION_LINE_RE = re.compile(r'version = "[^"]*"')
 QUEUE_REF_RE = re.compile(r"(?:refs/heads/)?gh-readonly-queue/.+/pr-([0-9]+)-[0-9a-f]{40}")
 
 
+def range_from_env(env: dict[str, str] | None = None) -> tuple[str, str] | None:
+    """Return (base, head) from GitHub event env, or None when there is no range.
+
+    workflow_dispatch has no commit range. A zero base (first push of a
+    branch) is returned as-is so the caller can run every test.
+    """
+    env = os.environ if env is None else env
+    event = env.get("EVENT_NAME", "")
+    if event == "pull_request":
+        return env.get("PR_BASE", ""), env.get("PR_HEAD", "")
+    if event == "merge_group":
+        return env.get("MQ_BASE", ""), env.get("MQ_HEAD", "")
+    if event == "push":
+        return env.get("PUSH_BEFORE", ""), env.get("PUSH_AFTER", "")
+    return None
+
+
 class MapError(Exception):
     """The map file is unreadable, malformed or names an unknown job."""
 
 
 class QueueCheckFailed(Exception):
-    """A merge_group entry whose code is not the code its PR run tested."""
-
-
-MOVED = "main moved after this PR was tested: rebase, re-test on the PR, re-pass"
+    """A merge_group event that cannot be read, so the queue cannot decide."""
 
 
 Rules = list[tuple[list[str], list[str]]]
@@ -193,28 +212,80 @@ def _git(*args: str) -> str | None:
     return proc.stdout.strip() if proc.returncode == 0 else None
 
 
-def merge_group_check(event: dict) -> str:
-    """Pass (a reason) when base_sha is an ancestor of the PR head; else raise."""
+def merge_group_check(event: dict) -> tuple[set[str], str]:
+    """Jobs and a reason for a merge_group event.
+
+    No jobs when base_sha is an ancestor of the PR head, or when a
+    batched entry was tested on the branch tip and the entries ahead
+    share no files. Every job on the queue merge when the tip has
+    moved or a stacked entry shares files. Raise only when the event
+    or the PR head cannot be read.
+    """
     try:
         base, head_ref = event["merge_group"]["base_sha"], event["merge_group"]["head_ref"]
     except (KeyError, TypeError):
-        raise QueueCheckFailed(f"no base_sha or head_ref in the event; {MOVED}") from None
+        raise QueueCheckFailed("no base_sha or head_ref in the event") from None
     match = QUEUE_REF_RE.fullmatch(head_ref) if isinstance(head_ref, str) else None
     if match is None or not (isinstance(base, str) and SHA_RE.fullmatch(base)):
-        raise QueueCheckFailed(f"unreadable queue ref or base_sha; {MOVED}")
+        raise QueueCheckFailed("unreadable queue ref or base_sha")
     number = match.group(1)
     if _git("fetch", "--no-tags", "--quiet", "origin", f"+refs/pull/{number}/head") is None:
-        raise QueueCheckFailed(f"cannot fetch PR #{number} head; {MOVED}")
+        raise QueueCheckFailed(f"cannot fetch PR #{number} head")
     pr_head = _git("rev-parse", "--verify", "--quiet", "FETCH_HEAD^{commit}")
-    if pr_head is None or _git("merge-base", "--is-ancestor", base, pr_head) is None:
-        raise QueueCheckFailed(f"queue base {base[:12]} is not an ancestor of PR #{number} head; {MOVED}")
-    return f"merge_group: base {base[:12]} is an ancestor of PR #{number} head {pr_head[:12]}, already tested: no job"
+    if pr_head is None:
+        raise QueueCheckFailed(f"cannot read PR #{number} head")
+    if _git("merge-base", "--is-ancestor", base, pr_head) is not None:
+        return set(), (
+            f"merge_group: base {base[:12]} is an ancestor of PR #{number} "
+            f"head {pr_head[:12]}, already tested: no job"
+        )
+    stacked = stacked_entry_check(event, base, pr_head, number)
+    if stacked is not None:
+        return set(), stacked
+    return set(KNOWN_JOBS), (
+        f"merge_group: queue base {base[:12]} is not an ancestor of PR #{number} "
+        f"head {pr_head[:12]}: run jobs on the queue merge"
+    )
+
+
+def stacked_entry_check(event: dict, base: str, pr_head: str, number: str) -> str | None:
+    """A batched queue entry: base_sha is the entry ahead of it, not the branch tip.
+
+    Pass (a reason) only when the target branch tip T is an ancestor of the PR
+    head (the PR was tested on T), T is a strict ancestor of base_sha (base is
+    T plus the entries queued ahead, each checked by its own entry), and no
+    file the entries ahead change is a file this PR changes. None otherwise,
+    so the caller runs the suites on the queue merge (the tip has moved, or
+    the entries ahead share a file).
+    """
+    base_ref = event["merge_group"].get("base_ref")
+    if not (isinstance(base_ref, str) and base_ref.startswith("refs/heads/")):
+        return None
+    if _git("fetch", "--no-tags", "--quiet", "origin", f"+{base_ref}") is None:
+        return None
+    tip = _git("rev-parse", "--verify", "--quiet", "FETCH_HEAD^{commit}")
+    if tip is None or tip == base:
+        return None
+    if _git("merge-base", "--is-ancestor", tip, base) is None:
+        return None
+    if _git("merge-base", "--is-ancestor", tip, pr_head) is None:
+        return None
+    try:
+        ahead = set(changed_paths(tip, base, ".."))
+        mine = set(changed_paths(tip, pr_head, ".."))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    shared = sorted(ahead & mine)
+    if shared:
+        return None
+    return (f"merge_group: PR #{number} head {pr_head[:12]} was tested on {base_ref} tip {tip[:12]}; "
+            f"the {len(ahead)} file(s) the entries ahead change are not its files: no job")
 
 
 def github_selection(rules: Rules, event_name: str, event: dict) -> tuple[set[str], str]:
     """The jobs to run for this event and a one-line reason."""
     if event_name == "merge_group":
-        return set(), merge_group_check(event)
+        return merge_group_check(event)
     if event_name == "push":
         return set(), "push: no job; this code ran the suites on its pull request"
     span = pr_range(event) if event_name == "pull_request" else None

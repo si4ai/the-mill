@@ -1,0 +1,42 @@
+# The required check named ci_gate is published by the ci_gate_signal
+# job at the end of ci, pr_text, codeql, rco and validator. This
+# workflow is a one-shot dispatcher (no poll loop) so a rerun after
+# the tests finish does not hold a runner while waiting.
+name: ci_gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "head sha to evaluate once (branch tip if empty)"
+        required: false
+        type: string
+      event:
+        description: "gate event: pull_request, merge_group, or push"
+        required: false
+        type: string
+        default: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  ci_gate:
+    if: always()
+    permissions:
+      contents: read
+      actions: read
+      checks: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Evaluate once and publish the required check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ inputs.sha || github.sha }}
+          EVENT_NAME: ${{ inputs.event || github.event_name }}
+        run: python3 ci/ci_gate.py --once --publish-check

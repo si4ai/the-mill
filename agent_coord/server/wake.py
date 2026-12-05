@@ -1084,9 +1084,15 @@ def lease_done(cn, desk: str, note: str = "", lease: str = "") -> str:
                     pass
                 got = "already_done"
         if got:
-            if got == "stale" and text:
-                with _GATE_LOCK:
-                    _NOTE.setdefault(d, text)  # the note rides the next wake
+            if got == "stale":
+                if cn is not None:
+                    try:
+                        wake_lease.record_stale(cn, d, token)
+                    except Exception:
+                        pass
+                if text:
+                    with _GATE_LOCK:
+                        _NOTE.setdefault(d, text)  # the note rides the next wake
             _bc_log_safe(f"webhook desk={d} wake=done {got}=yes note={'yes' if text else 'no'}")
             return got
     held = len((t or {}).get("keys") or ())

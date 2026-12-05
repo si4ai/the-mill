@@ -170,7 +170,8 @@ def _desk_scores(cn, desk_id: int, window: str, active: set[int]) -> list[dict]:
         "SELECT "
         "SUM(t.reason='wake_stale') AS num, "
         "SUM(t.reason IN ('wake_stale','wake_done','wake_expire')) AS den "
-        "FROM transition t WHERE t.desk_id=%s AND t.at >= NOW() - " + span,
+        # Lease ends only: the 7-day roll-up also logs wake_expire, from a queue state (card 1456).
+        "FROM transition t WHERE t.desk_id=%s AND t.from_state='lease_live' AND t.at >= NOW() - " + span,
         (desk_id,),
     )
     num = int(stale[0]["num"] or 0)
