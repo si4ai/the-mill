@@ -6,7 +6,7 @@ from typing import Any
 
 from agent_coord.const import CONST_DESK, CONST_MAIL, CONST_ROSTER
 
-from .db import call, rows_done, scalar, scalar_done
+from .db import call, edge_refused, rows_done, scalar, scalar_done
 from .db import commit as _db_commit
 
 
@@ -39,7 +39,9 @@ def insert(
 def delete(cn, mail_id: int, desk: str) -> list[dict]:
     from agent_coord.server.records.name import bare
 
-    return call(cn, "mill_mail_delete", [mail_id, bare(desk, CONST_DESK)])
+    rows = call(cn, "mill_mail_delete", [mail_id, bare(desk, CONST_DESK)])
+    edge_refused(cn, "mill_mail_delete")
+    return rows
 
 
 def get(cn, mail_id: int) -> list[dict]:
