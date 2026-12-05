@@ -687,6 +687,21 @@ def join_office(
     return out
 
 
+def _replace_file(src: str, dst: Path) -> None:
+    """os.replace. Windows refuses with PermissionError while another writer holds dst; retry."""
+    import time
+
+    tries = 60 if os.name == "nt" else 1
+    for attempt in range(tries):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt == tries - 1:
+                raise
+            time.sleep(0.005 * (attempt % 10 + 1))
+
+
 def _replace(path: Path, text: str) -> None:
     """Atomic write. Unique temp name so concurrent connects do not race (card 342)."""
     import tempfile
@@ -702,7 +717,7 @@ def _replace(path: Path, text: str) -> None:
             fh.write(text)
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp_name, path)
+        _replace_file(tmp_name, path)
     except Exception:
         try:
             os.unlink(tmp_name)

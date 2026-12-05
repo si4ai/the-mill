@@ -6,7 +6,8 @@ from tools import check_skill_copy as csc
 
 def _src(tmp_path):
     src = tmp_path / "skill.md"
-    src.write_text("---\nname: mill-desk\n---\n# Mill desk tools\nline\n", encoding="utf-8")
+    # Bytes keep LF on Windows, so the CRLF copy below is exactly one CR per line.
+    src.write_bytes("---\nname: mill-desk\n---\n# Mill desk tools\nline\n".encode("utf-8"))
     return src
 
 
@@ -26,7 +27,9 @@ def test_same_copy_passes_and_crlf_is_the_same(tmp_path, capsys):
 
 def test_drifted_copy_fails_with_diff_and_sync_line(tmp_path, capsys):
     src = _src(tmp_path)
-    cp = tmp_path / "SKILL.md"
+    # A subdirectory: on a case-insensitive disk tmp_path / "SKILL.md" is the source skill.md itself.
+    cp = tmp_path / "desk" / "SKILL.md"
+    cp.parent.mkdir()
     cp.write_text(src.read_text(encoding="utf-8").replace("line", "old line"), encoding="utf-8")
     assert csc.main(["--source", str(src), str(cp)]) == 1
     out = capsys.readouterr().out

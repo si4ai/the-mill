@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import textwrap
 from pathlib import Path
@@ -558,7 +559,7 @@ def test_required_gate_exit_status(select: str, selected: str, run: str, success
         gate = _job(text, name)
         shell = textwrap.dedent(gate.split("run: |\n", 1)[1])
         result = subprocess.run(
-            ["bash", "-e", "-c", shell], capture_output=True, text=True,
+            [shutil.which("bash") or "bash", "-e", "-c", shell], capture_output=True, text=True,
             env={**os.environ, "SELECT_RESULT": select, "SELECTED": selected, "RUN_RESULT": run},
         )
         assert (result.returncode == 0) is success

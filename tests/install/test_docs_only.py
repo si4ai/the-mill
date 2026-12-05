@@ -32,10 +32,19 @@ def repo(tmp_path: Path) -> Path:
 
 
 def commit(repo: Path, path: str) -> str:
-    target = repo / path
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text("changed\n")
-    git(repo, "add", "-A")
+    if os.name == "nt" and any(c in path for c in "\t\n"):
+        # Windows cannot create a file with a control character in its name, but git
+        # can record one: put the blob straight into the index.
+        blob = subprocess.run(
+            ["git", "hash-object", "-w", "--stdin"], cwd=repo, input="changed\n",
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}")
+    else:
+        target = repo / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("changed\n")
+        git(repo, "add", "-A")
     git(repo, "commit", "-qm", "change")
     return git(repo, "rev-parse", "HEAD")
 
