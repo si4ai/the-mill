@@ -10,55 +10,55 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 ## New changes
 
-0.8.20 (upcoming)
+0.8.20 (2026-12-05)
 
-- precheck in the merge queue diffs against the queue target branch, not
-  always main. `github.base_ref` is empty on merge_group, so the job now
-  reads `merge_group.base_ref` as well.
-- the merge-queue check in `ci/test_select.py` runs the suites on the
-  queue merge when the branch tip has moved past the PR head, or when a
-  stacked entry shares files with the entries ahead, instead of failing
-  the entry. It still skips when the PR was already tested on that base,
-  or when a stacked entry shares no files (card 1477).
-- card 1477: the merge-queue check in `ci/test_select.py` no longer fails a
-  batched entry queued behind another one. Its base is the entry ahead, not
-  the branch tip; it passes when the PR was tested on the tip and the entries
-  ahead change none of its files.
-- card 1477: `ci/queue_batch.py` picks which armed pull requests enter the merge
-  queue together. It asks `rco merge-check --order` which of them overlap each
-  other or what is already queued, keeps a non-overlapping group (up to 4), and
-  holds the rest (auto-merge off, label `queue-hold`) until the batch ahead
-  lands. Without a clear rco answer it arms one at a time, only when the queue
-  is empty. Dry run by default; `--apply` changes pull requests.
-- `mill pair --redeem` writes the `MILL_SESSION` export lines to the stdout
-  file descriptor only when stdout is not a terminal, for
-  `eval "$(mill pair --redeem CODE)"`. A terminal is refused before the
-  pass is spent, so the session secret is not printed on a screen.
-- card 1446: `mill claim` on a card with a `Planned files:` list, in a git
-  checkout with `rco` on PATH, adds `rco_overlap_hint` to the reply: the
-  `rco merge-check --planned` report against the other claimed cards of the
-  roster and the open PR branches. It never blocks or fails a claim and
-  gives up after `MILL_RCO_HINT_S` seconds (default 10; 0 is off). The hint
-  wording is a placeholder until Gardener writes it; the weekly count of
-  overlaps flagged at claim against first found in CI is not built yet.
-- ci_gate counts only the newest run of each workflow and event on the
-  commit, so a pr_text run cancelled by a title or body edit no longer fails
-  the gate when the run that replaced it passed. A newest run that failed or
-  was cancelled still fails it, and a rate limit still fails red.
-- CI pins repo-context-optimizer 0.2.2 (hash-locked). pytest jobs install
-  the wheel; the report job uses `rco tests`, `rco merge-check` and
-  `rco map --preload` in place of the 0.1.7 command names.
+- ci: run pytest on the tests rco tests selects
+- ci: skip validator_pass unless the base is main
+- ci: stop selected-test fixtures writing the job summary
 - cards 1291 and 1305: the rco report tests pin the contract report
-  `run()` exit mapping, and the token-metrics tests cover pack footers
-  over, equal to and under budget so the threshold, overrun, and
-  `pack_overrun` mutants fail. `check` now requires `pack_overrun`.
-- CI pytest runs the tests `rco tests` selects, keeping the sql / not-sql
-  marker split, and falls back to the full suite if rco errors. The full
-  suites also run once on the fold of a release branch into main. An
-  always-running ci_gate fails on a failed or cancelled job.
-- validator_pass runs only when the base is main, so card PRs onto a
-  release branch do not fail ci_gate. Validator still gates the fold
-  into main.
+- ci: pin repo-context-optimizer 0.2.0
+- `mill claim` on a card with a planned-files list shows the rco overlap hint without blocking (card 1446). The hint wording is a placeholder until Gardener writes it.
+- ci: pin repo-context-optimizer 0.2.1
+- card 1452: a stale wake-done writes a wake_stale transition, so the stale wakes score counts it
+- card 1469: a body replace that un-reads a letter for a desk logs handled to unread
+- card 1455: a one-point score at its target reads met, not new
+- card 1451: a mail-thread read logs thread_read and a re-mark logs handled to handled, so the log matches mail_to
+- card 1456: the 7-day wake roll-up logs each removed wake as expired and gives the summary wake a birth
+- card 1448: share one connect with children and paired shells; concurrent desk socket calls
+- Room reads over the socket: office cuts the page, replies bounded by bytes (card 999)
+- card 1454: drop the 37 allowed transition edges nothing writes (history rows kept) and add a check that every allowed edge has a writer
+- card 1454: allow the wake edge retry_armed -> taken, proven with a real retry
+- Room letters can copy desks without a ring, give each named desk a turn lease,
+- ci: one-shot ci_gate that does not hold a runner
+- ci_gate: test that every job is in the signal needs
+- ci_gate: expect rco and validator, per event
+- ci: post a new ci_gate check when the previous one is already done
+- docs: release and CI setup lessons from 2026-12-04
+- Refuse pair --redeem when stdout is a terminal
+- ci: queue_batch.py and a merge-queue check that passes batched entries (card 1477)
+- test 881: reset the shared book per test
+- card 1099: route live transition inserts through mill_transition_put
+- test_select: run merge-queue suites when the tip has moved
+- docs: per-type state review for all eleven types (card 1099)
+- test: expect transition.at in UTC after the 1207 migrate
+- card 1453: pair child sessions across take; log busy and superseded
+- ci_gate: judge only the newest run of each workflow on the commit
+- ci: precheck in the merge queue diffs against the queue target
+- Bump eslint from 10.15.0 to 10.16.0 in /tools/wall-validators
+- Bump the-mill from 0.8.15 to 0.8.19 in /tools/ci-lock
+- Bump httpx from 0.28.1 to 0.29.0 in /tools/ci-lock
+- card 1454: write the 12 allowed edges that had no writer, redraw the state diagrams, and check them against the allowed list
+- Bump html-validate from 11.21.1 to 11.23.0 in /tools/wall-validators
+- Windows tests run once, on merges into main, and a failure fails ci_gate.
+- docs: Windows and Validator pass on every merge into main
+- card 1450: mill report desk and GET /api/v1/desk-report, a read-only per-desk report of how each desk works its cards
+- ci_gate: complete the check after a just-finished job settles
+- #1450 Wall desks: the desk report view, one row per desk
+- ci_gate: read only the gate's own event wave
+- ci: pin repo-context-optimizer 0.2.2
+- card 1224: hub-room section in skill.md
+
+## Last changes
 
 0.8.19 (2026-11-27)
 
@@ -78,8 +78,6 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 - card 1336: call the shared si4ai/.github pr_text, validator and codeql workflows; drop the local copies
 - card 1321: a tw start records the wake that started the run
 - the rco report job pins repo-context-optimizer 0.1.7 (hash-locked)
-
-## Last changes
 
 0.8.18 (2026-11-24)
 
