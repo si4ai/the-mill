@@ -17,8 +17,8 @@ import pytest
 
 from agent_coord.server.records import desk_report
 from tests.server.records.conftest import seed_names
-from tests.server.records.test_doing_only_tw_1207 import R, _joined, _tw, w  # noqa: F401
-from tests.server.records.test_doing_routes_818 import _get, wall  # noqa: F401
+from tests.server.records.test_doing_only_tw_1207 import R, _joined, _tw, w  # noqa: F401 - fixtures and helpers reused from the card 1207 module
+from tests.server.records.test_doing_routes_818 import _get, wall  # noqa: F401 - the wall client fixture and getter reused from the card 818 module
 
 pytestmark = pytest.mark.sql
 
@@ -71,7 +71,7 @@ class Scenario:
 
 
 @pytest.fixture(scope="module")
-def s(w):  # noqa: F811
+def s(w):  # noqa: F811 - the w fixture is imported above and used as an argument here
     s = Scenario()
     s.w = w
     tag = uuid.uuid4().hex[:4]
