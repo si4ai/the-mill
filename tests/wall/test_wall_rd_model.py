@@ -67,7 +67,7 @@ console.log(JSON.stringify({
 
 def run(data: dict = OFFICE, sort: str = "urgency", scope: dict | None = None) -> dict:
     out = subprocess.run([NODE, "-e", SCRIPT, "--", str(RD), json.dumps(data), NOW, sort, json.dumps(scope or {})],
-                         capture_output=True, text=True, check=True, timeout=30)
+                         capture_output=True, text=True, encoding="utf-8", check=True, timeout=30)
     return json.loads(out.stdout)
 
 
@@ -122,7 +122,7 @@ def test_mail_leaves_out_letters_waiting_on_a_deleted_desk():
               "mail_tos": [{"deskId": "retired", "receipt": 0}, {"deskId": "gardener", "receipt": 0}]}
     data = dict(OFFICE, mail={"Office": [dict(letter, id=1), dict(letter, id=2, mail_tos=[{"deskId": "retired", "receipt": 0}])]})
     out = subprocess.run([NODE, "-e", MAIL_SCRIPT, "--", str(RD), json.dumps(data), NOW],
-                         capture_output=True, text=True, check=True, timeout=30)
+                         capture_output=True, text=True, encoding="utf-8", check=True, timeout=30)
     got = json.loads(out.stdout)
     assert got["groups"] == [["gardener", 1]]
     assert got["waiting"] == 1

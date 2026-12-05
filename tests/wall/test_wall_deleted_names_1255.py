@@ -91,7 +91,7 @@ console.log(JSON.stringify({ rows, detail, score: V.score(sm), prio, lib }));
 
 def run(feed: dict = FEED, scores: dict = SCORES, prio: list = PRIO, lib: bool = True) -> dict:
     out = subprocess.run([NODE, "-e", SCRIPT, "--", str(UI), json.dumps(feed), json.dumps(scores), json.dumps(prio),
-                          NOW, "1" if lib else "0"], capture_output=True, text=True, check=True, timeout=30)
+                          NOW, "1" if lib else "0"], capture_output=True, text=True, encoding="utf-8", check=True, timeout=30)
     return json.loads(out.stdout)
 
 
@@ -176,11 +176,13 @@ const fs = require('fs');
 const ui = process.argv[1];
 global.window = global;
 require(ui + '/lib/data.js');
-const boot = fs.readFileSync(ui + '/default/boot.js', 'utf8');
+// A Windows checkout may give the sources CRLF line ends; the slices below match on \n.
+const lf = f => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+const boot = lf(ui + '/default/boot.js');
 global.esc = (0, eval)('(' + /const esc = (s => [^\n]+);/.exec(boot)[1] + ')');
 global.nmDel = (0, eval)('(' + /const nmDel = ([^\n]+);/.exec(boot)[1] + ')');
 global.planNormStatus = s => String(s || ''); global.dt = s => String(s || '');
-const src = /    function issueCard\(r\) \{[\s\S]*?\n    \}\n/.exec(fs.readFileSync(ui + '/default/todo/todo-paint.js', 'utf8'))[0];
+const src = /    function issueCard\(r\) \{[\s\S]*?\n    \}\n/.exec(lf(ui + '/default/todo/todo-paint.js'))[0];
 const issueCard = (0, eval)('(' + src.trim() + ')');
 const rows = JSON.parse(process.argv[2]);
 console.log(JSON.stringify(rows.map(issueCard)));
@@ -190,7 +192,7 @@ console.log(JSON.stringify(rows.map(issueCard)));
 def test_plan_card_strikes_a_trashed_label_and_keeps_the_rest():
     rows = [{"id": 31, "title": "t", "label": "old-label", "status": "parked", "who": "builder", "deleted_names": ["old-label"]},
             {"id": 32, "title": "t", "label": "wall", "status": "parked", "who": "builder"}]
-    out = subprocess.run([NODE, "-e", PLAN, "--", str(UI), json.dumps(rows)], capture_output=True, text=True, check=True, timeout=30)
+    out = subprocess.run([NODE, "-e", PLAN, "--", str(UI), json.dumps(rows)], capture_output=True, text=True, encoding="utf-8", check=True, timeout=30)
     gone, live = json.loads(out.stdout)
     assert struck(gone) == ["old-label"] and "by <b>builder</b>" in gone
     assert "nm-del" not in live and "label <b>wall</b>" in live

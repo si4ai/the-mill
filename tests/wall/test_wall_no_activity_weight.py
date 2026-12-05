@@ -54,7 +54,7 @@ def _spend(kpis):
 
     return subprocess.run(
         ["node", "-e", _SPEND_HARNESS, str(IMPACT), json.dumps(kpis)],
-        capture_output=True, text=True, check=True,
+        capture_output=True, text=True, encoding="utf-8", check=True,
     ).stdout
 
 

@@ -37,7 +37,7 @@ def _node(script: str):
     node = shutil.which("node")
     if not node:
         pytest.skip("node not on PATH")
-    out = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run([node, "-e", script], capture_output=True, text=True, encoding="utf-8", check=True).stdout
     return json.loads(out)
 
 

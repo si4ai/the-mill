@@ -5,6 +5,7 @@ import ast
 import json
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -21,7 +22,7 @@ NOW = "2026-11-13T23:59:00Z"
 SCRIPT = r"""
 require(process.argv[1] + '/rd-model.js');
 require(process.argv[1] + '/rd-view.js');
-const payload = JSON.parse(process.argv[2]);
+const payload = JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8'));
 const now = Date.parse(process.argv[3]);
 const opts = JSON.parse(process.argv[4] || '{}');
 const scope = JSON.parse(process.argv[5] || '{"rosters":["Office"],"range":"7d","label":"Office"}');
@@ -79,11 +80,16 @@ console.log(JSON.stringify({
 
 
 def score(payload: dict, opts: dict | None = None, scope: dict | None = None, names: list | None = None) -> dict:
-    out = subprocess.run(
-        [NODE, "-e", SCRIPT, "--", str(RD), json.dumps(payload), NOW, json.dumps(opts or {}),
-         json.dumps(scope or {"rosters": ["Office"], "range": "7d", "label": "Office"}), json.dumps(names or [])],
-        capture_output=True, text=True, check=False, timeout=30,
-    )
+    # The payload goes through a file: a big one passed as an argument tops the
+    # Windows command line limit (32767 chars, WinError 206).
+    with tempfile.TemporaryDirectory() as tmp:
+        payload_file = Path(tmp) / "payload.json"
+        payload_file.write_text(json.dumps(payload), encoding="utf-8")
+        out = subprocess.run(
+            [NODE, "-e", SCRIPT, "--", str(RD), str(payload_file), NOW, json.dumps(opts or {}),
+             json.dumps(scope or {"rosters": ["Office"], "range": "7d", "label": "Office"}), json.dumps(names or [])],
+            capture_output=True, text=True, encoding="utf-8", check=False, timeout=30,
+        )
     if out.returncode:
         raise AssertionError(out.stderr or out.stdout)
     return json.loads(out.stdout)

@@ -43,6 +43,7 @@ def _paint(extra=()):
             ["node", "-e", _HARNESS, str(DATA), str(DOING), str(FIXTURE), json.dumps(list(extra))],
             capture_output=True,
             text=True,
+            encoding="utf-8",
             check=True,
         ).stdout
     )

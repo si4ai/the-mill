@@ -51,6 +51,7 @@ def test_pre_www_css_js_gate_passes():
         cwd=ROOT,
         capture_output=True,
         text=True,
+        encoding="utf-8",
     )
     assert r.returncode == 0, r.stdout + "\n" + r.stderr
     import json
