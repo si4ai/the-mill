@@ -82,16 +82,47 @@ CREATE PROCEDURE mill_doing_clear_live(
   IN p_cause VARCHAR(16)
 )
 BEGIN
-  INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role, join_key, meta)
-  SELECT 'doing', g.id, 'any', 'cleared', 'clear', g.desk_id, 'actor',
-         (SELECT l.join_key FROM transition l
-           WHERE l.activity_type = 'doing' AND l.activity_id = g.id AND l.join_key LIKE 'task:%'
-           ORDER BY l.id DESC LIMIT 1),
-         JSON_OBJECT('cause', p_cause, 'by', IFNULL(p_by, g.desk_id))
-    FROM doing g
-    JOIN activity a ON a.type = 'doing' AND a.id = g.id
-   WHERE g.desk_id = p_desk AND MILL_DOING_LIVE(g.id)
-   ORDER BY g.id;
+  DECLARE v_id BIGINT UNSIGNED;
+  DECLARE v_next BIGINT UNSIGNED;
+  DECLARE v_dead INT DEFAULT 0;
+  DECLARE v_lock BIGINT UNSIGNED;
+  DECLARE v_desk BIGINT UNSIGNED;
+  DECLARE v_jk VARCHAR(96);
+  -- card 1099: one mill_transition_put per live doing, in ascending id. A refused edge fails
+  -- the whole call (no handler): the callers (reset, retire, leave) roll back, so a doing is
+  -- never left live-and-cleared with no log row. Lock order: the desk's seat shared (the
+  -- callers hold it exclusive), then each doing row exclusive by primary key.
+  SELECT COUNT(*) INTO v_lock FROM seat WHERE desk_id = p_desk FOR SHARE;
+  -- Ascending ids, each found by a locking read, so the list is the current rows and not the
+  -- snapshot the caller's first read opened (mill_join_reset reads before its seat wait).
+  -- Liveness is re-checked on current transition rows (FOR SHARE), not MILL_DOING_LIVE's
+  -- snapshot read, so a doing ended meanwhile is not cleared twice.
+  SET v_id = 0;
+  doing_rows: LOOP
+    SET v_next = NULL;
+    SELECT MIN(id) INTO v_next FROM doing WHERE desk_id = p_desk AND id > v_id FOR UPDATE;
+    IF v_next IS NULL THEN
+      LEAVE doing_rows;
+    END IF;
+    SET v_id = v_next;
+    SET v_desk = NULL;
+    SELECT desk_id INTO v_desk FROM doing WHERE id = v_id FOR UPDATE;
+    SET v_dead = 0;
+    SELECT COUNT(*) INTO v_dead FROM transition e
+     WHERE e.activity_type = 'doing' AND e.activity_id = v_id
+       AND e.to_state IN ('finished', 'failed', 'stale', 'cleared') FOR SHARE;
+    IF v_desk <=> p_desk AND v_dead = 0
+       AND EXISTS (SELECT 1 FROM activity a WHERE a.type = 'doing' AND a.id = v_id) THEN
+      -- Reset per row: a SELECT INTO that finds no row keeps the previous value.
+      SET v_jk = NULL;
+      SELECT l.join_key INTO v_jk FROM transition l
+       WHERE l.activity_type = 'doing' AND l.activity_id = v_id AND l.join_key LIKE 'task:%'
+       ORDER BY l.id DESC LIMIT 1;
+      CALL mill_transition_put(
+        'doing', v_id, 'any', 'cleared', 'clear', p_desk, 'actor', v_jk,
+        JSON_OBJECT('cause', p_cause, 'by', IFNULL(p_by, p_desk)));
+    END IF;
+  END LOOP doing_rows;
 END //
 
 -- What desks are doing now: one row per listed desk (part desk), its heartbeat and how many doings it is

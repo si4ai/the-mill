@@ -288,18 +288,24 @@ def _ensure_watcher_hint(cn) -> list[str]:
 # sp_mail.sql: mill_mail_select takes the desk only (#201). A 3-arg leftover must be replaced.
 # sp_mail/sp_todo/sp_score (#216): payload-first inserts and no FOREIGN_KEY_CHECKS toggles
 # in any writer, so every procedure in those files must reach an existing book.
+# Card 1099: these five files CALL mill_transition_put. They must not install
+# until transition_edge has the tip add and prune (see _ensure_sp_after_edges).
+_SP_AFTER_EDGES: tuple[str, ...] = (
+    "sp_cmd.sql",
+    "sp_doing.sql",
+    "sp_hold.sql",
+    "sp_mail.sql",
+    "sp_push.sql",
+)
+
 _SP_FULL_REFRESH: tuple[str, ...] = (
     "sp_name.sql",
     "sp_member.sql",
-    "sp_mail.sql",
     "sp_todo.sql",
     "sp_join.sql",
-    "sp_doing.sql",  # #818 PR B: mill doing write, now and history reads
-    "sp_hold.sql",
     "sp_score.sql",
     "sp_label.sql",
     "sp_tree.sql",
-    "sp_cmd.sql",  # card 1022 R3: cmd_push_sent/put_back/mark write transitions
 )
 
 # #216: activity is the timeline, not a parent. A payload row is written first and its
@@ -336,6 +342,34 @@ def _ensure_payload_fk_drop(cn) -> list[str]:
             if _fk_exists(cur, table, name):
                 cur.execute(f"ALTER TABLE `{_ident(table)}` DROP FOREIGN KEY `{_ident(name)}`")
                 applied.append(f"drop:{name}")
+        cn.commit()
+    except Exception:
+        cn.rollback()
+        raise
+    finally:
+        cur.close()
+    return applied
+
+
+
+def _ensure_sp_after_edges(cn) -> list[str]:
+    """card 1099: install the procedures that CALL mill_transition_put, only after
+    the tip transition_edge add and prune have been committed."""
+    applied: list[str] = []
+    cur = cn.cursor()
+    try:
+        if not _table_exists(cur, "transition_edge"):
+            return applied
+        for path_name in _SP_AFTER_EDGES:
+            sp = sql_dir() / path_name
+            if not sp.is_file():
+                continue
+            blob = sp.read_text(encoding="utf-8-sig")
+            for stmt in split_script(blob):
+                low = stmt.strip().lower()
+                if low.startswith("drop procedure") or low.startswith("create procedure"):
+                    _apply_stmt(cur, stmt)
+            applied.append(path_name)
         cn.commit()
     except Exception:
         cn.rollback()
@@ -441,7 +475,9 @@ def _ensure_activity_soft_delete(cn) -> list[str]:
         for path_name, keep in (
             # 0.6.13 writer gaps: mail insert (payload first, LAST_INSERT_ID, then activity #216; project|role),
             # to_put (no project mint), hold release + reclaim gate, score delete (p_id, p_desk).
-            ("sp_mail.sql", ("mill_mail_delete", "mill_mail_insert", "mill_mail_to_put")),
+            # card 1099: mill_mail_delete is not here; it CALLs mill_transition_put and installs in
+            # _ensure_sp_after_edges with the rest of sp_mail.sql.
+            ("sp_mail.sql", ("mill_mail_insert", "mill_mail_to_put")),
             # Delete SPs take the card off every tree plan (mill_tree_detach, children move up).
             ("sp_tree.sql", ("mill_tree_remove", "mill_tree_detach")),
             ("sp_todo.sql", ("mill_todo_delete", "mill_todo_select", "mill_todo_insert", "mill_todo_insert_attached")),
@@ -597,16 +633,8 @@ def _ensure_mail_sp(cn) -> list[str]:
     applied: list[str] = []
     cur = cn.cursor()
     try:
-        sp = sql_dir() / "sp_mail.sql"
-        if sp.is_file():
-            blob = sp.read_text(encoding="utf-8-sig")
-            for stmt in split_script(blob):
-                low = stmt.strip().lower()
-                if "mill_mail" in low and (
-                    low.startswith("drop procedure") or low.startswith("create procedure")
-                ):
-                    _apply_stmt(cur, stmt)
-            applied.append("sp_mail")
+        # card 1099: sp_mail.sql (including mill_mail_delete) is reloaded in
+        # _ensure_sp_after_edges, after transition_edge add and prune.
         cn.commit()
     except Exception:
         cn.rollback()
@@ -629,14 +657,8 @@ def _ensure_push_expired(cn) -> list[str]:
                 "ENUM('hint','mail','receipt','expired') NOT NULL",
             )
             applied.append("push_queue.kind.expired")
-        sp = sql_dir() / "sp_push.sql"
-        if sp.is_file():
-            blob = sp.read_text(encoding="utf-8-sig")
-            for stmt in split_script(blob):
-                low = stmt.strip().lower()
-                if low.startswith("drop procedure") or low.startswith("create procedure"):
-                    _apply_stmt(cur, stmt)
-            applied.append("sp_push")
+        # card 1099: sp_push.sql is reloaded in _ensure_sp_after_edges, after
+        # transition_edge add and prune.
         cn.commit()
     except Exception:
         cn.rollback()
@@ -1188,8 +1210,12 @@ def roster_070_needed(cn) -> bool:
         cur.close()
 
 
-def reload_routines(cn) -> list[str]:
-    """Drop every function, then apply each fn_/sp_ file in apply order (no tables, no wipe)."""
+def reload_routines(cn, skip_files: tuple[str, ...] | None = None) -> list[str]:
+    """Drop every function, then apply each fn_/sp_ file in apply order (no tables, no wipe).
+
+    skip_files: names such as sp_cmd.sql that must wait until transition_edge is
+    at tip (card 1099: _ensure_sp_after_edges).
+    """
     applied: list[str] = []
     cur = cn.cursor()
     try:
@@ -1199,10 +1225,15 @@ def reload_routines(cn) -> list[str]:
             pass
         n = _drop_functions(cur)
         applied.append(f"functions(drop {n})")
+        skip = {n for n in (skip_files or ())}
         for path in sql_apply_order():
             if not (path.stem.startswith("fn_") or path.stem.startswith("sp_")):
                 continue
             for stmt in split_script(path.read_text(encoding="utf-8-sig")):
+                # card 1099: a skipped file still gets its functions (none CALLs the put); its
+                # procedures wait for _ensure_sp_after_edges.
+                if path.name in skip and not stmt.strip().lower().startswith(("drop function", "create function")):
+                    continue
                 _apply_stmt(cur, stmt)
             applied.append(path.name)
         cn.commit()
@@ -1232,7 +1263,8 @@ def apply_roster_070(cn) -> list[str]:
         raise
     finally:
         cur.close()
-    return [ROSTER_070] + reload_routines(cn)
+    # card 1099: the five files that CALL mill_transition_put wait for _ensure_sp_after_edges.
+    return [ROSTER_070] + reload_routines(cn, skip_files=_SP_AFTER_EDGES)
 
 
 def doing_818_needed(cn) -> bool:
@@ -3294,7 +3326,9 @@ def _ensure_steps(cn) -> dict[str, Any]:
             # #822 columns before the routine reload (mill_doing_put names waiting_why).
             applied.extend(_ensure_doing_waiting(cn))
             if did_818 or not current:
-                applied.extend(reload_routines(cn))
+                # The five files that CALL mill_transition_put wait until
+                # _ensure_sp_after_edges, after the edge add and prune.
+                applied.extend(reload_routines(cn, skip_files=_SP_AFTER_EDGES))
             applied.extend(_ensure_score_series(cn))
             applied.extend(_ensure_payload_fk_drop(cn))
             applied.extend(_ensure_watcher_hint(cn))
@@ -3331,6 +3365,8 @@ def _ensure_steps(cn) -> dict[str, Any]:
             applied.extend(_ensure_tw_call_edges(cn))
             applied.extend(_ensure_mail_body_replace_edge(cn))
             applied.extend(_drop_unwritten_edges_1454(cn))
+            # card 1099: new CALL mill_transition_put bodies only after the edges above.
+            applied.extend(_ensure_sp_after_edges(cn))
             # card 1113: wake.id is AUTO_INCREMENT, payload first (after the 1022 wake table).
             applied.extend(_ensure_wake_auto_id(cn))
             # card 1171: after the 1022 wake table exists.

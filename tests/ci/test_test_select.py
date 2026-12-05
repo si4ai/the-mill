@@ -1,11 +1,14 @@
 """Card 1127: ci/test_select.py and the real ci/test-select.toml.
 
 The suites run once per change: a pull request runs every suite unless its
-diff selects nothing (docs, a version-only pyproject.toml bump), and the
-merge queue never runs them: it passes only if the queue base is an ancestor
-of the PR head (nothing merged ahead), and fails otherwise. A push to main
-or a tag (release.yml calls ci.yml, so its event is the tag push) runs none:
-the same code never runs the suites twice. workflow_dispatch runs both.
+diff selects nothing (docs, a version-only pyproject.toml bump). The
+merge queue runs none when the queue base is an ancestor of the PR head
+(nothing merged ahead), or when a batched entry was tested on the branch
+tip and the entries ahead share none of its files. When the tip has
+moved, or a stacked entry shares files, it runs every suite on the
+queue merge. A push to main or a tag (release.yml calls ci.yml, so its
+event is the tag push) runs none: that code already ran the suites on
+its PR. workflow_dispatch runs both.
 
 Every map assertion loads the map CI reads, not a copy of it.
 """
@@ -326,16 +329,17 @@ def test_merge_group_on_an_ancestor_base_passes_with_no_suite(repo: Path, rules:
     assert "#7" in reason
 
 
-def test_merge_group_on_a_moved_main_fails(repo: Path, rules: ts.Rules) -> None:
-    """Main moved after the PR was tested: the queue fails, it never runs the suites."""
+def test_merge_group_on_a_moved_main_runs_every_suite(repo: Path, rules: ts.Rules) -> None:
+    """Main moved after the PR was tested: run the suites on the queue merge."""
     _commit(repo, {"README.md": "a\n"})
     _git(repo, "switch", "-q", "-c", "pr")
     pr_head = _commit(repo, {"docs/x.md": "b\n"})
     _git(repo, "switch", "-q", "main")
     base = _commit(repo, {"agent_coord/x.py": "y = 2\n"})
     queued = _commit(repo, {"docs/x.md": "b\n"})
-    with pytest.raises(ts.QueueCheckFailed, match=re.escape(ts.MOVED)):
-        ts.github_selection(rules, "merge_group", _queue(repo, 8, pr_head, queued, base))
+    chosen, reason = ts.github_selection(rules, "merge_group", _queue(repo, 8, pr_head, queued, base))
+    assert chosen == BOTH
+    assert "run jobs on the queue merge" in reason
 
 
 @pytest.mark.parametrize("merge_group", [
@@ -367,7 +371,7 @@ def test_cli_merge_group_check_failure_exits_nonzero(tmp_path: Path) -> None:
     """A failed select job turns the required pytest_sql and pytest_no_sql gates red."""
     proc, out = _run(tmp_path, "--github", name="merge_group", event={"merge_group": {"base_sha": "a" * 40, "head_sha": "b" * 40}})
     assert proc.returncode == 1
-    assert "rebase" in proc.stderr
+    assert "no base_sha or head_ref" in proc.stderr
     assert out == ""
 
 
@@ -453,3 +457,52 @@ def test_queue_gate_jobs_cannot_swallow_a_failure(name: str) -> None:
     assert not re.search(r"\|\|\s*(true|:|exit 0)\b", job), name
     if name == "select":
         assert re.search(r"^        run: python3 ci/test_select.py --github$", job, re.M), job
+
+
+def _stacked(repo: Path, b_files: dict[str, str]) -> tuple[dict, str]:
+    """Two PRs tested on the main tip; B is queued behind A, so B's base_sha
+    is A's queue commit, not the tip (merge-queue batching, card 1477)."""
+    tip = _commit(repo, {"README.md": "a\n"})
+    _git(repo, "switch", "-q", "-c", "a")
+    a_head = _commit(repo, {"agent_coord/a.py": "a = 1\n"})
+    _git(repo, "switch", "-q", "-c", "b", tip)
+    b_head = _commit(repo, b_files)
+    _git(repo, "switch", "-q", "main")
+    queued_a = _queued_squash(repo, tip, a_head)
+    queued_b = _queued_squash(repo, queued_a, b_head)
+    event = _queue(repo, 12, b_head, queued_b, queued_a)
+    event["merge_group"]["base_ref"] = "refs/heads/main"
+    return event, tip
+
+
+def test_merge_group_stacked_behind_a_queue_entry_passes(repo: Path, rules: ts.Rules) -> None:
+    """The entry ahead changes other files: B passes with no suite, it is not bumped."""
+    event, tip = _stacked(repo, {"agent_coord/b.py": "b = 1\n"})
+    chosen, reason = ts.github_selection(rules, "merge_group", event)
+    assert chosen == set()
+    assert "#12" in reason and tip[:12] in reason
+
+
+def test_merge_group_stacked_on_a_shared_file_runs_every_suite(repo: Path, rules: ts.Rules) -> None:
+    """The entry ahead changes a file B changes: run the suites on the queue merge."""
+    event, _ = _stacked(repo, {"agent_coord/a.py": "a = 2\n"})
+    chosen, reason = ts.github_selection(rules, "merge_group", event)
+    assert chosen == BOTH
+    assert "run jobs on the queue merge" in reason
+
+
+def test_merge_group_stacked_without_base_ref_runs_every_suite(repo: Path, rules: ts.Rules) -> None:
+    event, _ = _stacked(repo, {"agent_coord/b.py": "b = 1\n"})
+    del event["merge_group"]["base_ref"]
+    chosen, reason = ts.github_selection(rules, "merge_group", event)
+    assert chosen == BOTH
+    assert "run jobs on the queue merge" in reason
+
+
+def test_merge_group_stacked_after_main_moved_runs_every_suite(repo: Path, rules: ts.Rules) -> None:
+    """Main moved past the commit B was tested on: run the suites on the queue merge."""
+    event, _ = _stacked(repo, {"agent_coord/b.py": "b = 1\n"})
+    _commit(repo, {"docs/late.md": "x\n"})
+    chosen, reason = ts.github_selection(rules, "merge_group", event)
+    assert chosen == BOTH
+    assert "run jobs on the queue merge" in reason
