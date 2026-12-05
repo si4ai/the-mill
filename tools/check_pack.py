@@ -27,7 +27,8 @@ listed in NAME_TOKEN_REVIEWED.
 A complete IP outside the documentation ranges fails in the wheel, the sdist,
 git-tracked files (including comments), and git commit messages. That scan
 runs in CI. Loopback, unspecified, and the mill-join prefixes
-192.168.1. / 192.168.1.% / 192.168.1.* may stay.
+192.168.1. / 192.168.1.% / 192.168.1.* may stay. Exact strings in
+ADDRESS_ALLOWLIST may stay; those are product versions, not hosts.
 
 A home path with a concrete login segment (C:\\Users\\<name>, /home/<name>,
 /Users/<name>) and an email address outside the placeholder domains fail in
@@ -114,7 +115,14 @@ _IPV6_RE = re.compile(
 )
 
 
+# Exact complete-IP-shaped tokens that are product versions, not hosts.
+# 8.4.13.1 is the official MySQL 8.4 Windows zip revision.
+ADDRESS_ALLOWLIST = frozenset({"8.4.13.1"})
+
+
 def _ipv4_allowed(text: str) -> bool:
+    if text in ADDRESS_ALLOWLIST:
+        return True
     try:
         ip = ipaddress.ip_address(text)
     except ValueError:

@@ -144,6 +144,9 @@ def test_addresses_loopback_and_doc_ranges_only() -> None:
         assert mod.text_has_forbidden_address("host " + ".".join(map(str, octets)))
     for text in ("127.0.0.1", "0.0.0.0", "203.0.113.5", "198.51.100.7", "192.0.2.1", "v1.2.3", "1.2.3", "0.8.16.1"):
         assert not mod.text_has_forbidden_address(text), text
+    # Official MySQL 8.4 Windows zip revision (ADDRESS_ALLOWLIST).
+    assert not mod.text_has_forbidden_address("zip 8.4.13.1")
+    assert "8.4.13.1" in mod.ADDRESS_ALLOWLIST
 
 
 def test_box_seat_skips_css_and_home_path_still_fails() -> None:
