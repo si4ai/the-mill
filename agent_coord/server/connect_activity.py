@@ -1,6 +1,8 @@
 """Card 1028: connect FEATURE transitions + score views (no new schema).
 
-Uses existing D2/D3 edges (doing: seated<->connected / connect|disconnect).
+Uses D2/D3 edges (doing: seated<->connected / connect|disconnect),
+plus card 1453: connected->connected / busy (a refused second sit) and
+connected->seated / superseded (the old sit ended by mill connect --take).
 activity_id is anchor_id(desk_id) (desk-level connect lifecycle; card 1207: CONNECT_ANCHOR_BASE + desk_id, so it
 never lands on a real tw doing id, which counts up from 1); join_key
 connect:{desk_id}:{session_id} scopes score reads. Meta carries startup_ms
@@ -139,6 +141,60 @@ def emit_disconnect(cn, *, desk_id: int, session_id: int | None = None) -> None:
         from_state=State.connected,
         to_state=State.seated,
         reason=Reason.disconnect,
+        desk_id=did,
+        role="actor",
+        join_key=join_key(did, sid),
+        meta=None,
+    )
+
+
+
+def emit_busy(cn, *, desk_id: int, session_id: int | None = None, since: str | None = None) -> None:
+    """connected -> connected / busy: a second sit was refused (4409) while this session holds the seat."""
+    did = int(desk_id)
+    if did <= 0:
+        return
+    with _lock:
+        sid = int(session_id or _live.get(did, 0) or 0)
+    if sid <= 0:
+        sid = next_session_id(did)
+    _ensure_activity(cn, did)
+    meta = None
+    if since:
+        text = " ".join(str(since).split())[:64]
+        if text:
+            meta = {"since": text}
+    _safe_put(
+        cn,
+        activity_type=ActivityType.doing,
+        activity_id=anchor_id(did),
+        from_state=State.connected,
+        to_state=State.connected,
+        reason=Reason.busy,
+        desk_id=did,
+        role="actor",
+        join_key=join_key(did, sid),
+        meta=meta,
+    )
+
+
+def emit_superseded(cn, *, desk_id: int, session_id: int | None = None) -> None:
+    """connected -> seated / superseded: this sit was ended by mill connect --take."""
+    did = int(desk_id)
+    if did <= 0:
+        return
+    with _lock:
+        sid = int(session_id or _live.pop(did, 0) or 0)
+    if sid <= 0:
+        sid = next_session_id(did)
+    _ensure_activity(cn, did)
+    _safe_put(
+        cn,
+        activity_type=ActivityType.doing,
+        activity_id=anchor_id(did),
+        from_state=State.connected,
+        to_state=State.seated,
+        reason=Reason.superseded,
         desk_id=did,
         role="actor",
         join_key=join_key(did, sid),

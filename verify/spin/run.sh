@@ -123,6 +123,15 @@ V17|wake|-DLIVE=1 -DN=1 -DWK=1 -DTW=1 -DTW_GUARD=1 -DPENDING_OWED=1 -DSKIP_TAKE_
 V18|wake|-DLIVE=1 -DN=1 -DWK=1 -DTW=1 -DSELFG=1|ltl:no_self_loop|violated|F7 before #416: a run a self wake started rings another self wake (the loop)
 V19|wake|-DLIVE=1 -DN=1 -DWK=1 -DTW=1 -DTW_GUARD=1 -DSELFG=1|ltl:no_self_loop|pass|F7, #416: no self wake chain beyond one per lease (V18 is its old-shape mutant)
 V20|wake|-DLIVE=1 -DN=1 -DWK=1 -DTW=1 -DTW_GUARD=1 -DPENDING_OWED=1 -DSKIP_TAKE_ATOMIC=1|handled|pass|the proposed fixes lose nothing: every item delivered and opened
+Q01|wake|-DROOM=1|ltl:no_copy_ring|pass|card 1464 B: a room letter copied to a desk never rings it (mail_to.asked 0, reason room)
+Q02|wake|-DROOM=1|ltl:one_ring|pass|card 1464 B/E: the named desk is woken once for the letter, also when it was mid-run (held, then one follow-up)
+Q03|wake|-DROOM=1|liveltl:named_woken|pass|card 1464 B/E: the named desk is always woken, mid-run or idle
+Q04|wake|-DROOM=1|ltl:opener_once|pass|card 1224: a lapsed turn rings the opener once
+M38|wake|-DROOM=1 -DMUT_COPY_RINGS|ltl:no_copy_ring|violated|mutation of card 1464 B: a copy POSTs as if named (keeps Q01 from being vacuous)
+M39|wake|-DROOM=1 -DMUT_UNREAD_COPY|ltl:no_copy_ring|violated|mutation of card 1464 B: ring-on-leave counts an unread copy (keeps Q01 from being vacuous)
+M40|wake|-DROOM=1 -DMUT_TRAIL_TWICE|ltl:one_ring|violated|mutation of card 1464 E: wake-done sends two follow-ups (keeps Q02 from being vacuous)
+M41|wake|-DROOM=1 -DMUT_DROP_HELD|liveltl:named_woken|violated|mutation of card 1464 E: wake-done drops the held letter, zero follow-ups (keeps Q03 from being vacuous)
+M42|wake|-DROOM=1 -DMUT_EXPIRE_TWICE|ltl:opener_once|violated|mutation of card 1224: a second sweep rings the opener again (keeps Q04 from being vacuous)
 H01|holds|-DDESKS=2 -DPOLICY=0|mutex|pass|mutual exclusion, 2 desks
 H02|holds|-DDESKS=3 -DPOLICY=1|mutex|pass|mutual exclusion, 3 desks
 H03|holds|-DDESKS=3 -DPOLICY=0 -DROUNDS=1|safety|pass|the mill never blocks: no invalid end state
