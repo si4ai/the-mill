@@ -50,6 +50,7 @@ jobs:
     outputs:
       pytest_no_sql_run: ${{ steps.select.outputs.pytest_no_sql_run }}
       pytest_sql_run: ${{ steps.select.outputs.pytest_sql_run }}
+      pytest_windows: ${{ steps.select.outputs.pytest_windows }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -619,6 +620,126 @@ jobs:
           path: pytest-sql-full-junit.xml
           if-no-files-found: warn
 
+
+  # Windows runs only on a pull request or merge group whose base is
+  # main (select sets pytest_windows). A failure fails ci_gate on
+  # that merge. Card PRs and queue runs into release/** skip this
+  # job. Linux catches functionality; Windows catches platform
+  # issues only (paths, line endings, file locking, default
+  # encoding, process quoting).
+  # Python 3.13: mysql-connector-python has had no cp312 Windows
+  # wheel since 9.7, so 3.12 on Windows is pure-Python only. 3.13
+  # has the C extension wheel, which is what the book requires.
+  pytest_windows:
+    needs: [select, build_pack]
+    if: needs.select.outputs.pytest_windows == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Official node-v24.21.0-win-x64.zip SHA256 from nodejs.org.
+      NODE_VERSION: v24.21.0
+      NODE_SHA256: 158f7685b44de51f6c0df1d153526cbcd3e1bc739a8dfc607721cef75de9e541
+      # Official zip from cdn.mysql.com. MD5 d05e97a33b1bb0f49d88f09447bc3f9c
+      # is published on dev.mysql.com/downloads/mysql/8.4.html. The
+      # SHA256 is of that same zip after the official MD5 matched.
+      MYSQL_DIST: mysql-8.4.13.1-winx64
+      MYSQL_SHA256: b96b13299bd0e74deaf543ae77d7aea5dac57bfae24ae30902d8899912a43382
+      MYSQL_MD5: d05e97a33b1bb0f49d88f09447bc3f9c
+      AGENT_COORD_HOST: 127.0.0.1
+      AGENT_COORD_USER: root
+      AGENT_COORD_PASSWORD: root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: ba6be94ccf3d9e58debedc7e110ef497bdfba381
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
+      - run: mv .si4ai-github/tools .si4ai-tools
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: ${{ !startsWith(github.ref, 'refs/tags/') && 'pip' || '' }}
+          cache-dependency-path: tools/ci-lock/*.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: Install Node (official zip, sha256 checked)
+        run: |
+          set -eu
+          zip="$RUNNER_TEMP/node.zip"
+          curl -fsSL --retry 5 --retry-all-errors -o "$zip" \
+            "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-win-x64.zip"
+          echo "${NODE_SHA256}  ${zip}" | sha256sum -c -
+          python -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$zip" "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/node-${NODE_VERSION}-win-x64" >> "$GITHUB_PATH"
+      - run: test "$(node -v)" = "$NODE_VERSION"
+      - run: npm ci --prefix tools/wall-validators
+      - run: |
+          python -m pip install "pip @ https://files.pythonhosted.org/packages/3f/06/3e4420302363fbb71be3c7f35ce042f54bfca330e3e66b3a2e3c4cca579f/pip-26.2.2-py3-none-any.whl#sha256=fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70"
+          python -m pip install --require-hashes -r tools/ci-lock/ci-windows.txt
+      - run: python -m pip install --no-deps --no-build-isolation dist/the_mill-*.tar.gz
+      - run: python -m pip check
+      - name: Install MySQL 8.4 (official zip, md5 and sha256 checked)
+        run: |
+          set -eu
+          zip="$RUNNER_TEMP/mysql.zip"
+          curl -fsSL --retry 5 --retry-all-errors -o "$zip" \
+            "https://cdn.mysql.com/Downloads/MySQL-8.4/${MYSQL_DIST}.zip"
+          echo "${MYSQL_SHA256}  ${zip}" | sha256sum -c -
+          echo "${MYSQL_MD5}  ${zip}" | md5sum -c -
+          python -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$zip" "$RUNNER_TEMP"
+          mysql_home="$RUNNER_TEMP/${MYSQL_DIST}"
+          datadir="$RUNNER_TEMP/mysql-data"
+          mkdir -p "$datadir"
+          "$mysql_home/bin/mysqld.exe" --initialize-insecure --datadir="$datadir" --console
+          "$mysql_home/bin/mysqld.exe" --datadir="$datadir" --bind-address=127.0.0.1 --port=3306 --mysqlx=0 &
+          echo "$mysql_home/bin" >> "$GITHUB_PATH"
+      - name: Wait for MySQL and set the CI root password
+        shell: python
+        run: |
+          import os, subprocess, sys, time, mysql.connector
+          last = None
+          for _ in range(60):
+              try:
+                  mysql.connector.connect(host="127.0.0.1", user="root", password="", connection_timeout=5).close()
+                  break
+              except Exception as e:
+                  last = e
+                  time.sleep(2)
+          else:
+              sys.exit("mysql not ready: %s" % last)
+          mysql_bin = os.path.join(os.environ["RUNNER_TEMP"], os.environ["MYSQL_DIST"], "bin", "mysql.exe")
+          subprocess.run(
+              [mysql_bin, "-uroot", "--protocol=TCP", "-h127.0.0.1", "-e",
+               "ALTER USER 'root'@'localhost' IDENTIFIED BY 'root'; "
+               "CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY 'root'; "
+               "GRANT ALL ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION; "
+               "FLUSH PRIVILEGES;"],
+              check=True,
+          )
+          mysql.connector.connect(host="127.0.0.1", user="root", password="root", connection_timeout=5).close()
+      - name: Run the full Windows suite
+        run: |
+          set -eu
+          python -m pytest tests -m "not sql"
+          python -m pytest tests -m sql -n 2 --dist loadgroup --durations=50 --junitxml=pytest-sql-windows-junit.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pytest-sql-windows-junit
+          path: pytest-sql-windows-junit.xml
+          if-no-files-found: warn
+
   # Publishes the required check named ci_gate in one pass and exits.
   # Does not hold a runner while other jobs on this sha are still running.
   ci_gate_signal:
@@ -635,6 +756,7 @@ jobs:
       - precheck
       - pytest_full_no_sql
       - pytest_full_sql
+      - pytest_windows
     if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -652,4 +774,6 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
           EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          MQ_BASE_REF: ${{ github.event.merge_group.base_ref }}
         run: python3 ci/ci_gate.py --once --publish-check

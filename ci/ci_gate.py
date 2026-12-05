@@ -41,9 +41,35 @@ SIGNAL_JOBS = ("ci_gate_signal",)
 OK = {"success", "skipped"}
 BAD = {"failure", "cancelled", "startup_failure", "timed_out", "action_required"}
 SKIP_JOBS = frozenset(SIGNAL_JOBS + (SELF_WORKFLOW,))
+# On a merge into main, these jobs must be present and successful.
+# Skipped is not ok: the Windows job is required on main and skipped
+# on release branches.
+MAIN_EXPECTED_JOBS = ("pytest_windows",)
 
 
-def evaluate(jobs: list[dict]) -> tuple[bool, list[str], dict[str, str]]:
+def ref_name(ref: str) -> str:
+    """Branch name from a ref (refs/heads/main or main)."""
+    ref = (ref or "").strip()
+    prefix = "refs/heads/"
+    if ref.startswith(prefix):
+        return ref[len(prefix):]
+    return ref
+
+
+def targets_main(env: dict[str, str] | None = None) -> bool:
+    """True when the pull request or merge group targets main."""
+    env = os.environ if env is None else env
+    event = env.get("EVENT_NAME", "")
+    if event == "pull_request":
+        base = ref_name(env.get("PR_BASE_REF") or env.get("GITHUB_BASE_REF") or "")
+        return base == "main"
+    if event == "merge_group":
+        base = ref_name(env.get("MQ_BASE_REF") or env.get("GITHUB_BASE_REF") or "")
+        return base == "main"
+    return False
+
+
+def evaluate(jobs: list[dict], into_main: bool = False) -> tuple[bool, list[str], dict[str, str]]:
     """Return (ok, bad labels, name->conclusion) for completed jobs.
 
     jobs is a list of {name, conclusion, status, workflow?} dicts for
@@ -51,6 +77,8 @@ def evaluate(jobs: list[dict]) -> tuple[bool, list[str], dict[str, str]]:
     ok or bad yet; pending() treats them as not done. Signal jobs are
     ignored so a still-running publisher does not fail the gate.
     The published check named ci_gate is ignored for the same reason.
+    When into_main is true, MAIN_EXPECTED_JOBS must be present and
+    successful; skipped or missing fails the gate.
     """
     results: dict[str, str] = {}
     bad: list[str] = []
@@ -64,6 +92,18 @@ def evaluate(jobs: list[dict]) -> tuple[bool, list[str], dict[str, str]]:
             bad.append(f"{name}={conclusion}")
         elif conclusion and conclusion not in OK:
             bad.append(f"{name}={conclusion}")
+    if into_main:
+        seen = set(bad)
+        for name in MAIN_EXPECTED_JOBS:
+            if name not in results:
+                label = f"{name}=missing"
+            elif results[name] != "success":
+                label = f"{name}={results[name]}"
+            else:
+                continue
+            if label not in seen:
+                bad.append(label)
+                seen.add(label)
     return (not bad, bad, results)
 
 
@@ -292,7 +332,7 @@ def run_is_busy(run: dict, jobs: list[dict]) -> bool:
     return False
 
 
-def pending(event: str, runs: list[dict], jobs: list[dict]) -> list[str]:
+def pending(event: str, runs: list[dict], jobs: list[dict], into_main: bool = False) -> list[str]:
     """Why the gate should keep waiting."""
     reasons = []
     have = {(run.get("name") or "") for run in runs}
@@ -317,6 +357,11 @@ def pending(event: str, runs: list[dict], jobs: list[dict]) -> list[str]:
         status = (job.get("status") or "").lower()
         if status and status != "completed":
             reasons.append(f"job {job.get('name')}={status}")
+    if into_main:
+        names = {(job.get("name") or "") for job in jobs}
+        for name in MAIN_EXPECTED_JOBS:
+            if name not in names:
+                reasons.append(f"job {name}=missing")
     return reasons
 
 
@@ -426,14 +471,15 @@ def evaluate_once(
         print(msg)
         publish("completed", "failure", msg)
         return 1
-    ok, bad, results = evaluate(jobs)
+    into_main = targets_main()
+    ok, bad, results = evaluate(jobs, into_main=into_main)
     if not ok:
         msg = "ci_gate failed: " + ", ".join(bad)
         print("ci_gate jobs:", json.dumps(results, sort_keys=True))
         print(msg)
         publish("completed", "failure", msg)
         return 1
-    reasons = pending(event, runs, jobs)
+    reasons = pending(event, runs, jobs, into_main=into_main)
     if reasons:
         msg = "waiting: " + "; ".join(reasons)
         print(msg, flush=True)

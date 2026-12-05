@@ -76,12 +76,14 @@ def test_single_star_stays_in_one_directory() -> None:
 
 
 def test_real_map_names_only_jobs_ci_yml_gates_on_select() -> None:
-    """The selectable jobs are exactly the ci.yml jobs whose if reads the select output."""
+    """The path map names the path-selected jobs. ci.yml also gates
+    pytest_windows on a select output, but that bit is event-based."""
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     gated = set(re.findall(r"^\s+if: needs\.select\.outputs\.(\w+) == 'true'$", ci, re.M))
-    assert gated == set(ts.KNOWN_JOBS)
+    assert gated == set(ts.KNOWN_JOBS) | {ts.WINDOWS_JOB}
     used = {job for _, jobs in ts.load_map() for job in jobs}
     assert used == set(ts.KNOWN_JOBS)
+    assert ts.WINDOWS_JOB not in used
 
 
 def test_one_file_matching_two_rules_gets_the_union(rules: ts.Rules) -> None:
@@ -223,13 +225,13 @@ def test_cli_push_runs_no_suite_and_writes_output(tmp_path: Path) -> None:
     for ref in ("refs/heads/main", "refs/tags/v0.8.15"):
         proc, out = _run(tmp_path, "--github", event={"ref": ref})
         assert proc.returncode == 0, proc.stderr
-        assert out.splitlines()[-2:] == ["pytest_no_sql_run=false", "pytest_sql_run=false"]
+        assert out.splitlines()[-3:] == ["pytest_no_sql_run=false", "pytest_sql_run=false", "pytest_windows=false"]
 
 
 def test_cli_dispatch_runs_every_job(tmp_path: Path) -> None:
     proc, out = _run(tmp_path, "--github", name="workflow_dispatch")
     assert proc.returncode == 0, proc.stderr
-    assert out.splitlines() == ["pytest_no_sql_run=true", "pytest_sql_run=true"]
+    assert out.splitlines() == ["pytest_no_sql_run=true", "pytest_sql_run=true", "pytest_windows=false"]
 
 
 def test_push_selects_no_suite(rules: ts.Rules) -> None:
@@ -506,3 +508,27 @@ def test_merge_group_stacked_after_main_moved_runs_every_suite(repo: Path, rules
     chosen, reason = ts.github_selection(rules, "merge_group", event)
     assert chosen == BOTH
     assert "run jobs on the queue merge" in reason
+
+
+def test_cli_pull_request_into_main_turns_windows_on(tmp_path: Path) -> None:
+    event = {"pull_request": {"base": {"sha": "0" * 40, "ref": "main"}, "head": {"sha": "1" * 40}}}
+    proc, out = _run(tmp_path, "--github", name="pull_request", event=event)
+    assert proc.returncode == 0, proc.stderr
+    assert "pytest_windows=true" in out.splitlines()
+
+
+def test_cli_pull_request_into_release_turns_windows_off(tmp_path: Path) -> None:
+    event = {"pull_request": {"base": {"sha": "0" * 40, "ref": "release/0.8.20"}, "head": {"sha": "1" * 40}}}
+    proc, out = _run(tmp_path, "--github", name="pull_request", event=event)
+    assert proc.returncode == 0, proc.stderr
+    assert "pytest_windows=false" in out.splitlines()
+
+
+def test_cli_merge_group_into_main_turns_windows_on(tmp_path: Path) -> None:
+    event = {"merge_group": {"base_sha": "0" * 40, "head_sha": "1" * 40, "head_ref": "gh-readonly-queue/main/pr-1-0", "base_ref": "refs/heads/main"}}
+    # this event cannot read the PR head, so --github exits 1; still
+    # check the helper directly.
+    import ci.test_select as ts
+    assert ts.targets_main_event("merge_group", event) is True
+    assert ts.targets_main_event("merge_group", {"merge_group": {"base_ref": "refs/heads/release/0.8.20"}}) is False
+    assert ts.targets_main_event("push", {"ref": "refs/heads/main"}) is False

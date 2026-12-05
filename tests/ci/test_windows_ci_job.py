@@ -1,0 +1,44 @@
+"""pytest_windows runs the full suite only on merges into main and blocks there."""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from ci.ci_gate import MAIN_EXPECTED_JOBS  # noqa: E402  # import after sys.path insert
+
+CI = ROOT / ".github" / "workflows" / "ci.yml"
+
+
+def test_pytest_windows_job_shape():
+    data = yaml.safe_load(CI.read_text(encoding="utf-8"))
+    job = data["jobs"]["pytest_windows"]
+    assert job["runs-on"] == "windows-latest"
+    assert job["if"] == "needs.select.outputs.pytest_windows == 'true'"
+    assert "continue-on-error" not in job
+    assert job["timeout-minutes"] == 60
+    assert job["defaults"]["run"]["shell"] == "bash"
+    assert job["env"]["NODE_SHA256"] == "158f7685b44de51f6c0df1d153526cbcd3e1bc739a8dfc607721cef75de9e541"
+    assert job["env"]["MYSQL_SHA256"] == "b96b13299bd0e74deaf543ae77d7aea5dac57bfae24ae30902d8899912a43382"
+    blob = yaml.dump(job)
+    assert "python-version: '3.13'" in blob or 'python-version: "3.13"' in blob
+    assert "tools/ci-lock/ci-windows.txt" in blob
+    assert 'tests -m "not sql"' in blob
+    assert "tests -m sql" in blob
+    assert "cdn.mysql.com/Downloads/MySQL-8.4/" in blob
+    assert "node-v24.21.0-win-x64.zip" in blob or "${NODE_VERSION}-win-x64.zip" in blob
+
+
+def test_select_and_gate_wire_windows():
+    text = CI.read_text(encoding="utf-8")
+    assert "pytest_windows: ${{ steps.select.outputs.pytest_windows }}" in text
+    assert "PR_BASE_REF:" in text
+    assert "MQ_BASE_REF:" in text
+    assert "pytest_windows" in MAIN_EXPECTED_JOBS
+    data = yaml.safe_load(text)
+    assert "pytest_windows" in data["jobs"]["ci_gate_signal"]["needs"]

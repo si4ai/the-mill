@@ -14,10 +14,12 @@ sys.path.insert(0, str(ROOT))
 import ci.ci_gate as gate  # noqa: E402  # import after sys.path insert
 from ci.ci_gate import (  # noqa: E402  # import after sys.path insert
     EXPECTED,
+    MAIN_EXPECTED_JOBS,
     SIGNAL_JOBS,
     evaluate,
     evaluate_once,
     pending,
+    targets_main,
 )
 
 WF = ROOT / ".github" / "workflows"
@@ -58,6 +60,7 @@ def test_each_watched_workflow_has_a_final_signal_job():
             "precheck",
             "pytest_full_no_sql",
             "pytest_full_sql",
+            "pytest_windows",
         ],
         "pr_text.yml": ["pr_text"],
         "codeql.yml": ["analyze"],
@@ -395,3 +398,66 @@ def test_once_fails_when_the_newest_run_was_cancelled(monkeypatch):
     assert rc == 1
     assert published[-1][:2] == ("completed", "failure")
     assert "pr_text / event=cancelled" in published[-1][2]
+
+
+def test_windows_blocks_only_on_merges_into_main():
+    assert MAIN_EXPECTED_JOBS == ("pytest_windows",)
+    ok, bad, _ = evaluate(
+        [
+            {"name": "pytest_sql", "conclusion": "success"},
+            {"name": "pytest_windows", "conclusion": "skipped"},
+        ],
+        into_main=False,
+    )
+    assert ok and bad == []
+    ok, bad, _ = evaluate(
+        [
+            {"name": "pytest_sql", "conclusion": "success"},
+            {"name": "pytest_windows", "conclusion": "failure"},
+        ],
+        into_main=True,
+    )
+    assert not ok and "pytest_windows=failure" in bad
+    ok, bad, _ = evaluate(
+        [
+            {"name": "pytest_sql", "conclusion": "success"},
+            {"name": "pytest_windows", "conclusion": "skipped"},
+        ],
+        into_main=True,
+    )
+    assert not ok and "pytest_windows=skipped" in bad
+    ok, bad, _ = evaluate(
+        [
+            {"name": "pytest_sql", "conclusion": "success"},
+        ],
+        into_main=True,
+    )
+    assert not ok and "pytest_windows=missing" in bad
+    ok, bad, _ = evaluate(
+        [
+            {"name": "pytest_sql", "conclusion": "success"},
+            {"name": "pytest_windows", "conclusion": "success"},
+        ],
+        into_main=True,
+    )
+    assert ok and bad == []
+
+
+def test_targets_main_reads_base_ref_from_env(monkeypatch):
+    monkeypatch.setenv("EVENT_NAME", "pull_request")
+    monkeypatch.setenv("PR_BASE_REF", "main")
+    assert targets_main() is True
+    monkeypatch.setenv("PR_BASE_REF", "release/0.8.20")
+    assert targets_main() is False
+    monkeypatch.setenv("EVENT_NAME", "merge_group")
+    monkeypatch.setenv("MQ_BASE_REF", "refs/heads/main")
+    assert targets_main() is True
+    monkeypatch.setenv("EVENT_NAME", "push")
+    assert targets_main() is False
+
+
+def test_pending_waits_for_missing_windows_on_main():
+    runs = [{"name": n, "status": "completed"} for n in ("ci", "codeql", "validator")]
+    jobs = [{"name": "pytest_sql", "status": "completed", "conclusion": "success"}]
+    assert "job pytest_windows=missing" in pending("merge_group", runs, jobs, into_main=True)
+    assert pending("merge_group", runs, jobs, into_main=False) == []
