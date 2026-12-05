@@ -752,6 +752,49 @@ def _h_session(c: Book, body: dict[str, Any], project: str, owner: str | None) -
     return views[:limit]
 
 
+def _csv(raw: Any) -> list[str]:
+    """A desk list from a JSON list or a comma string, blanks and repeats dropped, order kept."""
+    items = raw if isinstance(raw, (list, tuple)) else str(raw or "").split(",")
+    out: list[str] = []
+    for x in items:
+        x = str(x or "").strip()
+        if x and x not in out:
+            out.append(x)
+    return out
+
+
+def desk_report_view(c: Book, *, window: str = "", desks: Any = None, cards: Any = False, card_limit: Any = None) -> dict[str, Any]:
+    """Card 1450: the per-desk report (records/desk_report.py) with each desk's live block from the same
+    views `mill connected` and GET /api/v1/doing read. One answer for `mill report desk` and GET /api/v1/desk-report."""
+    from agent_coord.server.records import desk_report as rec_report
+
+    names = [_stored(n) for n in _csv(desks)]
+    try:
+        limit = rec_report.CARD_LIMIT if card_limit in (None, "") else int(card_limit)
+        out = rec_report.read(c._cn, window=str(window or ""), desks=names or None, cards=bool(cards), card_limit=limit)
+    except (ValueError, TypeError) as e:
+        raise CoordError(f"report desk: {e}") from None
+    live = {str(v.get("owner") or ""): v for v in _h_session(c, {"all": True}, "", None)}
+    for row in out["desks"]:
+        v = live.get(row["desk"]) or {}
+        row["live"] = {
+            "reach": v.get("reach") or "offline",
+            "alive": bool(v.get("alive")),
+            "running_runs": int(v.get("n") or 0),
+            "sessions": len(v.get("sessions") or []),
+        }
+    return out
+
+
+def _h_report(c: Book, body: dict[str, Any], project: str, owner: str | None) -> Any:
+    """`mill report desk` (card 1450): how each desk works its cards over a window. Read-only."""
+    kind = str(body.get("kind") or "").strip().lower()
+    if kind != "desk":
+        raise CoordError("report: say what to report; the kind is desk (mill report desk)")
+    return desk_report_view(c, window=body.get("window") or "", desks=body.get("desks"), cards=body.get("cards"),
+                            card_limit=body.get("card_limit"))
+
+
 def _age(seconds: Any) -> str:
     try:
         s = max(0, int(seconds))
@@ -4747,6 +4790,7 @@ HANDLERS = {
     "rooms": _h_rooms,
     "todo": _h_todo,
     "session": _h_session,
+    "report": _h_report,
     "project": _h_project,
     "join": _h_here,
     "label": _h_label_name,
