@@ -4,7 +4,7 @@ Pure functions over the mill_score_points rows; no SQL here. Points arrive
 newest first by their time (--at, else when recorded).
 
 Trend weighs the newest point (#307). better says which way is good.
-- under 2 points: new
+- under 2 points: new, or met when the one point is at or past the target (#1455)
 - the newest step against the point before it: past FLAT_PCT of that point
   it is improving or worse; a step back inside FLAT_PCT is flat
 - an unchanged newest point is flat (equal values never read improving,
@@ -65,7 +65,8 @@ def _flat(delta: float, base: float) -> bool:
 def trend(values_newest_first: list[float], better: str = "up", target: Any = None) -> str:
     vals = [float(v) for v in list(values_newest_first)[:TREND_POINTS]]
     if len(vals) < 2:
-        return "new"
+        # One point has no step to weigh, but it can already meet its target (card 1455).
+        return "met" if vals and gap(vals[0], target, better) == "met" else "new"
     sign = -1.0 if better == "down" else 1.0
     step = sign * (vals[0] - vals[1])
     if not _flat(step, vals[1]):

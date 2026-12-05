@@ -18,6 +18,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable
 
+from agent_coord.client.fsreplace import replace_file
 from agent_coord.client.outbound import canonical_command
 
 LINE_MAX = 32768
@@ -979,7 +980,7 @@ class RunGate:
         tmp = directory / "pointer.json.tmp"
         tmp.write_text(json.dumps(body, separators=(",", ":")), encoding="utf-8")
         _own(tmp, directory=False)
-        os.replace(tmp, target)
+        replace_file(tmp, target)
         _own(target, directory=False)
         self._pointer = target
 

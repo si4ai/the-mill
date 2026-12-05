@@ -236,3 +236,48 @@ def test_help_names_the_flags(capsys, command, flags):
         main([command, "--help"])
     out = capsys.readouterr().out
     assert all(f in out for f in flags)
+
+
+# --- card 999: the office cuts the room page -----------------------------------
+
+def _office_page(n, of, letters_on_page, total):
+    chain = letters_on_page
+    return {"id": 191, "chain": chain, "tree": "build-room", "root_id": 191, "root_type": "mail",
+            "thread": 1, "latest_id": 9999, "scope": "room", "room_letters": total,
+            "room_page": {"n": n, "of": of, "size": MAIL_PAGE, "letters": total}}
+
+
+def test_room_read_asks_the_office_for_one_page(monkeypatch, capsys):
+    sent = {}
+
+    def fake(args, body):
+        sent.update(body)
+        from agent_coord.server.mill_json import with_bytes
+        reply, _ = with_bytes({"id": "r1", "ok": True, "sync": [], "mill": "t",
+                               "result": _office_page(2, 24, letters(50), 1151)})
+        return dict(reply)
+
+    monkeypatch.setattr(http, "_todo_call", fake)
+    monkeypatch.setattr("agent_coord.client.outbound.body_from_args", lambda args: {"verb": "mail-thread"})
+    rc, line, row = _run(capsys, "mail-thread", scope="room", page=2)
+    assert rc == 0 and sent["room_page"] == 2
+    assert len(row["result"]["chain"]) == 50 and "room_page" not in row["result"]
+    assert row["page"]["n"] == 2 and row["page"]["of"] == 24 and row["page"]["letters"] == 1151
+    assert row["page"]["next"] == "--page 3" and row["page"]["order"].startswith("page 1")
+
+
+def test_room_page_block_is_the_block_a_client_cut_makes():
+    rows = letters(120)
+    for page in (1, 2, 3):
+        _, mine = __import__("agent_coord.client.mail_rows", fromlist=["x"]).cut_newest(rows, page)
+        from agent_coord.client.mail_rows import room_page_block
+        theirs = room_page_block({"n": mine["n"], "of": mine["of"], "size": mine["size"],
+                                  "letters": mine["letters"]})
+        assert theirs == mine
+
+
+def test_older_office_sends_the_whole_room_and_the_client_still_cuts_it(monkeypatch, capsys):
+    _wall(monkeypatch, room(120), "mail-thread")
+    rc, line, row = _run(capsys, "mail-thread", scope="room")
+    assert rc == 0 and len(row["result"]["chain"]) == MAIL_PAGE
+    assert row["page"]["of"] == 3

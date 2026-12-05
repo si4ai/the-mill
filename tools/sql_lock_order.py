@@ -9,6 +9,7 @@ statements take, in order, with CALLs and MILL_NAME_* functions inlined:
 - INSERT ... SELECT, a subquery in UPDATE or DELETE, and a routine's IF/ELSEIF
   condition or SET x = (SELECT ...) read with S locks (seen in
   performance_schema.data_locks); a plain SELECT ... INTO is a consistent read.
+- SELECT ... FOR SHARE takes a shared (S) lock on the rows it names.
 - SELECT ... FOR UPDATE, UPDATE and DELETE take an exclusive (X) lock on the
   rows they name.
 
@@ -135,7 +136,10 @@ def _paren(s: str, i: int) -> int:
 
 
 def norm(expr: str) -> str:
-    return re.sub(r"\s+", "", expr.strip()).lower()
+    out = re.sub(r"\s+", "", expr.strip()).lower()
+    # card 1099: ifnull(x,0) names the same row as x (mill_transition_put's desk_id).
+    m = re.fullmatch(r"ifnull\(([a-z_][a-z0-9_.]*),0\)", out)
+    return m.group(1) if m else out
 
 
 def load_fks(sql: Path) -> list[Fk]:
@@ -374,6 +378,13 @@ class Analyzer:
             fm = re.search(r"\bFROM\s+(.*?)(?:\bWHERE\b(.*?))?(?:\bORDER\s+BY\b.*|\bLIMIT\b.*|" + fu + r")$", st, re.I)
             if fm:
                 locks += self._from_locks(fm.group(1), fm.group(2) or "", "X", where, "for update")
+            return locks
+        fs = r"\bFOR\s+SHARE\s*"
+        if re.search(fs + "$", st, re.I) and re.match(r"SELECT\b", st, re.I):
+            # card 1099: SELECT ... FOR SHARE takes a shared (S) lock on the rows it names.
+            fm = re.search(r"\bFROM\s+(.*?)(?:\bWHERE\b(.*?))?(?:\bORDER\s+BY\b.*|\bLIMIT\b.*|" + fs + r")$", st, re.I)
+            if fm:
+                locks += self._from_locks(fm.group(1), fm.group(2) or "", "S", where, "for share")
             return locks
         return locks
 

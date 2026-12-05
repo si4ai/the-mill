@@ -12,6 +12,8 @@ AGENT_COORD_MILL_HOME relocates mill_home (tests); default ~/.mill.
 """
 from __future__ import annotations
 
+from agent_coord.client.fsreplace import replace_file
+
 import hashlib
 import os
 import re
@@ -212,7 +214,7 @@ def write_session_token(
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(tok + "\n", encoding="utf-8")
         _restrict_owner_only(tmp, is_dir=False)
-        os.replace(tmp, path)
+        replace_file(tmp, path)
         _restrict_owner_only(path, is_dir=False)
         meta = root / f"{stem}.desk"
         meta.write_text(bare + "\n", encoding="utf-8")
@@ -236,7 +238,7 @@ def write_session_token(
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(tok + "\n", encoding="utf-8")
         _restrict_owner_only(tmp, is_dir=False)
-        os.replace(tmp, path)
+        replace_file(tmp, path)
         _restrict_owner_only(path, is_dir=False)
         if primary is None:
             primary = path
@@ -394,7 +396,7 @@ def write_active_desk(owner: str, *, dest: Path | None = None) -> Path:
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(who + "\n", encoding="utf-8")
     _restrict_owner_only(tmp, is_dir=False)
-    os.replace(tmp, path)
+    replace_file(tmp, path)
     _restrict_owner_only(path, is_dir=False)
     return path
 

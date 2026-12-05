@@ -26,6 +26,9 @@ import precommit_hygiene as ph  # noqa: E402
 NAME = "Qu" + "illonde"
 
 
+_SH = shutil.which("sh") or "sh"
+
+
 def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=check)
 
@@ -56,8 +59,10 @@ def repo(tmp_path: Path) -> Path:
 def _hook(repo: Path, msg: str, cwd: Path) -> subprocess.CompletedProcess:
     f = cwd / "msg.txt"
     f.write_text(msg, encoding="utf-8")
+    # Git runs a hook through sh, and a script is not a Windows executable;
+    # forward slashes keep dirname "$0" working in Git's sh.
     return subprocess.run(
-        [str(repo / ".githooks" / "commit-msg"), str(f)], cwd=cwd, capture_output=True, text=True
+        [_SH, (repo / ".githooks" / "commit-msg").as_posix(), f.as_posix()], cwd=cwd, capture_output=True, text=True
     )
 
 
@@ -152,6 +157,6 @@ def test_hook_without_its_tools_fails_closed(tmp_path: Path) -> None:
     shutil.copytree(ROOT / ".githooks", hooks)
     msg = tmp_path / "m.txt"
     msg.write_text("title\n", encoding="utf-8")
-    res = subprocess.run([str(hooks / "commit-msg"), str(msg)], cwd=tmp_path, capture_output=True, text=True)
+    res = subprocess.run([_SH, (hooks / "commit-msg").as_posix(), msg.as_posix()], cwd=tmp_path, capture_output=True, text=True)
     assert res.returncode != 0
     assert "commit-msg:" in res.stderr

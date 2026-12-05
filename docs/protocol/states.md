@@ -54,16 +54,18 @@ Todo lifecycle (who-may): volunteer `claim` / `unclaim` / first `pass` (claimed-
 
 ```mermaid
 stateDiagram-v2
-  [*] --> parked: mill create todo --status parked
-  [*] --> open: mill create todo
-  parked --> open: unpark
-  open --> claimed: claim / assign
-  claimed --> claimed: claim --take-over
-  claimed --> open: unclaim
-  claimed --> shipped: pass volunteer
-  shipped --> done: pass --done asker or Admin
-  done --> shipped: pass --back
-  shipped --> claimed: pass --back
+  %% transitions: todo
+  [*] --> parked: mill create todo --status parked [create_parked]
+  [*] --> open: mill create todo [create]
+  parked --> open: unpark [unpark]
+  open --> claimed: claim, assign [claim, assign]
+  claimed --> claimed: claim --take-over [take_over]
+  claimed --> open: unclaim [unclaim]
+  claimed --> shipped: pass volunteer [pass_ship]
+  shipped --> done: pass --done asker or Admin [pass_done]
+  done --> shipped: pass --back [pass_back]
+  shipped --> claimed: pass --back [pass_back]
+  shipped --> open: pass --back, no volunteer [pass_back]
   done --> [*]
 ```
 
@@ -71,8 +73,17 @@ Retire is a soft delete beside the lifecycle: any status, the status is kept.
 
 ```mermaid
 stateDiagram-v2
+  %% transitions: todo
+  any --> retired: retire todo [retire]
+  retired --> prior: reclaim todo (status it had) [reclaim]
+```
+
+The activity row itself goes live to retired and back (F103). Those names are not transition_edge states.
+
+```mermaid
+stateDiagram-v2
   live --> retired: retire todo
-  retired --> live: reclaim todo (prior status)
+  retired --> live: reclaim todo
 ```
 
 ```mermaid

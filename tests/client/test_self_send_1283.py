@@ -97,7 +97,7 @@ def _bridge(tmp_path, monkeypatch, verb: str) -> tuple[dict, int]:
                 break
             await asyncio.sleep(0.02)
         assert ep
-        reader, writer = await asyncio.open_connection("127.0.0.1", int(ep["port"]))
+        reader, writer = await __import__("agent_coord.client.seat.sock", fromlist=["x"]).open_endpoint(ep)
         req = {
             "id": "r1",
             "verb": verb,

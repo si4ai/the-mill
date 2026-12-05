@@ -17,7 +17,7 @@
   var ALIAS = {
     "": "", desks: "desks", session: "desks", here: "desks", jobs: "todo", todo: "todo", plan: "todo", trees: "todo",
     nest: "todo", backlog: "todo", board: "todo", issues: "todo", mail: "mail", priorities: "priorities",
-    score: "score", scorecards: "score", floor: "collab", collab: "collab"
+    score: "score", scorecards: "score", floor: "collab", collab: "collab", "desk-report": "desks"
   };
   var NEEDS = {
     desks: ["labels", "scores", "todos", "holds", "mail", "events"],
@@ -69,11 +69,17 @@
   /* Score tab: which area groups the reader opened or shut ({mail: true, cards: false}). */
   var SCORE_OPEN_KEY = "rd-score-open";
   var ERR_WIN_KEY = "rd-derr-win";
+  /* Card 1450: DESKS has two views, the desk list and the desk report, with its own window. */
+  var DESK_VIEW_KEY = "rd-desks-view", DR_WIN_KEY = "rd-dr-win";
+  var DESK_VIEWS = [{ key: "desks", label: "Desks" }, { key: "report", label: "Report" }];
 
   var data = { agents: {}, names: {}, todos: {}, mail: {}, labels: {}, scores: {}, holds: {}, rooms: {}, trees: {}, events: {}, runs: {}, history: {}, replay: null, doing: null, stations: null, rosterList: null };
   var winData = {}, noWindow = {};
   var gotAt = {}, inflight = {};
-  var state = { tab: "desks", legacy: false, pick: loadPick(), range: loadRange(), sel: {}, phoneDesk: false, scoreOpen: loadScoreOpen(), errWin: load(ERR_WIN_KEY, "7d") === "30d" ? "30d" : "7d" };
+  var state = { tab: "desks", legacy: false, pick: loadPick(), range: loadRange(), sel: {}, phoneDesk: false, scoreOpen: loadScoreOpen(), errWin: load(ERR_WIN_KEY, "7d") === "30d" ? "30d" : "7d",
+    drWin: R.DR_WINDOWS.indexOf(load(DR_WIN_KEY, "7d")) >= 0 ? load(DR_WIN_KEY, "7d") : "7d", drOpen: {}, drLimit: {} };
+  /* Desk report reads: {win: got} for the rows, {win|desk: got} for one desk's cards. */
+  var drData = {}, drCards = {};
 
   function load(k, d) { try { var v = localStorage.getItem(k); return v == null || v === "" ? d : v; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } }
@@ -236,6 +242,7 @@
       rosters().forEach(function (r) { jobs.push(fetchPart(k, r, force, windowFor(k, tab))); });
     });
     if (tab === "score") jobs.push(fetchPovScores(force));
+    if (tab === "desks" && deskView() === "report") jobs.push(fetchDeskReport(force));
     return Promise.all(jobs);
   }
   /* The strip counts every tab: after the open tab, read the small parts for the rest. */
@@ -244,6 +251,37 @@
       rosters().forEach(function (r) { fetchPart(k, r); });
     });
     fetchPovScores();
+  }
+  function deskView() { return load(DESK_VIEW_KEY, "desks") === "report" ? "report" : "desks"; }
+  /* GET /api/v1/desk-report: ok, old (an office without the route), or error with the server's words. */
+  function getReport(url) {
+    return fetch(url, { cache: "no-store", credentials: "same-origin" }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (j) {
+        if (r.ok && j && Array.isArray(j.desks)) return { state: "ok", body: j };
+        if (r.status === 404 && !(j && j.error)) return { state: "old" };
+        return { state: "error", error: j && j.error ? String(j.error) : "" };
+      });
+    }).catch(function () { return { state: "error", error: "" }; });
+  }
+  function fetchReport(key, url, store, force) {
+    if (inflight[key]) return inflight[key];
+    if (!force && gotAt[key] && Date.now() - gotAt[key] < 30000) return Promise.resolve();
+    inflight[key] = getReport(url).then(function (got) {
+      inflight[key] = null;
+      if (got.state === "ok" || !store[key] || store[key].state !== "ok") store[key] = got;
+      gotAt[key] = Date.now();
+      paintSoon();
+    });
+    return inflight[key];
+  }
+  function fetchDeskReport(force) {
+    var w = state.drWin, jobs = [fetchReport("dr|" + w, "/api/v1/desk-report?window=" + w, drData, force)];
+    Object.keys(state.drOpen).forEach(function (d) { jobs.push(fetchDeskCards(d, force)); });
+    return Promise.all(jobs);
+  }
+  function fetchDeskCards(desk, force) {
+    var w = state.drWin, lim = state.drLimit[desk] || 50;
+    return fetchReport("dr|" + w + "|" + desk + "|" + lim, "/api/v1/desk-report?window=" + w + "&desks=" + encodeURIComponent(desk) + "&cards=1&card_limit=" + lim, drCards, force);
   }
   function fetchHistory(desk) {
     if (!desk) return;
@@ -366,13 +404,18 @@
     var pane = root.querySelector(".rd-pane");
     pane.hidden = false;
     syncLegacy();
-    if (t === "desks") {
+    if (t === "desks" && deskView() === "report") {
+      var w = state.drWin, only = state.pick ? b.byName : null, cards = {};
+      Object.keys(state.drOpen).forEach(function (d) { cards[d] = drCards["dr|" + w + "|" + d + "|" + (state.drLimit[d] || 50)]; });
+      html = V.paneHead("desks", b, V.viewSwitch(DESK_VIEWS, "report") + V.drWin(w), true) +
+        '<div class="rd-pane-body rd-dr-body">' + V.deskReport(R.deskReport(drData["dr|" + w], cards, { win: w, open: state.drOpen, only: only })) + "</div>";
+    } else if (t === "desks") {
       var dm = m.desks;
       state.sel.desks = dm.selected;
       var dd = dm.selected ? R.deskDetail(b, dm.selected) : null;
       if (dd) dd.errWin = state.errWin;
       if (dm.selected) fetchHistory(dm.selected);
-      html = V.paneHead("desks", b) +
+      html = V.paneHead("desks", b, V.viewSwitch(DESK_VIEWS, "desks")) +
         '<div class="rd-pane-body"><div class="rd-here-split">' +
         '<div class="rd-here-col">' + scrollWrap("here", "rd-here", V.desksList(dm, now)) + "</div>" +
         scrollWrap("desk", "rd-here-desk", V.deskDetail(dd, now), "aside") +
@@ -1458,6 +1501,7 @@
   }
   function onHash() {
     var n = hashName();
+    if (n === "desk-report") save(DESK_VIEW_KEY, "report");
     if (has(ALIAS, n) && ALIAS[n]) { setTab(ALIAS[n], true); return; }
     if (n) setLegacy(true);
   }
@@ -1484,6 +1528,34 @@
     if ((el = closest(t, "[data-rd-derr-win]"))) {
       state.errWin = el.getAttribute("data-rd-derr-win") === "30d" ? "30d" : "7d";
       save(ERR_WIN_KEY, state.errWin);
+      paint();
+      return;
+    }
+    /* Card 1450: the desk report's window, a desk's cards (open or shut), more cards, and its desk. */
+    if ((el = closest(t, "[data-rd-dr-win]"))) {
+      state.drWin = el.getAttribute("data-rd-dr-win");
+      save(DR_WIN_KEY, state.drWin);
+      paint();
+      fetchDeskReport();
+      return;
+    }
+    if ((el = closest(t, "[data-rd-dr-desk]"))) {
+      var dk = el.getAttribute("data-rd-dr-desk");
+      if (state.drOpen[dk]) delete state.drOpen[dk]; else { state.drOpen[dk] = true; fetchDeskCards(dk); }
+      paint();
+      return;
+    }
+    if ((el = closest(t, "[data-rd-dr-more]"))) {
+      var mk = el.getAttribute("data-rd-dr-more");
+      state.drLimit[mk] = 200;
+      fetchDeskCards(mk);
+      return;
+    }
+    if ((el = closest(t, "[data-rd-dr-open]"))) {
+      save(DESK_VIEW_KEY, "desks");
+      state.sel.desks = el.getAttribute("data-rd-dr-open");
+      state.phoneDesk = isPhone();
+      last.pane = null;
       paint();
       return;
     }
@@ -1522,6 +1594,7 @@
     if ((el = closest(t, "[data-rd-view]"))) {
       var v = el.getAttribute("data-rd-view"), cfg = HOSTED[state.tab];
       if (state.tab === "todo") { save(TODO_VIEW_KEY, v); todoMode = ""; }
+      else if (state.tab === "desks") { save(DESK_VIEW_KEY, v === "report" ? "report" : "desks"); last.pane = null; fetchTab("desks"); }
       /* Switching subtabs keeps the playhead: same clock, other view. */
       else if (state.tab === "collab") { save(COLLAB_VIEW_KEY, v); last.pane = null; rp.st = null; }
       else if (cfg && cfg.attr) {
@@ -1624,6 +1697,7 @@
   }
   window.addEventListener("hashchange", onHash);
   start = hashName();
+  if (start === "desk-report") save(DESK_VIEW_KEY, "report");
   if (has(ALIAS, start) && ALIAS[start]) state.tab = ALIAS[start];
   else if (start) setLegacy(true);
   if (!state.legacy) setLegacy(false);

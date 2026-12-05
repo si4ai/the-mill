@@ -543,3 +543,16 @@ def test_aws_0630_procedure_replay_explains_unchanged(aws_cn) -> None:
 def test_bad_target_refused(cn, body) -> None:
     with pytest.raises(CoordError, match="probe-delete: (type|id)"):
         rpc.HANDLERS["probe-delete"](_Book(cn), body, "the-mill", "pd_me")
+
+
+def test_probe_delete_of_a_card_logs_live_to_deleted(cn) -> None:
+    """Card 1454: the one delete_probe row, written by the probe (the delete procedure logs nothing)."""
+    tid = _card(cn, FIX, "pd_me", "pd-card-log-1454")
+    _probe(cn, "pd_me", "todo", tid)
+    rows = scalar(
+        cn,
+        "SELECT COUNT(*) FROM transition WHERE activity_type='todo' AND activity_id=%s"
+        " AND from_state='live' AND to_state='deleted' AND reason='delete_probe'",
+        (tid,),
+    )
+    assert int(rows) == 1

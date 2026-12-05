@@ -624,6 +624,43 @@ def _doing_read_raw(path: str, qs: dict[str, list[str]]) -> tuple[int, Any]:
         return 400, {"error": err_text(e)}
 
 
+def _desk_report_read(qs: dict[str, list[str]]) -> tuple[int, Any]:
+    """Card 1450: GET /api/v1/desk-report, the per-desk report (docs/protocol/desk-report.md). Read-only.
+
+    window=1d|7d|30d (default 7d), desks=d1,d2 (default every desk with activity), cards=1 adds each
+    desk's cards, card_limit=1..200 (default 50, with cards=1). A refusal is 400 {"error"}.
+    """
+    from agent_coord.server.api.mill import rpc
+    from agent_coord.server.records import desk_report, wall_scope
+
+    def one(key: str) -> str:
+        return str((qs.get(key) or [""])[0] or "").strip()
+
+    allowed = {"window", "desks", "cards", "card_limit"}
+    stray = sorted(k for k in qs if k not in allowed)
+    if stray:
+        return 400, {"error": f"GET /api/v1/desk-report: no param {stray[0][:32]}; the params are window, desks, cards, card_limit"}
+    cards = one("cards").lower()
+    if cards not in ("", "0", "1", "true", "false"):
+        return 400, {"error": "GET /api/v1/desk-report: cards= is 0 or 1"}
+    desks = None
+    if "desks" in qs:
+        try:
+            desks = sorted(wall_scope.parse_desks(qs.get("desks")) or [])
+        except wall_scope.ScopeError as e:
+            return 400, {"error": f"GET /api/v1/desk-report: {e}"}
+    limit = one("card_limit")
+    if limit and not limit.isdigit():
+        return 400, {"error": f"GET /api/v1/desk-report: card_limit= is 1 to {desk_report.CARD_LIMIT_MAX}"}
+    try:
+        with _office() as c:
+            return 200, rpc.desk_report_view(
+                c, window=one("window"), desks=desks, cards=cards in ("1", "true"), card_limit=limit or None
+            )
+    except CoordError as e:
+        return 400, {"error": err_text(e).replace("report desk:", "GET /api/v1/desk-report:", 1)}
+
+
 _ACTIVITY_TYPES = ("mail", "todo", "doing", "hold", "score", "wake")
 _ACT_WORD = re.compile(r"[a-z]{1,16}")
 _RUN_PHASES = ("start", "finished", "failed")
@@ -2086,6 +2123,14 @@ def make_handler(roots: dict[str, Path], *, api_only: bool = False):
 
             if path in ("/api/doing", "/api/doing/history"):
                 code, payload = _doing_read(path, parse_qs(urlparse(self.path).query))
+                self._send(code, _json(payload), "application/json; charset=utf-8")
+                return
+
+            if path == "/api/desk-report":
+                try:
+                    code, payload = _desk_report_read(parse_qs(urlparse(self.path).query))
+                except Exception as e:
+                    code, payload = 500, {"error": err_text(e)}
                 self._send(code, _json(payload), "application/json; charset=utf-8")
                 return
 

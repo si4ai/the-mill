@@ -248,8 +248,11 @@ def test_contention_score_reads_refusals(book) -> None:
 def _racer(db: str, desk: str, res: str, start, out) -> None:
     import mysql.connector
 
+    from agent_coord.server.api.mill import rpc
     from agent_coord.server.records.db import conn_kwargs
 
+    # The book fixture cannot patch a spawned child; fork inherited the patch.
+    rpc._poke = lambda *a, **k: None
     kw = conn_kwargs()
     kw["database"] = db
     cn = mysql.connector.connect(**kw)
@@ -266,10 +269,11 @@ def _racer(db: str, desk: str, res: str, start, out) -> None:
 @pytest.mark.parametrize("same_desk", [False, True], ids=["cross-desk", "same-desk"])
 def test_n_process_take_has_one_winner(book, same_desk) -> None:
     cn = book
-    rpc._poke = lambda *a, **k: None  # children are forked; the monkeypatch rides along
     res = "h1267/race-same" if same_desk else "h1267/race-cross"
     db = cn.database
-    ctx = mp.get_context("fork")
+    # Windows has no fork; the child sets _poke itself so spawn is enough.
+    method = "fork" if "fork" in mp.get_all_start_methods() else "spawn"
+    ctx = mp.get_context(method)
     start = ctx.Barrier(len(RACERS))
     out = ctx.Queue()
     procs = [

@@ -52,7 +52,7 @@ def test_minute_bucket_counts_items_when_row_has_n_too():
     import json
     import subprocess
 
-    out = subprocess.run(["node", "-e", _TL_HARNESS, str(FLOOR)], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(["node", "-e", _TL_HARNESS, str(FLOOR)], capture_output=True, text=True, encoding="utf-8", check=True).stdout
     mail, todo, hold = json.loads(out)
     assert mail == 3  # items wins over n
     assert todo == 1  # no items: one row is one, never n

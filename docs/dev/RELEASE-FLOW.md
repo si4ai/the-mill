@@ -110,3 +110,36 @@ checks, the Validator gate details, cold measure, and merge hygiene stay
 in `docs/dev/CONTRIBUTING-PR.md`. This file is the path: who Passes, who
 merges, squash vs merge commit, when a card rides a release batch vs
 lands alone, and the ship GO before the tag.
+
+## Shared setup rules
+
+The shared org rules live in si4ai/.github `docs/release-flow.md`. This
+page is the mill path on top of those rules.
+
+- Push `release/X.Y.Z` first, then create its per-branch merge-queue
+  ruleset. If the ruleset already exists, disable it, push the branch,
+  then re-enable it. Creating or leaving the ruleset active first
+  blocks the push.
+- Before arming auto-merge, read the target's ruleset and confirm it
+  requires the always-running checks. On a release branch, arm with
+  `gh pr merge N --auto` and no method flag, so the ruleset chooses the
+  merge method.
+- `ci_gate` must not poll while it holds a runner. A gate that waits in
+  a loop can fill the org's concurrent-job limit, so the test jobs it
+  waits on never get runners. The gate should be a final job with
+  `needs:` and `if: always()`, or start on `workflow_run` completion.
+  Rerun gates a few at a time, after the tests have finished. See
+  [PIPELINE.md](PIPELINE.md).
+- A GitHub API rate limit fails the gate red, with a message that names
+  the rate limit and the reset time. Do not wait the limit out in the
+  job. The fix is fewer API calls.
+- Seat invites for mill desks use the project roster (`the-mill`), not
+  the Office roster.
+- Any merge into `main`, whether a release-branch fold or anything
+  else, runs the Windows test job (when the repo has one) and the
+  Validator pass. A Windows failure blocks that merge. Card PRs and
+  merge-queue runs into `release/**` skip Windows. This repo does not
+  yet have a Windows job.
+- Prefer landing PRs, Dependabot included, through the release-branch
+  fold rather than straight into `main`. This is a preference, not a
+  `dependabot.yml` rule.

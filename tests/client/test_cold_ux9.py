@@ -1,4 +1,5 @@
 """ux9 cold-round fixes: help <unknown>, refusal exit code, --yes hint."""
+import shutil
 import subprocess
 
 import pytest
@@ -21,7 +22,7 @@ def test_help_known_command_unchanged():
 
 
 def test_one_liner_keeps_the_command_exit_code():
-    rc = subprocess.run(["bash", "-c", 'sleep 30 >/dev/null 2>&1 & trap "kill $!" EXIT; exit 3']).returncode
+    rc = subprocess.run([shutil.which("bash") or "bash", "-c", 'sleep 30 >/dev/null 2>&1 & trap "kill $!" EXIT; exit 3']).returncode
     assert rc == 3
 
 

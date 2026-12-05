@@ -233,9 +233,15 @@ def cmd_collect(args: argparse.Namespace) -> int:
     out += [json.dumps({"kind": "state", "id": i, "state": s}) for i, s in sorted(states)]
     out += [json.dumps({"kind": "event", **r}, sort_keys=True) for r in rows]
     fd = os.open(args.out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    os.fchmod(fd, 0o600)
+    if hasattr(os, "fchmod"):
+        os.fchmod(fd, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         fh.write("\n".join(out) + "\n")
+    if os.name == "nt":
+        # NTFS has no 0600: the file is made private to this user with an ACL, as tokens are.
+        from agent_coord.client.tokens import _restrict_owner_only
+
+        _restrict_owner_only(Path(args.out))
     print(f"trace_conform: {len(rows)} events, {len(ids)} objects -> {args.out}", file=sys.stderr)
     return 0
 

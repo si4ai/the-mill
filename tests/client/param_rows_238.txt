@@ -53,6 +53,8 @@ send to_desk
 send body_file
 send roster
 send name
+send copy_desk
+send turn
 send receipt
 send label
 send office
@@ -63,6 +65,7 @@ reply mail_id
 reply body_file
 reply to_desk
 reply roster
+reply turn
 reply receipt
 reply label
 reply office
@@ -213,6 +216,15 @@ connect refuse
 connect session
 connect office
 connect yes
+pair (command)
+pair label
+pair tw
+pair pair_list
+pair pair_end
+pair pair_redeem
+pair office
+pair yes
+pair sender_desk
 route (command)
 route list (command)
 route list office
@@ -480,6 +492,15 @@ connected label_any
 connected office
 connected yes
 connected sender_desk
+report (command)
+report what
+report who
+report window
+report cards
+report card_limit
+report office
+report yes
+report sender_desk
 attach (command)
 attach project
 attach type_a

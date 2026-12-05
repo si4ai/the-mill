@@ -123,3 +123,8 @@ typical
 ring
 minimal
 changelog
+contract
+planned
+sorting
+america
+angeles

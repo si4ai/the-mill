@@ -1416,3 +1416,36 @@ body:not(.rd-legacy) #shell > .shell-main { display: none !important; }
 .nm-del, .nm-del-tag { color: var(--dim); }
 .nm-del { text-decoration: line-through; }
 .nm-del-tag { font-size: .8em; font-weight: 400; font-style: italic; }
+/* Card 1450: DESKS > Report, one row per desk (GET /api/v1/desk-report). Not a grade: amber marks failed runs, nothing is red. */
+#rd .rd-dr-body { overflow: auto; padding: .5rem .75rem; }
+#rd .rd-dr-lead p { margin: 0 0 .2rem; color: var(--ink); font-size: 12.5px; }
+#rd .rd-dr-lead .rd-sub, #rd .rd-dr-note, #rd .rd-dr-sub, #rd .rd-dr-unit, #rd .rd-dr-gap { color: var(--dim); font-size: 11px; font-weight: 400; }
+#rd .rd-dr-sub { display: block; }
+#rd .rd-dr-note { margin: .1rem 0 .3rem; }
+#rd .rd-dr-help { margin: 0 0 .45rem; font-size: 11.5px; color: var(--dim); }
+#rd .rd-dr-help summary { cursor: pointer; color: var(--cyan); }
+#rd .rd-dr-q { display: inline-block; width: 1.1em; height: 1.1em; line-height: 1.1em; text-align: center; border: 1px solid var(--cyan); border-radius: 50%; font-size: 10px; }
+#rd .rd-dr-help dl { display: grid; grid-template-columns: max-content 1fr; gap: .15rem .6rem; margin: .3rem 0 0; }
+#rd .rd-dr-help dt { color: var(--ink); }
+#rd .rd-dr-help dd { margin: 0; }
+#rd .rd-dr-scroll { overflow-x: auto; }
+#rd .rd-dr, #rd .rd-dr-cards { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+#rd .rd-dr th, #rd .rd-dr td, #rd .rd-dr-cards th, #rd .rd-dr-cards td { padding: .3rem .6rem .3rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--edge); }
+#rd .rd-dr thead th, #rd .rd-dr-cards thead th { color: var(--dim); font-size: 10.5px; font-weight: 650; letter-spacing: .03em; cursor: help; white-space: nowrap; }
+#rd .rd-dr td b { color: var(--ink); font-size: 14px; font-weight: 650; }
+#rd .rd-dr-desk { font: inherit; font-weight: 650; color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+#rd .rd-dr-link, #rd .rd-dr-btn { font: inherit; font-size: 11px; color: var(--cyan); background: none; border: 0; padding: 0; cursor: pointer; }
+#rd .rd-dr-btn { border: 1px solid var(--edge); padding: 0 .35rem; }
+#rd .rd-dr-dot { display: inline-block; width: .5em; height: .5em; border-radius: 50%; margin-right: .3em; background: var(--dim); }
+#rd .rd-dr-dot.connect { background: var(--green); }
+#rd .rd-dr-dot.wake { background: var(--cyan); }
+#rd .rd-dr-amb, #rd .rd-dr td b .rd-dr-amb { color: var(--amber); }
+#rd .rd-dr-kinds { display: flex; gap: .2rem; }
+#rd .rd-dr-kind { border: 1px solid var(--edge); padding: 0 .35rem; font-size: 11px; color: var(--ink); white-space: nowrap; }
+#rd .rd-dr-kind b { color: var(--amber); font-size: 11px; }
+#rd .rd-dr-desk-rows.open .rd-dr-row > * { border-bottom-color: transparent; }
+#rd .rd-dr td, #rd .rd-dr th, #rd .rd-dr-cards td { white-space: nowrap; }
+#rd .rd-dr .rd-dr-more > td { padding-left: 1rem; white-space: normal; }
+#rd .rd-dr-cards { font-size: 11.5px; }
+#rd .rd-dr-cards td { color: var(--ink); }
+#rd .rd-dr-cards a { color: var(--cyan); font-family: var(--font-mono); }
