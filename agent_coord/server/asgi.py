@@ -784,6 +784,18 @@ def make_asgi_app(
             # A close reason is at most 123 UTF-8 bytes.
             reason = f"seat in use: {held['desk']}{since}".encode("utf-8")[:123].decode("utf-8", "ignore")
             try:
+                from agent_coord.helpers.ident import desk_name
+                from agent_coord.server.book import Book
+                from agent_coord.server import connect_activity as ca
+
+                with Book() as c:
+                    did = ca.desk_id_for(c._cn, desk_name(desk))
+                    if did:
+                        ca.emit_busy(c._cn, desk_id=did, since=held.get("since"))
+            except Exception as e:
+                err = type(e).__name__
+                _log.warning("ws connect busy activity err=%s", err)
+            try:
                 await websocket.close(code=WS_IN_USE, reason=reason)
             except Exception:
                 pass

@@ -236,10 +236,28 @@ def list_jobs(repo: str, run_id: int, token: str) -> list[dict]:
     return out
 
 
+def latest_runs(runs: list[dict]) -> list[dict]:
+    """The newest run of each workflow and event on this sha.
+
+    Editing a PR title or body starts a new pr_text run and its concurrency
+    group cancels the one in flight; the cancelled run stays listed for the
+    sha. Only the run that superseded it says how that workflow went. A
+    newest run that failed or was cancelled still fails the gate."""
+    newest: dict[tuple[str, str], dict] = {}
+    for run in runs:
+        key = (run.get("name") or "", run.get("event") or "")
+        seen = newest.get(key)
+        if seen is None or (run.get("created_at") or "", int(run.get("id") or 0)) > \
+                (seen.get("created_at") or "", int(seen.get("id") or 0)):
+            newest[key] = run
+    return [r for r in runs if newest.get((r.get("name") or "", r.get("event") or "")) is r]
+
+
 def collect(repo: str, sha: str, token: str) -> tuple[list[dict], list[dict]]:
-    """Return (other_runs, other_jobs) excluding this workflow."""
+    """Return (other_runs, other_jobs) excluding this workflow; the newest
+    run of each workflow and event only (see latest_runs)."""
     runs = []
-    for run in list_runs(repo, sha, token):
+    for run in latest_runs(list_runs(repo, sha, token)):
         name = run.get("name") or ""
         if name == SELF_WORKFLOW:
             continue
