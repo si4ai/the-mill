@@ -32,19 +32,9 @@ class State(str, Enum):
     same = "same"
     prior = "prior"
     idle = "idle"
-    push_pending = "push_pending"
-    unread_owed = "unread_owed"
     lease_live = "lease_live"
     retry_armed = "retry_armed"
-    sitting = "sitting"
-    lost_unread = "lost_unread"
-    drained = "drained"
-    left = "left"
-    coalesced = "coalesced"
-    skipped = "skipped"
     expire = "expire"
-    fail = "fail"
-    trail = "trail"
     ring = "ring"
     live = "live"
     deleted = "deleted"
@@ -61,10 +51,8 @@ class State(str, Enum):
     shipped = "shipped"
     done = "done"
     retired = "retired"
-    no_seat = "no_seat"
     seated = "seated"
     connected = "connected"
-    reset = "reset"
     active = "active"
     waiting = "waiting"
     finished = "finished"
@@ -81,10 +69,9 @@ class State(str, Enum):
 class Reason(str, Enum):
     other = "other"
     send_or_queue = "send_or_queue"
-    reply = "reply"
     mark = "mark"
     thread_read = "thread_read"
-    preview = "preview"
+    body_replace = "body_replace"
     add_recipient = "add_recipient"
     remove_recipient = "remove_recipient"
     delete_probe = "delete_probe"
@@ -101,18 +88,9 @@ class Reason(str, Enum):
     retire = "retire"
     reclaim = "reclaim"
     rename = "rename"
-    note = "note"
-    join = "join"
     connect = "connect"
     disconnect = "disconnect"
-    doing_put = "doing_put"
-    doing_wait = "doing_wait"
-    doing_newer = "doing_newer"
-    finish_reply = "finish_reply"
-    finish_pass = "finish_pass"
-    finish_drop = "finish_drop"
     clear = "clear"
-    reset_seat = "reset_seat"
     tw_start = "tw_start"
     tw_wait = "tw_wait"
     tw_resume = "tw_resume"
@@ -120,44 +98,28 @@ class Reason(str, Enum):
     tw_failed = "tw_failed"
     tw_stale = "tw_stale"
     tw_call = "tw_call"
-    wait_cycle = "wait_cycle"
     hold_grant = "hold_grant"
     hold_refresh = "hold_refresh"
     hold_drop = "hold_drop"
     hold_force = "hold_force"
-    hold_peek = "hold_peek"
     hold_refuse = "hold_refuse"
-    hold_wait_acquire = "hold_wait_acquire"
-    hold_expire = "hold_expire"
     score_point = "score_point"
     score_define = "score_define"
     score_retarget = "score_retarget"
     score_retire = "score_retire"
     score_revive = "score_revive"
-    score_refuse = "score_refuse"
     wake_queue = "wake_queue"
     wake_owed = "wake_owed"
     wake_sent = "wake_sent"
     wake_fail = "wake_fail"
     wake_retry = "wake_retry"
-    wake_drain = "wake_drain"
-    wake_trail = "wake_trail"
-    wake_ring = "wake_ring"
     wake_done = "wake_done"
     wake_stale = "wake_stale"
-    wake_sitting = "wake_sitting"
     wake_expire = "wake_expire"
-    wake_coalesce = "wake_coalesce"
-    wake_skip = "wake_skip"
-    wake_sit = "wake_sit"
-    wake_leave = "wake_leave"
     wake_deliver = "wake_deliver"
-    wake_lost = "wake_lost"
     delivered = "delivered"
     woken = "woken"
     answered = "answered"
-    size_limit = "size_limit"
-    orphan_refuse = "orphan_refuse"
 
 class WakeCause(str, Enum):
     mail = "mail"
@@ -170,8 +132,6 @@ class WakeCause(str, Enum):
 
 
 AMBIGUOUS_MAP_NOTES: tuple[str, ...] = (
-    "W3/W4: map from 'push/unread' expanded to push_pending and unread_owed",
-    "W6: map to 'drained/idle' expanded to drained and idle",
     "T11: map to 'claimed/open' expanded to claimed and open",
     "T13: reclaim 'prior status' modeled as to_state=prior (status kept on todo row)",
     'T15/M9: live used for letter/card before delete (map says live)',
@@ -196,49 +156,34 @@ ALLOWED_TRANSITIONS: frozenset[tuple[ActivityType, State, State, Reason]] = froz
         (ActivityType.wake, State.sent, State.missed, Reason.wake_owed),  # Q9 put_back
         (ActivityType.wake, State.missed, State.sent, Reason.wake_sent),  # Q10 mark live
         (ActivityType.wake, State.missed, State.error, Reason.wake_fail),  # Q11 mark error
-        (ActivityType.wake, State.idle, State.push_pending, Reason.wake_queue),  # W1
-        (ActivityType.wake, State.none, State.unread_owed, Reason.wake_owed),  # W2
-        (ActivityType.wake, State.push_pending, State.lease_live, Reason.wake_sent),  # W3a
-        (ActivityType.wake, State.unread_owed, State.lease_live, Reason.wake_sent),  # W3b
+        # Card 1456: the 7-day roll-up (mill_push_expire) removes untaken rows; each one ends here.
+        (ActivityType.wake, State.queued, State.expired, Reason.wake_expire),  # Q12a roll-up
+        (ActivityType.wake, State.sent, State.expired, Reason.wake_expire),  # Q12b roll-up
+        (ActivityType.wake, State.missed, State.expired, Reason.wake_expire),  # Q12c roll-up
+        (ActivityType.wake, State.error, State.expired, Reason.wake_expire),  # Q12d roll-up
+        (ActivityType.wake, State.retry_armed, State.expired, Reason.wake_expire),  # Q12e roll-up
+        (ActivityType.wake, State.retry_armed, State.taken, Reason.wake_deliver),  # Q13 card 1454
         # Card 1140: the lease record (wake_lease.py): the ring starts it (W3c); it ends
         # done (W9), expired (W12) or cleared by a reset or retire (W12b).
         (ActivityType.wake, State.ring, State.lease_live, Reason.wake_sent),  # W3c
-        (ActivityType.wake, State.push_pending, State.lease_live, Reason.wake_fail),  # W4a
-        (ActivityType.wake, State.unread_owed, State.lease_live, Reason.wake_fail),  # W4b
-        (ActivityType.wake, State.fail, State.retry_armed, Reason.wake_retry),  # W5
         (ActivityType.wake, State.error, State.retry_armed, Reason.wake_retry),  # W5c card 1111
-        (ActivityType.wake, State.retry_armed, State.drained, Reason.wake_drain),  # W6a
-        (ActivityType.wake, State.retry_armed, State.idle, Reason.wake_drain),  # W6b
-        (ActivityType.wake, State.lease_live, State.trail, Reason.wake_trail),  # W7
-        (ActivityType.wake, State.left, State.ring, Reason.wake_ring),  # W8
         (ActivityType.wake, State.lease_live, State.done, Reason.wake_done),  # W9
         (ActivityType.wake, State.lease_live, State.idle, Reason.wake_stale),  # W10
-        (ActivityType.wake, State.lease_live, State.idle, Reason.wake_sitting),  # W11
         (ActivityType.wake, State.lease_live, State.expired, Reason.wake_expire),  # W12
         (ActivityType.wake, State.lease_live, State.cleared, Reason.clear),  # W12b
-        (ActivityType.wake, State.any, State.coalesced, Reason.wake_coalesce),  # W13
-        (ActivityType.wake, State.any, State.skipped, Reason.wake_skip),  # W14
-        (ActivityType.wake, State.any, State.sitting, Reason.wake_sit),  # W15
-        (ActivityType.wake, State.sitting, State.left, Reason.wake_leave),  # W16
-        (ActivityType.wake, State.push_pending, State.drained, Reason.wake_deliver),  # W17
-        (ActivityType.wake, State.unread_owed, State.lost_unread, Reason.wake_lost),  # W18
         (ActivityType.mail, State.none, State.live, Reason.send_or_queue),  # M1
         (ActivityType.mail, State.none, State.unread, Reason.send_or_queue),  # M1r
-        (ActivityType.mail, State.none, State.live, Reason.reply),  # M2
         (ActivityType.mail, State.unread, State.handled, Reason.mark),  # M3
         (ActivityType.mail, State.unread, State.handled, Reason.thread_read),  # M4
-        (ActivityType.mail, State.unread, State.unread, Reason.preview),  # M5
         (ActivityType.mail, State.handled, State.handled, Reason.mark),  # M6
         (ActivityType.mail, State.none, State.unread, Reason.add_recipient),  # M7
         (ActivityType.mail, State.unread, State.removed, Reason.remove_recipient),  # M8a
         (ActivityType.mail, State.handled, State.removed, Reason.remove_recipient),  # M8b
-        (ActivityType.mail, State.live, State.deleted, Reason.delete_probe),  # M9
         (ActivityType.mail, State.live, State.delivered, Reason.delivered),  # M10
         (ActivityType.mail, State.delivered, State.woken, Reason.woken),  # M11
         (ActivityType.mail, State.handled, State.answered, Reason.answered),  # M12
         (ActivityType.mail, State.unread, State.answered, Reason.answered),  # M12b
-        (ActivityType.mail, State.any, State.refused, Reason.size_limit),  # M13
-        (ActivityType.mail, State.any, State.refused, Reason.orphan_refuse),  # M14
+        (ActivityType.mail, State.handled, State.unread, Reason.body_replace),  # M15
         (ActivityType.todo, State.none, State.open, Reason.create),  # T1
         (ActivityType.todo, State.none, State.parked, Reason.create_parked),  # T2
         (ActivityType.todo, State.parked, State.open, Reason.unpark),  # T3
@@ -253,20 +198,11 @@ ALLOWED_TRANSITIONS: frozenset[tuple[ActivityType, State, State, Reason]] = froz
         (ActivityType.todo, State.shipped, State.open, Reason.pass_back),  # T11b
         (ActivityType.todo, State.any, State.retired, Reason.retire),  # T12
         (ActivityType.todo, State.retired, State.prior, Reason.reclaim),  # T13
-        (ActivityType.todo, State.any, State.same, Reason.note),  # T14
         (ActivityType.todo, State.live, State.deleted, Reason.delete_probe),  # T15
         (ActivityType.todo, State.any, State.same, Reason.rename),  # T16
-        (ActivityType.doing, State.no_seat, State.seated, Reason.join),  # D1
         (ActivityType.doing, State.seated, State.connected, Reason.connect),  # D2
         (ActivityType.doing, State.connected, State.seated, Reason.disconnect),  # D3
-        (ActivityType.doing, State.idle, State.active, Reason.doing_put),  # D4
-        (ActivityType.doing, State.active, State.waiting, Reason.doing_wait),  # D5
-        (ActivityType.doing, State.active, State.active, Reason.doing_newer),  # D6
-        (ActivityType.doing, State.active, State.finished, Reason.finish_reply),  # D7
-        (ActivityType.doing, State.active, State.finished, Reason.finish_pass),  # D8
-        (ActivityType.doing, State.active, State.finished, Reason.finish_drop),  # D9
         (ActivityType.doing, State.any, State.cleared, Reason.clear),  # D10
-        (ActivityType.doing, State.seated, State.reset, Reason.reset_seat),  # D11
         (ActivityType.doing, State.idle, State.active, Reason.tw_start),  # Tsk1
         (ActivityType.doing, State.active, State.waiting, Reason.tw_wait),  # Tsk2
         (ActivityType.doing, State.waiting, State.active, Reason.tw_resume),  # Tsk3
@@ -277,7 +213,6 @@ ALLOWED_TRANSITIONS: frozenset[tuple[ActivityType, State, State, Reason]] = froz
         (ActivityType.doing, State.active, State.stale, Reason.tw_stale),  # Tsk6a
         (ActivityType.doing, State.waiting, State.stale, Reason.tw_stale),  # Tsk6b
         (ActivityType.doing, State.any, State.cleared, Reason.clear),  # Tsk7
-        (ActivityType.doing, State.waiting, State.waiting, Reason.wait_cycle),  # Tsk8
         (ActivityType.doing, State.active, State.active, Reason.tw_call),  # Tsk9a
         (ActivityType.doing, State.waiting, State.waiting, Reason.tw_call),  # Tsk9b
         (ActivityType.hold, State.no_row, State.held, Reason.hold_grant),  # H1
@@ -285,10 +220,7 @@ ALLOWED_TRANSITIONS: frozenset[tuple[ActivityType, State, State, Reason]] = froz
         (ActivityType.hold, State.held, State.held, Reason.hold_refresh),  # H3
         (ActivityType.hold, State.held, State.free, Reason.hold_drop),  # H4
         (ActivityType.hold, State.held, State.free, Reason.hold_force),  # H5
-        (ActivityType.hold, State.any, State.same, Reason.hold_peek),  # H6
         (ActivityType.hold, State.any, State.refused, Reason.hold_refuse),  # H7
-        (ActivityType.hold, State.refused, State.held, Reason.hold_wait_acquire),  # H8
-        (ActivityType.hold, State.held, State.expired, Reason.hold_expire),  # H9
         (ActivityType.score, State.none, State.live, Reason.score_point),  # S1
         (ActivityType.score, State.none, State.defined, Reason.score_define),  # S2
         (ActivityType.score, State.defined, State.live, Reason.score_point),  # S3a
@@ -298,7 +230,6 @@ ALLOWED_TRANSITIONS: frozenset[tuple[ActivityType, State, State, Reason]] = froz
         (ActivityType.score, State.defined, State.retired, Reason.score_retire),  # S5b
         (ActivityType.score, State.retired, State.live, Reason.score_revive),  # S6a
         (ActivityType.score, State.retired, State.defined, Reason.score_revive),  # S6b
-        (ActivityType.score, State.any, State.refused, Reason.score_refuse),  # S7
     }
 )
 

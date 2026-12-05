@@ -238,7 +238,9 @@ stateDiagram-v2
 | Tsk9 | active or waiting | same state | a run's descendant runs a mill command through tw's per-run endpoint (card 1223) | `records/doing.py` `open_call` / `note_call` (`tw_call`) | `mill connected --run WATCH` lists the call |
 | D11 | seated | reset: token cleared, webhook off, holds freed, doings cleared | `mill reset seat D --yes` (Admin) | `rpc.py:1293` -> `sp_join.sql:135` `mill_join_reset` | output `"op": "reset"` and `released` count |
 
-The focus edges (`doing_put`, `doing_newer`, `doing_wait`, `finish_*`, `wait_cycle`) stay in `transition_edge` but have no writer since card 1207. Card **1454**.
+Alive or stale in `mill connected` comes from the seat row's age (15 minutes).
+
+The focus edges D4 to D10 (`doing_put`, `doing_newer`, `doing_wait`, `finish_*`, `wait_cycle`) were allowed edges with no writer after card 1207; card 1454 dropped them from `transition_edge`. The connect rows (D2/D3) sit on their own anchor, `activity('doing', 10^15 + desk id)` (`connect_activity.anchor_id`), so they never land on a tw run's trail; `apply_1207` moves rows an older book wrote on `activity('doing', desk id)`.
 
 Refused, nothing changed:
 

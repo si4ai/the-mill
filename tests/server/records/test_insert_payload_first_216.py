@@ -103,7 +103,8 @@ def test_no_writer_turns_fk_checks_off() -> None:
 
 def test_touched_sp_files_are_fully_refreshed() -> None:
     for name in ("sp_mail.sql", "sp_todo.sql", "sp_join.sql", "sp_hold.sql", "sp_score.sql"):
-        assert name in migrate._SP_FULL_REFRESH, name
+        # card 1099: the files that CALL mill_transition_put refresh after the edge add.
+        assert name in migrate._SP_FULL_REFRESH + migrate._SP_AFTER_EDGES, name
     rules = {r[1] for r in migrate._FK_RULES}
     for _t, name in PAYLOAD_FKS:
         assert name not in rules, name

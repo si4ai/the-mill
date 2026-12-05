@@ -29,6 +29,7 @@ KPI_FLOOR_BYTES = "mill-wall.floor_bytes"
 KPI_WS_PUSH = "mill-wall.ws_push"
 KPI_WS_MISS = "mill-wall.ws_miss"
 KPI_ERR_N = "mill-wall.err_n"
+KPI_EDGE_REFUSED = "mill-wall.edge_refused"
 ROSTER = CONST_OFFICE
 OWNER = CONST_ADMIN  # never a desk: office rows are written only through rec_score.admin_upsert (desk NULL)
 TARGET = "0"
@@ -43,6 +44,7 @@ HOST_KPIS = (
     KPI_WS_PUSH,
     KPI_WS_MISS,
     KPI_ERR_N,
+    KPI_EDGE_REFUSED,
 )
 DESK_KPIS = (KPI_TICKS, KPI_IDLE, KPI_DROP)
 _MS = re.compile(r"\bms=([0-9.]+)")
@@ -51,6 +53,7 @@ _RESP_B = re.compile(r"\bresp_b=(\d+)")
 _HTTP_500 = re.compile(r"\s500\s")
 _WS_PUSH = re.compile(r"\bws push\b.*\bok=1\b")
 _WS_MISS = re.compile(r"\bfanout miss\b|\bmiss=[1-9]")
+_EDGE_REFUSED = re.compile(r"\btransition refused\b.*\bn=(\d+)")
 _CRASH = re.compile(r"\bserve crash\b|\bTraceback\b", re.I)
 HOST_NOTES = {
     KPI_API_N: "mill commands POST /api/mill in window",
@@ -62,6 +65,7 @@ HOST_NOTES = {
     KPI_WS_PUSH: "Hub ws push ok=1 in window",
     KPI_WS_MISS: "Hub fanout miss; target 0",
     KPI_ERR_N: "mill-api 500 + mill-wall-svc crash; target 0",
+    KPI_EDGE_REFUSED: "rows a refused transition edge skipped (card 1099); target 0",
 }
 _DESK = re.compile(r"\bdesk=([A-Za-z0-9._-]{1,64})")
 
@@ -502,6 +506,9 @@ def _measure_host(dest: Path, since: datetime) -> dict[str, int]:
             out[KPI_WS_PUSH] += 1
         if _WS_MISS.search(line):
             out[KPI_WS_MISS] += 1
+        refused = _EDGE_REFUSED.search(line)
+        if refused:
+            out[KPI_EDGE_REFUSED] += int(refused.group(1))
     for line in svc_text.splitlines():
         ts = _parse_ts(line)
         if ts is not None and not _in_window(ts, since):
@@ -718,7 +725,7 @@ def publish(counts: dict[str, Any]) -> dict[str, Any]:
                 out.setdefault("omitted", []).append(kpi)
                 continue
             raw = counts[kpi]
-            tgt = TARGET_MS if kpi.endswith("_ms") else ("0" if kpi in (KPI_WS_MISS, KPI_ERR_N) else "")
+            tgt = TARGET_MS if kpi.endswith("_ms") else ("0" if kpi in (KPI_WS_MISS, KPI_ERR_N, KPI_EDGE_REFUSED) else "")
             val = str(int(raw))
             rows = rec_score.admin_upsert(cn, kpi, val, tgt, HOST_NOTES.get(kpi, "mill-host")[:200])
             out["rows"].append({"kpi": kpi, "value": val, "target": tgt, "sql": rows})

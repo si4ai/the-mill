@@ -79,7 +79,7 @@ def test_bridge_wire_carries_connect_roster():
             await asyncio.sleep(0.02)
         assert ep
         for rid, args in (("r1", {"body": "x", "dst": "bob"}), ("r2", {"body": "x", "dst": "bob", "roster": "grok-tui"})):
-            reader, writer = await asyncio.open_connection("127.0.0.1", int(ep["port"]))
+            reader, writer = await __import__("agent_coord.client.seat.sock", fromlist=["x"]).open_endpoint(ep)
             writer.write((json.dumps({"id": rid, "verb": "send", "args": args, "secret": ep["secret"]}) + "\n").encode())
             await writer.drain()
             await asyncio.wait_for(reader.readline(), timeout=5.0)

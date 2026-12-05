@@ -74,7 +74,7 @@ def test_a_sit_session_one_socket_rpc_and_hint() -> None:
         assert ep
         fake._q.put_nowait(json.dumps({"type": "mail", "id": 9, "hint": "MAIL"}))
         await asyncio.sleep(0.05)
-        reader, writer = await asyncio.open_connection("127.0.0.1", int(ep["port"]))
+        reader, writer = await __import__("agent_coord.client.seat.sock", fromlist=["x"]).open_endpoint(ep)
         req = {
             "id": "r1",
             "verb": "inbox",
@@ -369,7 +369,7 @@ def test_ready_line_prints_once(capsys) -> None:
     assert len(lines) == 1
     row = json.loads(lines[0])
     assert row["ready"] is True and row["desk"] == "alice"
-    assert "same parent shell" in row["note"]
+    assert "MILL_SOCK" in row["note"] and "mill pair" in row["note"]  # card 1448
 
 
 def test_wait_for_sitting_desk_polls_only_while_starting(monkeypatch) -> None:

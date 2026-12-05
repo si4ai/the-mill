@@ -801,6 +801,11 @@ def _desk_view(
     live = live or {"n": 0, "doings": []}
     out["n"] = int(live.get("n") or 0)
     out["doings"] = list(live.get("doings") or [])
+    # Card 1448: the child sessions under this desk's live connect, the same rows
+    # for `mill connected` and the Wall (GET /api/v1/doing reads this view).
+    from agent_coord.server.desk_sessions import for_desk
+
+    out["sessions"] = for_desk(who, out["doings"]) if sitting else []
     return out
 
 
@@ -1625,14 +1630,19 @@ def _h_send(
                     expanded.append((CONST_DESK, m))
         resolved = expanded
 
+    # Card 1224: --copy-desk names room members who get this letter with no ring
+    # (mail_to.asked 0, the same split a reply-all makes). Named desks win.
+    room_only = _copy_desks(c, body, resolved, src, room_only, parent_t and parent_id, notes)
+
+    # Card 1224: refuse a done room or a bad --turn before any write.
+    if not (parent_t and parent_id):
+        _send_room_free(c, body)
+    turn_s = _turn_plan(c, body, src, raw, parent_t, parent_id, notes)
+
     rec_name.ensure_roster(c._cn, project, CONST_ROSTER)
     for dst_kind, to in resolved:
         if dst_kind == CONST_ROSTER:
             rec_name.ensure_roster(c._cn, to, dst_kind)
-
-    # Room name already taken: refuse before the letter is written, and name the fix.
-    if not (parent_t and parent_id):
-        _send_room_free(c, body)
 
     # One mail row; first dest via insert; remaining via mill_mail_to_put.
     first_kind, first_to = resolved[0]
@@ -1690,6 +1700,10 @@ def _h_send(
                     raise CoordError(_room_exists_text(c, tree_name)) from e
                 raise
             room = True
+
+    # Card 1224: the sender's own live turns in this room end (it answered); then the turn it gives starts.
+    if parent_t and parent_id or room:
+        _turn_apply(c, mid, src, turn_s)
 
     # Card 1277: a webhook desk is not called offline. One line per kind (#152).
     warnings.extend(_presence_lines(c, _offline_dests(c, project, resolved, via_roster)))
@@ -1759,6 +1773,96 @@ def _h_send(
     except Exception:
         pass
     return rec
+
+
+def _turn_plan(
+    c: Book, body: dict[str, Any], src: str, raw: str, parent_t: str, parent_id: int, notes: list[str]
+) -> int | None:
+    """Card 1224, before the letter is written: refuse a letter to a done room, and work out the
+    lease (seconds) this letter starts, or None.
+
+    A lease starts when the opener (the sender of the room's first letter) writes it and either
+    names --turn or the room is planned (its first letter has a `done when:` line)."""
+    from agent_coord.server import room_turn
+
+    new_room = bool(str(body.get("name") or body.get("tree") or body.get("room") or "").strip()) and not (
+        parent_t and parent_id
+    )
+    root = None
+    if parent_t.strip().lower() == CONST_MAIL and parent_id:
+        refusal = room_turn.refusal_if_done(c._cn, int(parent_id))
+        if refusal:
+            raise CoordError(f"send: {refusal}")
+        root = room_turn.room_root(c._cn, int(parent_id))
+    in_room = new_room or root is not None
+    opener = src if new_room else (root or {}).get("sender", "")
+    first_body = raw if new_room else (root or {}).get("body", "")
+    asked = str(body.get("turn") or "").strip()
+    if asked:
+        if not in_room:
+            raise CoordError("send: --turn is for a letter in a named room (--room ROOM, or a reply in one)")
+        if src != opener:
+            raise CoordError(f"send: only the opener ({opener}) gives turns in this room; answer the opener instead")
+        try:
+            seconds, capped = room_turn.parse_duration(asked)
+        except room_turn.TurnError as e:
+            raise CoordError(f"send: {e}") from e
+        if capped:
+            notes.append("turn: capped at 4h")
+        return seconds
+    if in_room and src == opener and room_turn.is_planned_text(first_body):
+        return room_turn.DEFAULT_S
+    return None
+
+
+def _turn_apply(c: Book, mid: int, src: str, turn_s: int | None) -> None:
+    """Card 1224, after the letter is in its room: the sender's live turns end as answered, then
+    the lease this letter gives (if any) starts on each named desk. A hidden thread is no room."""
+    from agent_coord.server import room_turn
+
+    if room_turn.room_root(c._cn, mid) is None:
+        return
+    room_turn.answered(c._cn, mid, src)
+    if turn_s:
+        room_turn.start(c._cn, mid, src, int(turn_s))
+
+
+def _copy_desks(
+    c: Book,
+    body: dict[str, Any],
+    resolved: list[tuple[str, str]],
+    src: str,
+    room_only: set[str] | None,
+    in_room: Any,
+    notes: list[str],
+) -> set[str] | None:
+    """send --copy-desk (card 1224): add the copied desks to `resolved` and return room_only.
+
+    A copy is a room member the letter reaches with no ring. It needs a room (--room, or
+    a letter under a parent) and a named desk to ask. A desk already named stays named."""
+    from agent_coord.server.records import name as rec_name
+
+    raw = body.get("copy_desks")
+    if raw in (None, "", []):
+        return room_only
+    if not isinstance(raw, list):
+        raise CoordError("send: --copy-desk takes desk names")
+    if not (in_room or str(body.get("name") or body.get("tree") or body.get("room") or "").strip()):
+        raise CoordError("send: --copy-desk is for a room letter; open one with --room ROOM")
+    named = {to for _k, to in resolved}
+    copies: list[str] = []
+    for item in raw:
+        who = _stored(str(item or ""))
+        if not who or len(who) > 64 or rec_name.get(c._cn, who, CONST_DESK) is None:
+            raise CoordError(f"send: --copy-desk {who[:64]!r} is not a live desk")
+        if who in named or who == src or who in copies:
+            continue
+        copies.append(who)
+    for who in copies:
+        resolved.append((CONST_DESK, who))
+    if copies:
+        notes.append(f"copied (no ring): {', '.join(copies)}")
+    return set(room_only or ()) | set(copies)
 
 
 def _room_exists_text(c: Book, tree_name: str) -> str:
@@ -1969,6 +2073,10 @@ def _h_reply(c: Book, body: dict[str, Any], project: str, owner: str | None) -> 
             f"name a desk with mill reply {mail_id} --to-desk DESK --body-file PATH"
         )
 
+    # Card 1224: a bad --turn must refuse before a hidden tree is opened for a
+    # parent that was not yet in a room (the matrix test: nothing stored).
+    _turn_plan(c, body, str(body.get("src") or owner or ""), raw, "mail", mail_id, [])
+
     # If parent is not on a TREE, open a room: parent becomes root, reply nests under it.
     if not rec_tree.on_tree(c._cn, "mail", mail_id):
         tree_name = secrets.token_hex(5)
@@ -1990,6 +2098,8 @@ def _h_reply(c: Book, body: dict[str, Any], project: str, owner: str | None) -> 
     # Card 1093: reply --receipt applies to every dest of the new letter.
     if body.get("receipt") is True:
         b["receipt"] = True
+    if body.get("turn"):
+        b["turn"] = body["turn"]
     rec = _h_send(c, b, project, owner, room_only={d for d in dest_set if d not in named})
     # The parent is handled for the desk who answered it. The new letter is not (#195).
     if self_bare:
@@ -2075,6 +2185,11 @@ def _mail_thread_resolve_mid(c: Book, body: dict[str, Any]) -> int:
 # a bare room name gives a summary; --after implies room (catch-up).
 MAIL_THREAD_SCOPES = ("branch", "full", "subtree", "room", "summary")
 MAIL_THREAD_SUMMARY_LATEST = 3
+# Card 999: one mail-thread reply must fit the smallest client socket frame (the
+# websockets default is 1 MiB; a bigger frame closes the whole sitting socket).
+MAIL_THREAD_REPLY_BYTES = 900_000
+# Card 999: a --room read that names room_page gets that page cut here, short.
+MAIL_THREAD_PAGE = 50
 # p_tree is VARCHAR(64). A longer room name must not reach MySQL (#208).
 MAIL_ROOM_NAME_MAX = 64
 
@@ -2186,7 +2301,62 @@ def _mark_shown(c: Book, ids: list[int], desk: str) -> list[int]:
     done = [i for i in want if i in unread]
     for mid in done:
         rec_opened.insert(c._cn, mid, desk)
+    if done:
+        # Card 1451: the log follows mail_to. Each row this read stamped is one unread -> handled.
+        try:
+            from agent_coord.server import mail_activity as ma
+
+            for mid in done:
+                ma.emit_thread_read(c._cn, mail_id=mid, desk_id=int(did))
+        except Exception:
+            pass
     return done
+
+
+def _mail_thread_room_page(body: dict[str, Any]) -> int:
+    """room_page from the client: 0 = whole room (today's read), N >= 1 = page N."""
+    raw = body.get("room_page")
+    if raw is None or raw == "":
+        return 0
+    try:
+        n = int(raw)
+    except (TypeError, ValueError) as e:
+        raise CoordError("mail-thread: room_page must be a page number") from e
+    if n < 0:
+        raise CoordError("mail-thread: room_page must be a page number")
+    return n
+
+
+def _mail_thread_cut_page(pick: list[int], page: int) -> tuple[list[int], dict[str, Any]]:
+    """The letters of room page `page`: page 1 is the newest, kept oldest first (#295)."""
+    total = len(pick)
+    of = max(1, -(-total // MAIL_THREAD_PAGE))
+    if page > of:
+        raise CoordError(f"mail-thread --page {page}: {total} letter(s) make {of} page(s)")
+    hi = total - (page - 1) * MAIL_THREAD_PAGE
+    lo = max(0, hi - MAIL_THREAD_PAGE)
+    return pick[lo:hi], {"n": page, "of": of, "size": MAIL_THREAD_PAGE, "letters": total}
+
+
+def _mail_thread_size_guard(
+    out: dict[str, Any], mid: int, root_id: int, by_name: bool, room_total: int
+) -> None:
+    """Refuse a reply over MAIL_THREAD_REPLY_BYTES, naming its size and the next command."""
+    import json
+
+    size = len(json.dumps(out, default=str).encode("utf-8"))
+    if size <= MAIL_THREAD_REPLY_BYTES:
+        return
+    handle = str(out.get("tree") or root_id) if by_name else str(root_id)
+    letters = len(out.get("chain") or [])
+    raise CoordError(
+        _next(
+            f"mail-thread: this read is {size} bytes ({letters} of {room_total} letters), "
+            f"over the {MAIL_THREAD_REPLY_BYTES} byte reply limit; read the room in pages "
+            f"of {MAIL_THREAD_PAGE} short rows",
+            f"mill mail-thread {handle} --room --page 1 (one letter whole: mill mail-thread <id>)",
+        )
+    )
 
 
 @_ends_read
@@ -2246,7 +2416,13 @@ def _h_mail_thread(c: Book, body: dict[str, Any], project: str, owner: str | Non
     pick_scope = "branch" if scope == "full" else scope
     pick = _mail_thread_pick(nodes, mid, pick_scope)
     branch_last = 0
-    if after_id:
+    cursor_step: tuple[int, int, int] | None = None
+    page_block: dict[str, Any] | None = None
+    room_page = _mail_thread_room_page(body) if scope == "room" and not after_id else 0
+    if room_page:
+        # Card 999: cut the page here, so the reply is one page, not the whole room.
+        pick, page_block = _mail_thread_cut_page(pick, room_page)
+    elif after_id:
         pick = [i for i in pick if i > after_id]
     elif scope in ("branch", "full"):
         from agent_coord.server.records import name as rec_name
@@ -2260,7 +2436,8 @@ def _h_mail_thread(c: Book, body: dict[str, Any], project: str, owner: str | Non
                 branch_last = int(last or 0)
                 pick = _branch_since(pick, mid, last)
             tip = max([int(last), int(mid)] + [int(i) for i in pick])
-            rec_mail.advance_read_cursor(c._cn, int(did), int(tree_nid), tip)
+            # Card 999: moved to after the size check, so a refused read skips no letters.
+            cursor_step = (int(did), int(tree_nid), tip)
     # #672 S-3: every letter of the room is visible to every seated desk, so the
     # #191/#219 per-cast filter is gone; counts cover the whole room (#206).
     visible = list(all_ids)
@@ -2272,7 +2449,8 @@ def _h_mail_thread(c: Book, body: dict[str, Any], project: str, owner: str | Non
         if isinstance(letter, dict) and isinstance(letter.get("body"), str):
             letter["body"] = _read_redact(letter["body"])
     # Room-name summary is a list: 256-char bodies, no per-letter mail_tos (#154).
-    if scope == "summary":
+    # A paged room read is a list too: the client prints previews, so cut them here.
+    if scope == "summary" or page_block is not None:
         for letter in out.get("chain") or []:
             if not isinstance(letter, dict):
                 continue
@@ -2281,9 +2459,31 @@ def _h_mail_thread(c: Book, body: dict[str, Any], project: str, owner: str | Non
             if trunc:
                 letter["body_trunc"] = True
             letter.pop("mail_tos", None)
+    if page_block is not None:
+        out["room_page"] = page_block
+    # Card 999: a reply over the socket frame limit is refused here, naming its size
+    # and the next command, before any cursor moves or letter is marked.
+    _mail_thread_size_guard(out, mid, root_id, by_name, len(all_ids))
+    if cursor_step is not None:
+        rec_mail.advance_read_cursor(c._cn, *cursor_step)
     # A4 MAIL Threads SoR: mark thread=1 when envelope carries TREE crumbs.
     if isinstance(out, dict) and out.get("tree"):
         out["thread"] = 1
+    # Card 1224: a named room says who holds the turn, until when, the body version and its state.
+    if nodes and out.get("tree"):
+        from agent_coord.server import room_turn
+        from agent_coord.server.records.tree import is_hidden_tree
+
+        if not is_hidden_tree(str(out["tree"])):
+            out["room"] = room_turn.status(c._cn, root_id, str(out["tree"]), mid)
+            # A reply to the room body says which version it read: `answers v2` (now v4).
+            letters = [x for x in out.get("chain") or [] if isinstance(x, dict)]
+            stamps = rec_mail.read_stamps(c._cn, [int(x.get("id") or 0) for x in letters])
+            now_v = out["room"]["body_version"]
+            for x in letters:
+                st = stamps.get(int(x.get("id") or 0))
+                if st is not None and int(x.get("parent_id") or 0) == int(root_id):
+                    x["answers"] = f"v{room_turn.body_version(c._cn, int(root_id), st)} (now v{now_v})"
     # latest_id = max this desk can see. Stable under --after and every scope.
     out["latest_id"] = max(visible) if visible else 0
     out["scope"] = scope
@@ -3310,16 +3510,12 @@ def _h_score(c: Book, body: dict[str, Any], project: str, owner: str | None) -> 
             except Exception:
                 pass
         if name in (
-            "hold.wait_ms",
             "hold.held_ms",
             "hold.contention_n",
             "hold.force_taken_n",
-            "hold.expired_n",
-            "hold-wait",
             "hold-held",
             "hold-contention",
             "hold-force-taken",
-            "hold-expired",
         ):
             try:
                 from agent_coord.server import hold_activity as ha
@@ -4095,6 +4291,8 @@ def _h_mark(c: Book, body: dict[str, Any], project: str, owner: str | None) -> A
         dests = rec_mail.to_list(c._cn, mid)
         if who not in {_stored(row.get("desk") or "") for row in dests}:
             raise CoordError("mark: mail %s is not in this desk's mailbox" % mid)
+    # Card 1451: a letter this desk already read is handled -> handled, not unread -> handled again.
+    already = rec_opened.read_ids(c._cn, ids, who)
     for mid in ids:
         rec_opened.insert(c._cn, mid, who)
     try:
@@ -4102,7 +4300,8 @@ def _h_mark(c: Book, body: dict[str, Any], project: str, owner: str | None) -> A
 
         did = ma.desk_id_for(c._cn, who) or 0
         for mid in ids:
-            ma.emit_mark(c._cn, mail_id=int(mid), desk_id=int(did))
+            ma.emit_mark(c._cn, mail_id=int(mid), desk_id=int(did), was_read=int(mid) in already)
+            already.add(int(mid))
     except Exception:
         pass
     # Card 1098 item 5b: auto wake-done when the lease's letters are all picked up.

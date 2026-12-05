@@ -100,6 +100,7 @@ _LOG_LINES = (
     ("mill-wall.ws_push", "mill-backchannel.log", "hub pushes that landed"),
     ("mill-wall.ws_miss", "mill-backchannel.log", "hub fanout misses"),
     ("mill-wall.err_n", "mill-api.log and mill-wall-svc.log", "command 500s and service crashes"),
+    ("mill-wall.edge_refused", "mill-backchannel.log", "rows a refused transition edge skipped"),
     ("mill-wall.ticks", "mill-perf.log", "tick lines in the last hour"),
     ("mill-desk.hint_drop", "mill-perf.log", "sit drops in the last hour"),
 )
@@ -683,6 +684,7 @@ def build(cn, *, api_only: bool = False) -> dict[str, Any]:
             "err_n": _cell(scores, "mill-wall.err_n"),
             "ws_miss": _cell(scores, "mill-wall.ws_miss"),
             "hint_drop": _cell(scores, "mill-desk.hint_drop"),
+            "edge_refused": _cell(scores, "mill-wall.edge_refused"),
             "drain": _drain(cn),
             "standing": [{"id": "station_todos", "line": _STATION_TODOS}],
             "version": ver,

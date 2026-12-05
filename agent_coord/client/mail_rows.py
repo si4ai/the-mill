@@ -22,6 +22,7 @@ from agent_coord.helpers.errors import CoordError
 MAIL_PAGE = 50
 BODY_PREVIEW = 100
 FULL_HINT = "short rows; --full prints every field of every letter"
+ROOM_ORDER = "page 1 is the newest letters; a higher page is older"
 
 
 def _page(args: Any) -> int:
@@ -75,12 +76,30 @@ def cut(rows: list, page: int, command: str = "inbox") -> tuple[list, dict]:
     return rows[(n - 1) * MAIL_PAGE : n * MAIL_PAGE], block
 
 
+def server_page(result: Any) -> dict | None:
+    """The page block a server that cut the room itself put on the reply (card 999)."""
+    block = result.get("room_page") if isinstance(result, dict) else None
+    if not isinstance(block, dict) or not {"n", "of", "size", "letters"} <= set(block):
+        return None
+    return block
+
+
+def room_page_block(block: dict) -> dict:
+    """The same page block cut_newest makes, from the server's n / of / size / letters."""
+    out: dict[str, Any] = {k: block[k] for k in ("n", "of", "size", "letters")}
+    out["order"] = ROOM_ORDER
+    if int(block["n"]) < int(block["of"]):
+        out["next"] = f"--page {int(block['n']) + 1}"
+    out["full"] = FULL_HINT
+    return out
+
+
 def cut_newest(rows: list, page: int, command: str = "mail-thread") -> tuple[list, dict]:
     """A room: page 1 is the newest MAIL_PAGE letters, kept oldest first."""
     n, of, block = _block(command, max(1, page), len(rows))
     hi = len(rows) - (n - 1) * MAIL_PAGE
     lo = max(0, hi - MAIL_PAGE)
-    block["order"] = "page 1 is the newest letters; a higher page is older"
+    block["order"] = ROOM_ORDER
     if n < of:
         block["next"] = f"--page {n + 1}"
     block["full"] = FULL_HINT
