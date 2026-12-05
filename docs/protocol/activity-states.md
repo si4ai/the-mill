@@ -25,20 +25,22 @@ Related: [states.md](states.md) (desk loop, todo lifecycle, retire), [activity.m
 
 A letter has two layers. The letter row (`mail`, `tables.sql:214`) is live until deleted. Each recipient has its own `mail_to` row (`tables.sql:239`): unread while `opened` is NULL, handled once it is stamped. Handled is the only read state; inbox lists the unread rows.
 
+`tests/server/test_transition_diagrams_1454.py` keeps every diagram arrow equal to `ALLOWED_TRANSITIONS`. A desk added to a letter under the node arrives already handled and writes no row (no edge covers it).
+
 ```mermaid
 stateDiagram-v2
-  state "letter" as L {
-    [*] --> Live: send or reply
-    Live --> Deleted: mill_mail_delete (no CLI path)
-  }
-  state "mail_to row, per recipient" as T {
-    [*] --> Unread: send, reply, add mail
-    [*] --> Handled: add mail (letters under the node)
-    Unread --> Handled: mark, reply, mail-thread whole read
-    Handled --> Handled: mark or reply again (re-stamp)
-    Unread --> Removed: remove mail
-    Handled --> Removed: remove mail
-  }
+  %% transitions: mail
+  [*] --> live: send or reply [send_or_queue]
+  [*] --> unread: send, reply, add mail [send_or_queue, add_recipient]
+  live --> delivered: the letter reached its desks [delivered]
+  delivered --> woken: a desk woke on it [woken]
+  unread --> handled: mark, whole mail-thread read [mark, thread_read]
+  handled --> handled: mark again [mark]
+  handled --> unread: replace-body clears the read mark [body_replace]
+  unread --> answered: reply before mark [answered]
+  handled --> answered: reply to a letter already read [answered]
+  unread --> removed: remove mail [remove_recipient]
+  handled --> removed: remove mail [remove_recipient]
 ```
 
 | State | Kind | Written | Entry -> exit | Wall |
@@ -84,27 +86,22 @@ A card has one status from the `todo.status` enum (`tables.sql:280`): `parked`, 
 
 ```mermaid
 stateDiagram-v2
-  [*] --> open: create todo
-  [*] --> parked: create todo --status parked
-  parked --> open: unpark (needs a plan parent)
-  open --> claimed: claim / assign
-  claimed --> claimed: claim --take-over
-  claimed --> open: unclaim
-  claimed --> shipped: pass
-  shipped --> done: pass --done
-  done --> shipped: pass --back
-  shipped --> claimed: pass --back (has volunteer)
-  shipped --> open: pass --back (no volunteer)
-  open --> Retired: retire todo
-  parked --> Retired: retire todo
-  claimed --> Retired: retire todo
-  shipped --> Retired: retire todo
-  done --> Retired: retire todo
-  Retired --> open: reclaim todo (status it had)
-  Retired --> parked: reclaim todo (status it had)
-  Retired --> claimed: reclaim todo (status it had)
-  Retired --> shipped: reclaim todo (status it had)
-  Retired --> done: reclaim todo (status it had)
+  %% transitions: todo
+  [*] --> open: create todo [create]
+  [*] --> parked: create todo --status parked [create_parked]
+  parked --> open: unpark (needs a plan parent) [unpark]
+  open --> claimed: claim, assign [claim, assign]
+  claimed --> claimed: claim --take-over [take_over]
+  claimed --> open: unclaim [unclaim]
+  claimed --> shipped: pass [pass_ship]
+  shipped --> done: pass --done [pass_done]
+  done --> shipped: pass --back [pass_back]
+  shipped --> claimed: pass --back (has volunteer) [pass_back]
+  shipped --> open: pass --back (no volunteer) [pass_back]
+  any --> retired: retire todo, from any status [retire]
+  retired --> prior: reclaim todo (back to the status it had) [reclaim]
+  any --> same: rename [rename]
+  live --> deleted: probe-delete, test fixtures only [delete_probe]
 ```
 
 | State | Kind | Written | Entry -> exit | Wall |
@@ -151,11 +148,12 @@ A hold row is one per resource name (`tables.sql:356`, unique `resource_id` at `
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Held: hold NAME (new name)
-  Free --> Held: hold NAME
-  Held --> Held: hold NAME --key KEY (hand-off)
-  Held --> Free: drop NAME --key KEY
-  Held --> Free: reset seat / retire desk of the holder
+  %% transitions: hold
+  no_row --> held: hold NAME (new name) [hold_grant]
+  free --> held: hold NAME [hold_grant]
+  held --> held: hold NAME by the holder, or with the key (hand-off) [hold_refresh]
+  held --> free: drop NAME by a desk with the key, reset seat, retire desk [hold_drop, hold_force]
+  any --> refused: hold NAME another desk holds [hold_refuse]
 ```
 
 | State | Kind | Written | Entry -> exit | Wall |
@@ -191,26 +189,23 @@ The seat (table `seat`, one row per desk) is not an activity; it holds the token
 
 ```mermaid
 stateDiagram-v2
-  state "seat" as S {
-    [*] --> Seated: join
-    Seated --> Connected: connect (first /ws)
-    Connected --> Seated: last socket down
-    Seated --> Reset: reset seat / retire desk
-    Reset --> Seated: join again
-  }
-  state "one tw run" as D {
-    [*] --> Active: tw start
-    Active --> Waiting: tw stall
-    Waiting --> Active: tw resume
-    Active --> Finished: tw exit 0
-    Waiting --> Finished: tw exit 0
-    Active --> Failed: tw crash / non-zero exit
-    Waiting --> Failed: tw crash / non-zero exit
-    Active --> Stale: desk offline 24h, then sweep
-    Waiting --> Stale: desk offline 24h, then sweep
-    Active --> Cleared: reset seat / retire desk / clock-out
-    Waiting --> Cleared: reset seat / retire desk / clock-out
-  }
+  %% transitions: doing
+  seated --> connected: mill connect, first socket [connect]
+  connected --> seated: last socket gone [disconnect]
+  connected --> connected: second sit refused [busy]
+  connected --> seated: mill connect --take [superseded]
+  idle --> active: tw start [tw_start]
+  active --> waiting: tw stall [tw_wait]
+  waiting --> active: tw resume [tw_resume]
+  active --> active: tw call [tw_call]
+  waiting --> waiting: tw call [tw_call]
+  active --> finished: tw exit [tw_finished]
+  waiting --> finished: tw exit [tw_finished]
+  active --> failed: tw crash, non-zero exit [tw_failed]
+  waiting --> failed: tw crash, non-zero exit [tw_failed]
+  active --> stale: swept at the task cap [tw_stale]
+  waiting --> stale: swept at the task cap [tw_stale]
+  any --> cleared: reset seat, retire desk, clock-out [clear]
 ```
 
 | State | Kind | Written | Entry -> exit | Wall |
@@ -240,7 +235,7 @@ stateDiagram-v2
 
 Alive or stale in `mill connected` comes from the seat row's age (15 minutes).
 
-The focus edges D4 to D10 (`doing_put`, `doing_newer`, `doing_wait`, `finish_*`, `wait_cycle`) were allowed edges with no writer after card 1207; card 1454 dropped them from `transition_edge`. The connect rows (D2/D3) sit on their own anchor, `activity('doing', 10^15 + desk id)` (`connect_activity.anchor_id`), so they never land on a tw run's trail; `apply_1207` moves rows an older book wrote on `activity('doing', desk id)`.
+The focus edges D4 to D10 (`doing_put`, `doing_newer`, `doing_wait`, `finish_*`, `wait_cycle`) were allowed edges with no writer after card 1207; card 1454 dropped them from `transition_edge`. D1 (join) and D11 (reset) write no transition row either: the reset ends live runs through `clear`. The connect rows (D2/D3) sit on their own anchor, `activity('doing', 10^15 + desk id)` (`connect_activity.anchor_id`), so they never land on a tw run's trail; `apply_1207` moves rows an older book wrote on `activity('doing', desk id)`.
 
 Refused, nothing changed:
 
@@ -267,6 +262,34 @@ Ending a parent run does not end its children; each run has its own watch id. Un
 
 The `wake` row (`tables.sql:446`) stores `state` as free text. The values written are `queued`, `sent`, `missed`, `error`, `retry_armed` and `taken`. Lease states exist only as transitions keyed `lease:TOKEN` (`agent_coord/server/wake_lease.py:25`).
 
+```mermaid
+stateDiagram-v2
+  %% transitions: wake
+  [*] --> queued: a hint, mail or receipt is queued [wake_queue]
+  queued --> sent: the POST succeeded [wake_sent]
+  missed --> sent: the POST succeeded later [wake_sent]
+  queued --> missed: nothing was listening [wake_owed]
+  sent --> missed: put back [wake_owed]
+  queued --> error: the POST failed [wake_fail]
+  missed --> error: the POST failed [wake_fail]
+  error --> retry_armed: a retry is armed [wake_retry]
+  queued --> taken: the desk took it [wake_deliver]
+  sent --> taken: the desk took it [wake_deliver]
+  missed --> taken: the desk took it [wake_deliver]
+  error --> taken: the desk took it [wake_deliver]
+  retry_armed --> taken: the desk took it [wake_deliver]
+  queued --> expired: 7-day roll-up [wake_expire]
+  sent --> expired: 7-day roll-up [wake_expire]
+  missed --> expired: 7-day roll-up [wake_expire]
+  error --> expired: 7-day roll-up [wake_expire]
+  retry_armed --> expired: 7-day roll-up [wake_expire]
+  ring --> lease_live: the POST took the lease [wake_sent]
+  lease_live --> done: wake-done [wake_done]
+  lease_live --> idle: wake-done with a stale token [wake_stale]
+  lease_live --> expired: the lease ran out [wake_expire]
+  lease_live --> cleared: reset seat, retire desk [clear]
+```
+
 | State | Kind | Written | Entry -> exit | Wall |
 |---|---|---|---|---|
 | queued | explicit | row; log `none->queued` (`sql/sp_push.sql:74-76`) | `mill_push_put` (`sp_push.sql:11`) -> sent, missed or error | not shown |
@@ -286,15 +309,19 @@ A score is a definition row (`score`, `tables.sql:375`) plus a series of points 
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Live: server or Admin point
-  [*] --> Defined: server or Admin target, no points
-  Defined --> Live: a point
-  Live --> Live: a point or a new target
-  Defined --> Retired: retire score
-  Live --> Retired: retire score
-  Retired --> Live: the next point
-  Retired --> Defined: the next target (no points yet)
+  %% transitions: score
+  [*] --> live: score R NAME V [score_point]
+  [*] --> defined: score R NAME --target T [score_define]
+  defined --> live: score R NAME V [score_point]
+  live --> live: score R NAME V, or a new target [score_point, score_retarget]
+  defined --> retired: retire score [score_retire]
+  live --> retired: retire score [score_retire]
+  retired --> live: score R NAME V [score_revive]
+  retired --> defined: score R NAME --target T, no points yet [score_revive]
 ```
+
+Since card 1021 a desk cannot write a score (`_h_score` refuses it); the arrows are written by `records/score.py` `upsert`, `admin_upsert` and `delete` (the server tick and the probe), which log the move (card 1454). A brand-new score that starts with a point is logged by `records/doing.py` (`last_run`) only; a point on a live score is not logged (one per tick per KPI).
+
 
 | State | Kind | Written | Entry -> exit | Wall |
 |---|---|---|---|---|

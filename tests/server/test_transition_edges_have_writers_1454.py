@@ -44,25 +44,19 @@ DYNAMIC_WRITERS: dict[tuple[str, str, str, str], tuple[str, str]] = {
     ("todo", "shipped", "open", "pass_back"): ("server/todo_activity.py", "(State.shipped, State.open),"),
     ("wake", "lease_live", "done", "wake_done"): ("server/wake_lease.py", '"done": (State.done, Reason.wake_done)'),
     ("wake", "lease_live", "cleared", "clear"): ("server/wake_lease.py", '"cleared": (State.cleared, Reason.clear)'),
+    ("score", "none", "defined", "score_define"): ("server/records/score.py", "reason = Reason.score_define"),
+    ("score", "defined", "live", "score_point"): ("server/records/score.py", "reason = Reason.score_point"),
+    ("score", "retired", "defined", "score_revive"): ("server/records/score.py", "reason = Reason.score_revive"),
+    ("score", "retired", "live", "score_revive"): ("server/records/score.py", "reason = Reason.score_revive"),
+    ("score", "live", "live", "score_retarget"): ("server/records/score.py", "reason = Reason.score_retarget"),
+    ("score", "defined", "retired", "score_retire"): ("server/records/score.py", "reason = Reason.score_retire"),
+    ("score", "live", "retired", "score_retire"): ("server/records/score.py", "reason = Reason.score_retire"),
     ("wake", "queued", "sent", "wake_sent"): ("server/sql/sp_cmd.sql", "WHEN 'sent' THEN 'wake_sent'"),
     ("wake", "missed", "sent", "wake_sent"): ("server/sql/sp_cmd.sql", "WHEN 'sent' THEN 'wake_sent'"),
 }
 
 # Allowed edges whose writer is still being built under card 1454. Each entry goes when its writer lands.
-PENDING_WRITERS: dict[tuple[str, str, str, str], str] = {
-    ("mail", "handled", "answered", "answered"): "PR C: emit_answered picks the from-state",
-    ("mail", "handled", "removed", "remove_recipient"): "PR C: _add_remove mail branch",
-    ("mail", "unread", "removed", "remove_recipient"): "PR C: _add_remove mail branch",
-    ("mail", "none", "unread", "add_recipient"): "PR C: _add_remove mail branch",
-    ("score", "none", "defined", "score_define"): "PR C: mill_score_define",
-    ("score", "defined", "live", "score_point"): "PR C: score point on a defined score",
-    ("score", "defined", "retired", "score_retire"): "PR C: mill_score_retire",
-    ("score", "live", "retired", "score_retire"): "PR C: mill_score_retire",
-    ("score", "live", "live", "score_retarget"): "PR C: mill_score_admin_upsert",
-    ("score", "retired", "defined", "score_revive"): "PR C: score revive sites",
-    ("score", "retired", "live", "score_revive"): "PR C: score revive sites",
-    ("todo", "live", "deleted", "delete_probe"): "PR C: mill_todo_delete",
-}
+PENDING_WRITERS: dict[tuple[str, str, str, str], str] = {}
 
 
 def _vals(node: ast.AST | None, cls: str, enum) -> set[str] | None:
@@ -198,6 +192,7 @@ def test_every_site_with_a_variable_state_or_reason_is_declared():
     known = {
         "server/records/doing.py": 2,  # tw_call and mapped[kind]
         "server/todo_activity.py": 1,
+        "server/records/score.py": 1,
         "server/wake_lease.py": 1,
         "server/sql/sp_cmd.sql": 1,
         "server/sql/sp_hold.sql": 1,
