@@ -183,6 +183,15 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # Card 1487: the scanner lives once, in si4ai/.github, at the pin the
+      # other shared calls use (tests/shared_github.py SHARED_PIN).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 23c056780f193d140e042491ac81a59cafb71a14
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
       # Range per event. A pull request scans its own diff, from the merge base
       # of the two shas. The merge queue scans the queued squash against its
       # base. A push scans before..sha. Anything else (a manual run, a tag
@@ -223,7 +232,7 @@ jobs:
             echo "Root commit, nothing to compare: no hidden-code report."
             exit 0
           fi
-          python3 tools/check_hidden_code.py --base "$base" --head "$head" --author "${PR_AUTHOR:-$GITHUB_ACTOR}"
+          python3 .si4ai-github/tools/check_hidden_code.py --root . --base "$base" --head "$head" --author "${PR_AUTHOR:-$GITHUB_ACTOR}"
 
   mill_cli_smoke:
     needs: build_pack
