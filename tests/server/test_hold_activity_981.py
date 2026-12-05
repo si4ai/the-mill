@@ -104,7 +104,7 @@ def test_emit_grant_drop_and_held_wait_scores(cn):
     assert "held_ms" not in other
 
 
-def test_refuse_wait_acquire_contention_and_force(cn):
+def test_refuse_contention_and_force(cn):
     from datetime import datetime, timedelta, timezone
 
     from tests.server.records.conftest import seed_names
@@ -130,39 +130,30 @@ def test_refuse_wait_acquire_contention_and_force(cn):
         (datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(milliseconds=500), hid, did),
     )
     cur.close()
-    ha.emit_wait_acquire(cn, hold_id=hid, desk_id=did)
     ha.emit_force(cn, hold_id=hid, desk_id=cid, by_desk_id=did)
-    ha.emit_expire(cn, hold_id=hid, desk_id=did)
     cn.commit()
 
     got = _rows(cn, hid)
     assert any(r["reason"] == "hold_refuse" and int(r["desk_id"]) == did for r in got)
-    assert any(r["reason"] == "hold_wait_acquire" and r["to_state"] == "held" for r in got)
     assert any(r["reason"] == "hold_force" and r["to_state"] == "free" for r in got)
-    assert any(r["reason"] == "hold_expire" and r["to_state"] == "expired" for r in got)
     for r in got:
         text = _meta_text(r)
         assert "c981" not in text and "d981" not in text
 
     office = ha.score_view(cn, desk_id=None)
-    assert "wait_ms" in office
-    assert office["wait_ms"]["n"] >= 1
     assert "contention_n" in office and office["contention_n"]["n"] >= 1
     assert "force_taken_n" in office and office["force_taken_n"]["n"] >= 1
-    assert "expired_n" in office and office["expired_n"]["n"] >= 1
 
-    named = ha.score_view_for_name(cn, "hold.wait_ms", desk_id=did)
-    assert named.get("score") == "hold.wait_ms"
-    assert "median" in named
-    missing = ha.score_view_for_name(cn, "hold.wait_ms", desk_id=cid)
-    # holder did not wait
-    assert missing.get("missing") is True or "median" not in missing
+    named = ha.score_view_for_name(cn, "hold.contention_n", desk_id=did)
+    assert named.get("score") == "hold.contention_n"
+    assert named.get("n", 0) >= 1
+    # the dropped KPIs are no longer names (card 1454)
+    assert ha.score_view_for_name(cn, "hold.wait_ms", desk_id=did) == {}
 
 
 def test_score_names_aliases(cn):
-    assert "hold.wait_ms" in ha.SCORE_NAMES
-    assert "hold-wait" in ha.SCORE_NAMES
+    assert "hold.wait_ms" not in ha.SCORE_NAMES
+    assert "hold.expired_n" not in ha.SCORE_NAMES
     assert "hold.held_ms" in ha.SCORE_NAMES
     assert "hold.contention_n" in ha.SCORE_NAMES
     assert "hold.force_taken_n" in ha.SCORE_NAMES
-    assert "hold.expired_n" in ha.SCORE_NAMES

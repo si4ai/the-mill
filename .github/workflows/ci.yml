@@ -38,8 +38,9 @@ jobs:
   # a pull request runs both on its head unless no changed file selects a
   # job (docs only, or a version-only pyproject.toml bump). merge_group
   # never runs them: this job passes only if merge_group.base_sha is an
-  # ancestor of the PR head (nothing merged ahead of the tested code) and
-  # fails otherwise ("main moved after this PR was tested"), which turns
+  # ancestor of the PR head (nothing merged ahead of the tested code), or
+  # when a batched entry was tested on the branch tip and the entries queued
+  # ahead of it change none of its files (card 1477), and fails otherwise ("main moved after this PR was tested"), which turns
   # the required pytest_sql and pytest_no_sql gates red. A push to main or
   # a v* tag (release.yml's workflow_call, whose event is the tag push) runs
   # neither: that code ran them on its PR. workflow_dispatch runs both.
@@ -279,7 +280,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 23c056780f193d140e042491ac81a59cafb71a14
+          ref: ba6be94ccf3d9e58debedc7e110ef497bdfba381
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -311,7 +312,18 @@ jobs:
           python -m pip install --require-hashes -r tools/ci-lock/ci.txt
       - run: python -m pip install --no-deps --no-build-isolation dist/the_mill-*.tar.gz
       - run: python -m pip check
-      - run: python -m pytest tests -m "not sql"
+      - name: Install rco (hash-locked 0.2.1)
+        run: python -m pip install --require-hashes -r tools/ci-lock/rco.txt
+      - name: Run the tests rco tests selects
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MQ_BASE: ${{ github.event.merge_group.base_sha }}
+          MQ_HEAD: ${{ github.event.merge_group.head_sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: python ci/run_selected_tests.py --from-env -- tests -m "not sql"
 
   pytest_sql_run:
     needs: [select, build_pack]
@@ -352,7 +364,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 23c056780f193d140e042491ac81a59cafb71a14
+          ref: ba6be94ccf3d9e58debedc7e110ef497bdfba381
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -384,7 +396,18 @@ jobs:
                   last = e
                   time.sleep(2)
           sys.exit("mysql not ready: %s" % last)
-      - run: python -m pytest tests -m sql -n 2 --dist loadgroup --durations=50 --junitxml=pytest-sql-junit.xml
+      - name: Install rco (hash-locked 0.2.1)
+        run: python -m pip install --require-hashes -r tools/ci-lock/rco.txt
+      - name: Run the tests rco tests selects
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MQ_BASE: ${{ github.event.merge_group.base_sha }}
+          MQ_HEAD: ${{ github.event.merge_group.head_sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: python ci/run_selected_tests.py --from-env -- tests -m sql -n 2 --dist loadgroup --durations=50 --junitxml=pytest-sql-junit.xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -438,7 +461,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 23c056780f193d140e042491ac81a59cafb71a14
+          ref: ba6be94ccf3d9e58debedc7e110ef497bdfba381
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -476,3 +499,153 @@ jobs:
             base="origin/$BASE_REF"
           fi
           ./tools/precheck.sh HEAD --skip-pack --base "$base"
+
+  # Full suites run once per fold of a release branch into main, or on
+  # workflow_dispatch. Card pull requests onto a release branch use the
+  # selected pytest jobs above instead.
+  pytest_full_no_sql:
+    needs: build_pack
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' &&
+       github.base_ref == 'main' &&
+       startsWith(github.head_ref, 'release/'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NODE_VERSION: v24.21.0
+      NODE_SHA256: fd8e59d5a511510f6a298afb548f18c7d2b1be404d8b4a27d94fbe49f56cb2d6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: ${{ !startsWith(github.ref, 'refs/tags/') && 'pip' || '' }}
+          cache-dependency-path: tools/ci-lock/*.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: Install Node (official tarball, sha256 checked)
+        run: |
+          set -eu
+          test "$(uname -m)" = "x86_64"
+          tarball="$RUNNER_TEMP/node.tar.xz"
+          curl -fsSL --retry 5 --retry-all-errors -o "$tarball" \
+            "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-x64.tar.xz"
+          echo "${NODE_SHA256}  ${tarball}" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/node"
+          tar -xJf "$tarball" -C "$RUNNER_TEMP/node" --strip-components=1
+          echo "$RUNNER_TEMP/node/bin" >> "$GITHUB_PATH"
+      - run: test "$(node -v)" = "$NODE_VERSION"
+      - run: npm ci --prefix tools/wall-validators
+      - run: |
+          python -m pip install "pip @ https://files.pythonhosted.org/packages/3f/06/3e4420302363fbb71be3c7f35ce042f54bfca330e3e66b3a2e3c4cca579f/pip-26.2.2-py3-none-any.whl#sha256=fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70"
+          python -m pip install --require-hashes -r tools/ci-lock/ci.txt
+      - run: python -m pip install --no-deps --no-build-isolation dist/the_mill-*.tar.gz
+      - run: python -m pip check
+      - run: python -m pytest tests -m "not sql"
+
+  pytest_full_sql:
+    needs: build_pack
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' &&
+       github.base_ref == 'main' &&
+       startsWith(github.head_ref, 'release/'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      mysql:
+        image: mysql:8.4@sha256:a0225d1ea6631c8bc2385dc4c2faba17bbf1834ecf369e1659a9a382bd8d5dd7
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_ROOT_HOST: "%"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      AGENT_COORD_HOST: 127.0.0.1
+      AGENT_COORD_USER: root
+      AGENT_COORD_PASSWORD: root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: ${{ !startsWith(github.ref, 'refs/tags/') && 'pip' || '' }}
+          cache-dependency-path: tools/ci-lock/*.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - run: |
+          python -m pip install "pip @ https://files.pythonhosted.org/packages/3f/06/3e4420302363fbb71be3c7f35ce042f54bfca330e3e66b3a2e3c4cca579f/pip-26.2.2-py3-none-any.whl#sha256=fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70"
+          python -m pip install --require-hashes -r tools/ci-lock/ci.txt
+      - run: python -m pip install --no-deps --no-build-isolation dist/the_mill-*.tar.gz
+      - run: python -m pip check
+      - name: Wait for MySQL
+        shell: python
+        run: |
+          import sys, time, mysql.connector
+          last = None
+          for _ in range(30):
+              try:
+                  mysql.connector.connect(host="127.0.0.1", user="root", password="root", connection_timeout=5).close()
+                  sys.exit(0)
+              except Exception as e:
+                  last = e
+                  time.sleep(2)
+          sys.exit("mysql not ready: %s" % last)
+      - run: python -m pytest tests -m sql -n 2 --dist loadgroup --durations=50 --junitxml=pytest-sql-full-junit.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pytest-sql-full-junit
+          path: pytest-sql-full-junit.xml
+          if-no-files-found: warn
+
+  # Publishes the required check named ci_gate in one pass and exits.
+  # Does not hold a runner while other jobs on this sha are still running.
+  ci_gate_signal:
+    needs:
+      - select
+      - build_pack
+      - check_pack
+      - hidden_code_report
+      - mill_cli_smoke
+      - pytest_no_sql_run
+      - pytest_sql_run
+      - pytest_sql
+      - pytest_no_sql
+      - precheck
+      - pytest_full_no_sql
+      - pytest_full_sql
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish ci_gate without waiting
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: python3 ci/ci_gate.py --once --publish-check

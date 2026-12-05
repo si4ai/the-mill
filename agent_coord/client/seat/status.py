@@ -22,6 +22,13 @@ def look(parent_pid: int | None = None) -> Status:
     ep = ws.bridge_for_parent(parent_pid)
     if ep:
         return Status("sitting", str(ep.get("desk") or "").strip())
+    if parent_pid is None:
+        from agent_coord.client.seat.sock import CONNECT_ENDED, env_endpoint
+
+        inherited = env_endpoint()
+        if inherited is not None and inherited.get("ended"):
+            # Card 1448: the inherited session is over; --desk still borrows a seat.
+            return Status("dead", "", str(inherited.get("error") or CONNECT_ENDED))
     if ws.dead_connect_for_parent(parent_pid):
         from agent_coord.client.session_errors import SESSION_CONNECT_DIED
 

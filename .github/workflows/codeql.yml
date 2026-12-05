@@ -2,6 +2,12 @@
 # workflow files themselves.
 # Card 1336: the job lives in the shared si4ai/.github codeql workflow,
 # called at a full commit sha, with this repo's config file.
+# This job stays always-on: it is a required check on main and on
+# release/* under the names `analyze / analyze (python)` and
+# `analyze / analyze (actions)`. Skipping the reusable workflow at
+# job level would leave those matrix names pending, not skipped. A
+# shared-workflow change would be needed to skip one language and
+# still report the other as skipped. Typical runtime is about 152s.
 name: codeql
 
 on:
@@ -26,7 +32,31 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: si4ai/.github/.github/workflows/codeql.yml@23c056780f193d140e042491ac81a59cafb71a14
+    uses: si4ai/.github/.github/workflows/codeql.yml@ba6be94ccf3d9e58debedc7e110ef497bdfba381
     with:
       languages: '["python", "actions"]'
       config-file: ./.github/codeql/codeql-config.yml
+
+  # Publishes the required check named ci_gate in one pass and exits.
+  # Does not hold a runner while other jobs on this sha are still running.
+  ci_gate_signal:
+    needs:
+      - analyze
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish ci_gate without waiting
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: python3 ci/ci_gate.py --once --publish-check

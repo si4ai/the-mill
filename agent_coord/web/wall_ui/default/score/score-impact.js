@@ -39,7 +39,7 @@
       keys: ["todo.open_to_claim_ms", "todo.claim_to_ship_ms", "todo.ship_to_done_ms", "todo.open_age_ms",
         "todo.claimed_age_ms", "todo.open_n", "todo.claimed_n"] },
     { id: "hold", title: "Hold", type: "hold", why: "Contention.", prefixes: ["hold."],
-      keys: ["hold.wait_ms", "hold.held_ms", "hold.contention_n", "hold.force_taken_n", "hold.expired_n"] },
+      keys: ["hold.held_ms", "hold.contention_n", "hold.force_taken_n"] },
     { id: "connect", title: "Connect", type: "", why: "Seat health. No activity type of its own yet, so no rate.", prefixes: ["connect."],
       keys: ["connect.startup_ms", "connect.session_ms", "connect.drop_n", "connect.reconnect_n"] },
     { id: "platform", title: "Platform", type: "", why: "Host health. Office rows first, then every per-desk row.",
