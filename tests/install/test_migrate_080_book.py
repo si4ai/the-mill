@@ -504,7 +504,9 @@ def test_ids_rows_and_transforms(main_book):
         card_act[rb["id"]] = act
         got = _q(cn, "SELECT desk_id, at, reason FROM transition WHERE activity_type = 'todo' AND activity_id = %s",
                  (rb["id"],))
-        assert got == [(rb["updated_id"], rb["updated"], reason[act])], rb
+        # card 1207: transition.at is UTC; todo.updated is the session-zone book clock.
+        want_at = _one(cn, "SELECT CONVERT_TZ(%s, @@session.time_zone, '+00:00')", (rb["updated"],))
+        assert got == [(rb["updated_id"], want_at, reason[act])], rb
         ev = _one(cn, "SELECT HEX(JSON_UNQUOTE(JSON_EXTRACT(meta, '$.evidence'))) FROM todo WHERE id = %s", (rb["id"],))
         want = (rb["evidence"].encode("utf-8").hex().upper()
                 if act in ("ship", "done") and rb["evidence"] is not None else None)
