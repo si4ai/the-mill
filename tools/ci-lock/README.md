@@ -9,9 +9,9 @@ cannot swap a package into a run that release.yml gates on.
 - `desk.txt` - the released desk client for copilot-setup-steps.yml (`--no-deps`).
 - `ci-windows.txt` - the same pins as `ci.txt` for the Windows job
   (Python 3.13, `x86_64-pc-windows-msvc`). uvloop is Unix-only, so
-  the Windows lock keeps `uvicorn` without the `standard` extra.
-  Compile with the command in the `ci-windows.txt` header
-  (`--no-upgrade` from `ci.txt`).
+  the Windows lock omits it (`--no-emit-package uvloop`), and uvicorn
+  falls back to asyncio there. Compile with the command in the
+  `ci-windows.txt` header (`--no-upgrade` from `ci.txt`).
 
 The local `dist/` files install with `--no-deps --no-build-isolation`, then
 `pip check` proves ci.txt satisfies the pack's own requirements.

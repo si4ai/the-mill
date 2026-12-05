@@ -29,3 +29,10 @@ def isolate_github_step_summary(
     monkeypatch: pytest.MonkeyPatch, outer_github_step_summary: Path
 ) -> None:
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def isolate_ci_event_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A pull request into main sets these on the runner; the gate tests pick their own."""
+    for name in ("EVENT_NAME", "PR_BASE_REF", "MQ_BASE_REF", "GITHUB_BASE_REF"):
+        monkeypatch.delenv(name, raising=False)
