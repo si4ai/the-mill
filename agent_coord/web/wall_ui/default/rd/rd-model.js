@@ -2362,6 +2362,68 @@
   }
   /* TODO's view: the reader's own pick (Kanban, List or Tree) when there is one; else Kanban
    * on a wide screen and List on a narrow one. */
+  /* Card 1450: the desk report (GET /api/v1/desk-report, docs/protocol/desk-report.md). How each
+   * desk worked its cards in a window; not a grade. rep and each cards[desk] are what rd-app read:
+   * {state: "loading"|"ok"|"old"|"error", body, error}. A field the server did not send stays
+   * null and is said as not sent, never 0. Rows keep the server order (most passes first). */
+  var DR_WINDOWS = ["1d", "7d", "30d"];
+  var DR_KIND = { usage: "usage (exit 4)", git_fatal: "git (exit 128)", other_nonzero: "other exit", left_open: "left open" };
+  var DR_REACH = { connect: "connected", wake: "reachable by wake", offline: "offline" };
+  function drMin(v) { var n = num(v); return n == null ? "" : n < 1 ? "<1m" : dur(n * MIN); }
+  function drBytes(v) {
+    var n = num(v);
+    if (n == null) return "";
+    return n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB";
+  }
+  function drTw(t) {
+    t = t && typeof t === "object" ? t : {};
+    return { started: num(t.started), finished: num(t.finished), failed: num(t.failed), stale: num(t.stale), cleared: num(t.cleared), running: num(t.still_running),
+      runTime: has(t, "run_minutes") ? drMin(t.run_minutes) : "", bytesIn: drBytes(t.bytes_in), bytesOut: drBytes(t.bytes_out) };
+  }
+  function drCard(c) {
+    return { card: num(c.card), roster: str(c.roster), need: str(c.need), status: str(c.status), claimedAt: utc(c.claimed_at), passedAt: utc(c.passed_at),
+      ctp: drMin(c.claim_to_pass_minutes), etaAt: utc(c.eta_at), eta: str(c.eta_result), back: num(c.passed_back), tw: drTw(c.tw_runs) };
+  }
+  function drCards(got, desk) {
+    if (!got) return null;
+    if (got.state !== "ok") return { state: got.state, error: str(got.error), rows: [], total: null };
+    var row = ((got.body || {}).desks || []).filter(function (d) { return d && str(d.desk) === desk; })[0] || {};
+    var list = Array.isArray(row.card_rows) ? row.card_rows.map(drCard) : null;
+    return { state: list ? "ok" : "error", error: list ? "" : "The office sent no card rows for this desk.", rows: list || [], total: num(row.cards_total) };
+  }
+  function drRow(d, cards, open) {
+    var c = d.cards && typeof d.cards === "object" ? d.cards : {}, t = c.claim_to_pass_minutes || {}, e = c.eta || {}, lv = d.live || {}, desk = str(d.desk);
+    var rate = num(e.hit_rate);
+    return {
+      desk: desk, reach: str(lv.reach), reachText: DR_REACH[str(lv.reach)] || str(lv.reach), alive: lv.alive === true,
+      running: num(lv.running_runs), sessions: num(lv.sessions),
+      claimed: num(c.claimed), passed: num(c.passed), still: num(c.still_claimed), back: num(c.passed_back),
+      ctp: { n: num(t.n), median: drMin(t.median), p90: drMin(t.p90) },
+      eta: { hit: num(e.hit), missed: num(e.missed), unset: num(e.unset), rate: rate == null ? null : Math.round(rate * 100) },
+      tw: drTw(d.tw_runs),
+      kinds: (Array.isArray((d.tw_runs || {}).failed_kinds) ? d.tw_runs.failed_kinds : []).map(function (k) {
+        return { key: str(k && k.kind), label: DR_KIND[str(k && k.kind)] || str(k && k.kind).replace(/_/g, " "), runs: num(k && k.runs) };
+      }),
+      holds: num(d.holds_now), letters: num(d.letters_sent),
+      open: !!open[desk], cards: open[desk] ? drCards(cards[desk], desk) || { state: "loading", rows: [], total: null } : null
+    };
+  }
+  function deskReport(rep, cards, opts) {
+    opts = opts || {};
+    var win = DR_WINDOWS.indexOf(opts.win) >= 0 ? opts.win : "7d", open = opts.open || {}, only = opts.only || null;
+    var out = { win: win, winText: rangeText(win), state: rep ? rep.state : "loading", error: rep ? str(rep.error) : "", rows: [], hidden: 0 };
+    if (!rep || rep.state !== "ok") return out;
+    var j = rep.body || {};
+    out.since = utc(j.since); out.until = utc(j.until); out.n = num(j.n); out.truncated = j.truncated === true;
+    (Array.isArray(j.desks) ? j.desks : []).forEach(function (d) {
+      if (!d || typeof d !== "object") return;
+      if (only && !only[str(d.desk)]) { out.hidden += 1; return; }
+      out.rows.push(drRow(d, cards || {}, open));
+    });
+    if (!out.rows.length) out.state = "empty";
+    return out;
+  }
+
   var TODO_VIEWS = ["board", "list", "nest"];
   function todoView(saved, wide) {
     return TODO_VIEWS.indexOf(saved) >= 0 ? saved : (wide ? "board" : "list");
@@ -2371,7 +2433,7 @@
     base: base, desks: desks, deskDetail: deskDetail, todo: todo, mail: mail, priorities: priorities,
     score: score, collab: collab, collabReplay: collabReplay, replayAt: replayAt, replayWaitingAt: replayWaitingAt, replayLocksAt: replayLocksAt, replayPan: replayPan, replayPanRows: replayPanRows, replayPanCan: replayPanCan, REPLAY_PAN_ROWS: REPLAY_PAN_ROWS, stateDesks: stateDesks, itemTags: itemTags, tagsOf: tagsOf, replayStateAt: replayStateAt,
     REPLAY_DIR_DEFAULT: REPLAY_DIR_DEFAULT, replayAxis: replayAxis, REPLAY_COUNTS: REPLAY_COUNTS, REPLAY_COUNT_DEFAULT: REPLAY_COUNT_DEFAULT, replayCount: replayCount, replayAge: replayAge, timeScale: timeScale, replayScale: replayScale, replayPlayhead: replayPlayhead, replayScaledAge: replayScaledAge, replayRulerTimes: replayRulerTimes, replayDoingIntervals: replayDoingIntervals, REPLAY_VOID_MIN_MS: REPLAY_VOID_MIN_MS, REPLAY_VOID_FRAC: REPLAY_VOID_FRAC, REPLAY_VOID_MARK_FRAC: REPLAY_VOID_MARK_FRAC, replayItemsAt: replayItemsAt, replayPack: replayPack, REPLAY_PACK_ROWS: REPLAY_PACK_ROWS, replayGroup: replayGroup, groupScale: groupScale, replayCluster: replayCluster, REPLAY_CLUSTER_DEFAULT: REPLAY_CLUSTER_DEFAULT, REPLAY_GROUP_BUCKETS: REPLAY_GROUP_BUCKETS, replayVisibleKeys: replayVisibleKeys, replayKindLanes: replayKindLanes, replayOverview: replayOverview, replayViewport: replayViewport, REPLAY_LINK_FADE: REPLAY_LINK_FADE, replayLinkFade: replayLinkFade, REPLAY_PLAY_MS: REPLAY_PLAY_MS, REPLAY_LEAD_PLAY_MS: REPLAY_LEAD_PLAY_MS, REPLAY_SETTLE_PLAY_MS: REPLAY_SETTLE_PLAY_MS, replayDoingEnd: replayDoingEnd, replayDoingLastRun: replayDoingLastRun, REPLAY_DOING_GRACE_MS: REPLAY_DOING_GRACE_MS, replayDoingSpans: replayDoingSpans, replayAnticipate: replayAnticipate, replayAnticipateScale: replayAnticipateScale, replayLeadMs: replayLeadMs, REPLAY_SPEEDS: REPLAY_SPEEDS, replaySince: replaySince, REPLAY_KINDS: REPLAY_KINDS, feed: feed, strip: strip, hero: hero, tabScores: tabScores, scoreTabs: scoreTabs,
-    deskErrors: deskErrors, spanText: spanText,
+    deskErrors: deskErrors, spanText: spanText, deskReport: deskReport, DR_WINDOWS: DR_WINDOWS.slice(),
     normScope: normScope, kpiMiss: kpiMiss, kpiLabel: kpiLabel, todoView: todoView,
     scoreLabel: scoreLabel, scoreInfo: scoreInfo, scoreReason: scoreReason, scoreOlder: scoreOlder, scoreArea: scoreArea, SCORE_AREAS: SCORE_AREAS.slice(), SCORE_OPEN_MAX: SCORE_OPEN_MAX, scoreKind: scoreKind, scoreComparable: scoreComparable, scoreTint: scoreTint, scoreMedian: scoreMedian,
     dur: dur, ago: ago, msText: msText, utc: utc, firstLine: firstLine, itemOf: itemOf, rangeText: rangeText,

@@ -1,0 +1,104 @@
+{
+ "window": "7d",
+ "since": "2026-11-28T03:36:23Z",
+ "until": "2026-12-05T03:36:23Z",
+ "n": 1,
+ "truncated": false,
+ "desks": [
+  {
+   "desk": "builder",
+   "cards": {
+    "claimed": 4,
+    "passed": 3,
+    "still_claimed": 2,
+    "passed_back": 1,
+    "claim_to_pass_minutes": {
+     "n": 3,
+     "median": 60.0,
+     "p90": 90.0
+    },
+    "eta": {
+     "hit": 1,
+     "missed": 1,
+     "unset": 1,
+     "hit_rate": 0.5
+    }
+   },
+   "tw_runs": {
+    "started": 5,
+    "finished": 1,
+    "failed": 3,
+    "stale": 0,
+    "cleared": 0,
+    "still_running": 1,
+    "failed_kinds": [
+     {
+      "kind": "usage",
+      "runs": 2
+     },
+     {
+      "kind": "git_fatal",
+      "runs": 1
+     }
+    ]
+   },
+   "holds_now": 1,
+   "letters_sent": 1,
+   "cards_total": 4,
+   "card_rows": [
+    {
+     "card": 1450,
+     "roster": "the-mill",
+     "need": "fix-login-error",
+     "status": "shipped",
+     "claimed_at": "2026-12-05T00:36:23Z",
+     "passed_at": "2026-12-05T01:06:23Z",
+     "claim_to_pass_minutes": 30.0,
+     "eta_at": "2026-12-05T02:36:23Z",
+     "eta_result": "hit",
+     "passed_back": 0,
+     "tw_runs": {
+      "started": 2,
+      "finished": 1,
+      "failed": 1,
+      "stale": 0,
+      "cleared": 0,
+      "still_running": 0,
+      "run_minutes": 15.0,
+      "bytes_in": 11,
+      "bytes_out": 22
+     }
+    },
+    {
+     "card": 1451,
+     "roster": "the-mill",
+     "need": "add-retry",
+     "status": "claimed",
+     "claimed_at": "2026-12-04T03:36:23Z",
+     "passed_at": null,
+     "claim_to_pass_minutes": null,
+     "eta_at": null,
+     "eta_result": "open",
+     "passed_back": 0,
+     "tw_runs": {
+      "started": 0,
+      "finished": 0,
+      "failed": 0,
+      "stale": 0,
+      "cleared": 0,
+      "still_running": 0,
+      "run_minutes": 0.0,
+      "bytes_in": 0,
+      "bytes_out": 0
+     }
+    }
+   ],
+   "live": {
+    "reach": "offline",
+    "alive": true,
+    "running_runs": 1,
+    "sessions": 0
+   }
+  }
+ ]
+}
