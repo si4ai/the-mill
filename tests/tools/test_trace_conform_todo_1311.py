@@ -66,8 +66,7 @@ def test_every_status_move_has_a_clean_path():
         ev(12, "claimed", "shipped", "pass_ship"),
         ev(13, "shipped", "done", "pass_done"),
         ev(14, "done", "shipped", "pass_back"),
-        ev(15, "any", "same", "note"),
-        ev(16, "any", "same", "rename"),
+        ev(15, "any", "same", "rename"),
     ]
     rep = tc.replay_todo(rows, stored_states={1: "shipped"})
     assert counts(rep) == {"forbidden": 0, "silent": 0, "unmodelled": 0}
@@ -119,8 +118,8 @@ def test_retire_twice_and_reclaim_of_a_live_card_are_forbidden():
     assert rules(tc.replay_todo(live), "forbidden") == [("reclaim_not_retired", 2)]
 
 
-def test_note_and_rename_on_a_retired_card_are_not_status_moves():
-    rows = life()[:1] + [ev(2, "any", "retired", "retire"), ev(3, "any", "same", "note")]
+def test_rename_on_a_retired_card_is_not_a_status_move():
+    rows = life()[:1] + [ev(2, "any", "retired", "retire"), ev(3, "any", "same", "rename")]
     assert counts(tc.replay_todo(rows, stored_states={1: "retired"})) == {
         "forbidden": 0, "silent": 0, "unmodelled": 0}
 
@@ -298,8 +297,8 @@ def test_a_rename_first_then_a_mid_life_move_is_a_silent_start_not_forbidden():
     assert counts(rep)["forbidden"] == 0
 
 
-def test_a_note_first_then_a_mid_life_move_is_a_silent_start_not_forbidden():
-    rows = [ev(1, "any", "same", "note"), ev(2, "claimed", "shipped", "pass_ship")]
+def test_a_rename_first_then_a_mid_life_move_is_a_silent_start_not_forbidden():
+    rows = [ev(1, "any", "same", "rename"), ev(2, "claimed", "shipped", "pass_ship")]
     rep = tc.replay_todo(rows, stored_states={1: "shipped"})
     assert rules(rep, "silent") == [("no_start_event", 2)]
     assert counts(rep)["forbidden"] == 0
@@ -335,8 +334,8 @@ def test_a_second_reclaim_after_the_silent_one_is_forbidden():
     assert rules(tc.replay_todo(rows), "forbidden") == [("reclaim_not_retired", 2)]
 
 
-def test_a_card_with_only_notes_has_nothing_to_compare_with_the_stored_state():
-    rows = [ev(1, "any", "same", "note"), ev(2, "any", "same", "rename")]
+def test_a_card_with_only_renames_has_nothing_to_compare_with_the_stored_state():
+    rows = [ev(1, "any", "same", "rename"), ev(2, "any", "same", "rename")]
     assert counts(tc.replay_todo(rows, stored_states={1: "open"})) == {"forbidden": 0, "silent": 0, "unmodelled": 0}
 
 

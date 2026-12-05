@@ -1,7 +1,22 @@
 """isolate mill_home so pytest never writes ~/.mill/session/*.token on this office."""
 from __future__ import annotations
 
+import os
+import shutil
+from pathlib import Path
+
 import pytest
+
+
+def _git_bash_dir() -> str | None:
+    """Git for Windows' bin dir (bash.exe, sh.exe), found from git on PATH."""
+    git = shutil.which("git")
+    if not git:
+        return None
+    for parent in Path(git).resolve().parents[:3]:
+        if (parent / "bin" / "bash.exe").is_file():
+            return str(parent / "bin")
+    return None
 
 
 @pytest.fixture(autouse=True)
@@ -27,6 +42,27 @@ def _sql_test_timeout(request):
     def _on_alarm(signum, frame):
         raise TimeoutError(f"sql test exceeded {_SQL_TEST_TIMEOUT_S}s: {node}")
 
+    if not hasattr(signal, "SIGALRM"):
+        # Windows has no SIGALRM: a watchdog thread raises TimeoutError in the test thread.
+        import ctypes
+        import threading
+
+        tid = threading.get_ident()
+        done = threading.Event()
+
+        def _watchdog() -> None:
+            if not done.wait(_SQL_TEST_TIMEOUT_S):
+                ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(tid), ctypes.py_object(TimeoutError))
+
+        watcher = threading.Thread(target=_watchdog, daemon=True)
+        watcher.start()
+        try:
+            yield
+        finally:
+            done.set()
+            watcher.join()
+        return
+
     prev = signal.signal(signal.SIGALRM, _on_alarm)
     signal.alarm(_SQL_TEST_TIMEOUT_S)
     try:
@@ -37,6 +73,12 @@ def _sql_test_timeout(request):
 
 
 def pytest_configure(config):
+    if os.name == "nt":
+        # windows-latest finds the WSL stub bash.exe in System32 before Git's bash;
+        # tests that run a shell resolve it with shutil.which, so put Git's first.
+        bash_dir = _git_bash_dir()
+        if bash_dir:
+            os.environ["PATH"] = bash_dir + os.pathsep + os.environ.get("PATH", "")
     config.addinivalue_line(
         "markers",
         "fresh_schema: owns a unique DB and full tip/beta apply (migration/parity/wipe only)",

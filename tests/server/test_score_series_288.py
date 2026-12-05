@@ -106,6 +106,17 @@ def test_shape_no_points_uses_stored_latest() -> None:
     assert one["latest"] == 42 and one["trend"] == "new" and one["points"] == []
 
 
+def test_shape_one_point_at_target_reads_met_and_one_short_of_it_reads_new() -> None:
+    """Card 1455: a desk told to stop on met must see it after the first point."""
+    rows = _rows(1)
+    rows[0]["v"] = 480.0
+    met = ss.shape(rows, 10)[0]
+    assert met["gap"] == "met" and met["trend"] == "met"
+    rows[0]["v"] = 900.0
+    short = ss.shape(rows, 10)[0]
+    assert short["gap"] == -400 and short["trend"] == "new"
+
+
 def test_shape_limit_zero_omits_points_but_keeps_trend() -> None:
     one = ss.shape(_rows(6), 0)[0]
     assert "points" not in one and one["trend"] == "improving"

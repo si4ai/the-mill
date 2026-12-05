@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from agent_coord.client.fsreplace import replace_file
 from agent_coord.client.route_chain import add_route, route_path
 from agent_coord.client.tw import protocol
 from agent_coord.client.tw.transport import kind
@@ -61,7 +62,7 @@ def _write_pid_beside(pointer: Path, pid: int) -> None:
     tmp.write_text("%s\n" % who, encoding="utf-8")
     if os.name != "nt":
         os.chmod(tmp, 0o600)
-    os.replace(tmp, path)
+    replace_file(tmp, path)
     if os.name != "nt":
         os.chmod(path, 0o600)
 

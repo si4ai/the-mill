@@ -32,10 +32,34 @@ def repo(tmp_path: Path) -> Path:
 
 
 def commit(repo: Path, path: str) -> str:
-    target = repo / path
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text("changed\n")
-    git(repo, "add", "-A")
+    if os.name == "nt" and any(c in path for c in "\t\n"):
+        # Windows cannot create a file with a control character in its name, and git
+        # for Windows refuses it in the index, but a tree object can name it. Build the
+        # commit from tree objects directly; the diff under test only reads trees.
+        def plumb(*args: str, data: bytes = b"") -> str:
+            out = subprocess.run(
+                ["git", *args], cwd=repo, input=data, capture_output=True, check=True
+            ).stdout
+            return out.decode().strip()
+
+        *dirs, leaf = path.split("/")
+        entry = plumb("hash-object", "-w", "--stdin", data=b"changed\n")
+        node = f"100644 blob {entry}\t{leaf}\0".encode()
+        for name in reversed(dirs):
+            tree = plumb("mktree", "-z", data=node)
+            node = f"040000 tree {tree}\t{name}\0".encode()
+        base = subprocess.run(
+            ["git", "ls-tree", "-z", "HEAD"], cwd=repo, capture_output=True, check=True
+        ).stdout
+        root = plumb("mktree", "-z", data=base + node)
+        commit_id = plumb("commit-tree", root, "-p", "HEAD", "-m", "change")
+        git(repo, "update-ref", "HEAD", commit_id)
+        return commit_id
+    else:
+        target = repo / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("changed\n")
+        git(repo, "add", "-A")
     git(repo, "commit", "-qm", "change")
     return git(repo, "rev-parse", "HEAD")
 

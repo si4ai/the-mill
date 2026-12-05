@@ -227,14 +227,26 @@ def test_pack_fresh_commits_from_non_main_branch(pc, tmp_path, monkeypatch, deta
         _git_t(work, "checkout", "-q", "--detach")
     sha = pc._rev_parse("HEAD", cwd=work)
 
-    fake_py = tmp_path / "fake-python"
-    fake_py.write_text(
-        "#!/bin/sh\n"
-        'if [ "$1" = "-m" ] && [ "$2" = "build" ]; then exit 0; fi\n'
-        f'exec "{pc.sys.executable}" "$@"\n',
-        encoding="utf-8",
-    )
-    fake_py.chmod(0o755)
+    if os.name == "nt":
+        # A shell script is not a Windows executable; a batch file stands in for it.
+        fake_py = tmp_path / "fake-python.cmd"
+        fake_py.write_bytes(
+            (
+                "@echo off\r\n"
+                'if "%1"=="-m" if "%2"=="build" exit /b 0\r\n'
+                f'"{pc.sys.executable}" %*\r\n'
+                "exit /b %ERRORLEVEL%\r\n"
+            ).encode("utf-8")
+        )
+    else:
+        fake_py = tmp_path / "fake-python"
+        fake_py.write_text(
+            "#!/bin/sh\n"
+            'if [ "$1" = "-m" ] && [ "$2" = "build" ]; then exit 0; fi\n'
+            f'exec "{pc.sys.executable}" "$@"\n',
+            encoding="utf-8",
+        )
+        fake_py.chmod(0o755)
     log = tmp_path / "stub.log"
     monkeypatch.setenv("PRECHECK_STUB_LOG", str(log))
     monkeypatch.setattr(pc.sys, "executable", str(fake_py))

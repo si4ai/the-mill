@@ -29,6 +29,7 @@ COMMANDS = frozenset(
         "mark",
         "inbox",
         "rooms",
+        "report",
         "hold",
         "drop",
         "attach",
@@ -471,6 +472,22 @@ def body_from_args(args: Any) -> dict[str, Any]:
             if body.get("history"):
                 raise CoordError("connected: --limit is for the live list, not --history")
             body["connected_limit"] = int(raw_limit)
+    # Card 1450: mill report desk. The office keeps no project for it; --who is the desks list.
+    if command == "report":
+        body.pop("project", None)
+        body["kind"] = str(getattr(args, "what", "") or "")
+        body.pop("desk", None)
+        for key, wire in (("window", "window"), ("who", "desks")):
+            val = str(getattr(args, key, "") or "").strip()
+            if val:
+                body[wire] = val
+        if bool(getattr(args, "cards", False)):
+            body["cards"] = True
+        limit = getattr(args, "card_limit", None)
+        if limit is not None:
+            if not getattr(args, "cards", False):
+                raise CoordError("report: --card-limit goes with --cards")
+            body["card_limit"] = int(limit)
     if command in ("hold", "drop"):
         from agent_coord.helpers.bounds import resource_name
 
@@ -537,6 +554,19 @@ def body_from_args(args: Any) -> dict[str, Any]:
         who = str(getattr(args, "who", "") or "").strip()
         if who:
             body["who"] = who
+    # Card 1224: --copy-desk (send only, repeatable) and --turn (send/reply) ride as plain fields;
+    # the wall checks the desks and the duration.
+    if command == "send":
+        raw_copy = getattr(args, "copy_desk", None)
+        if raw_copy is not None:
+            copies = [str(x).strip() for x in raw_copy]
+            if not all(copies):
+                raise CoordError("send: --copy-desk needs a desk name")
+            body["copy_desks"] = copies
+    if command in ("send", "reply"):
+        turn = str(getattr(args, "turn", "") or "").strip()
+        if turn:
+            body["turn"] = turn
     # --to-desk (send/reply), repeatable
     if command in ("send", "reply"):
         raw_desks = getattr(args, "to_desk", None)

@@ -23,6 +23,7 @@ process.stdout.write(JSON.stringify(wallCardEvidenceFromTrail(rows)));
         ["node", "-e", harness, str(DATA), json.dumps(rows)],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=True,
     ).stdout
 

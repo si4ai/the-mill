@@ -687,6 +687,21 @@ def _build_parser() -> MillArgumentParser:
         help="open a new room with this name (a room that exists is refused; reply to it instead)",
     )
     m.add_argument(
+        "--copy-desk",
+        action="append",
+        default=None,
+        dest="copy_desk",
+        metavar="DESK",
+        help="room letter: a desk that gets this letter as a member, with no ring (repeatable; needs --room)",
+    )
+    m.add_argument(
+        "--turn",
+        default="",
+        dest="turn",
+        metavar="DURATION",
+        help="room letter: how long each named desk has to answer, e.g. 30m (default 30m, at most 4h)",
+    )
+    m.add_argument(
         "--receipt",
         action="store_true",
         default=False,
@@ -720,6 +735,13 @@ def _build_parser() -> MillArgumentParser:
         default="",
         dest="roster",
         help="replying desk's sender roster; default as on send",
+    )
+    rp.add_argument(
+        "--turn",
+        default="",
+        dest="turn",
+        metavar="DURATION",
+        help="room letter from the opener: how long each named desk has to answer, e.g. 30m (default 30m, at most 4h)",
     )
     rp.add_argument(
         "--receipt",
@@ -1130,6 +1152,24 @@ def _build_parser() -> MillArgumentParser:
     )
     cnct.add_argument("-r", "--refuse", dest="refuse", action="store_true", default=True, help=_REFUSE_HELP)
     cnct.add_argument("--take", dest="refuse", action="store_false", help=_TAKE_HELP)
+
+    # Card 1448: separate shells (subagents) join a sitting connect with a single-use pass.
+    pr = sub.add_parser(
+        "pair",
+        help="issue a single-use pass for a subagent shell, list or end sessions, or redeem a pass",
+        description=(
+            "Run in the connect's own shell (it holds the session secret): `mill pair LABEL [--tw ID]` "
+            "issues one single-use pass that lives 5 minutes; `--list` shows each session; "
+            "`--end NAME|TW_ID` ends one now. In the new shell: `eval \"$(mill pair --redeem PASS)\"` "
+            "spends the pass once and exports that shell's own session (never on a command line; "
+            "refused when stdout is a terminal)."
+        ),
+    )
+    pr.add_argument("label", nargs="?", default="", help="short label for the session, e.g. 'pytest card 1448'")
+    pr.add_argument("--tw", default="", help="tw run id that names the session (default: this tw run, if any)")
+    pr.add_argument("--list", dest="pair_list", action="store_true", help="list this connect's sessions")
+    pr.add_argument("--end", dest="pair_end", default="", help="end one session now, by name or tw run id")
+    pr.add_argument("--redeem", dest="pair_redeem", default="", help="spend a pass once; writes export lines for eval (refuses a terminal)")
 
     rt = sub.add_parser(
         "route",
@@ -1606,6 +1646,18 @@ def _build_parser() -> MillArgumentParser:
     )
     _label_flags(se, read=True)
 
+    rep = sub.add_parser(
+        "report",
+        help="mill report desk [--who DESK,DESK] [--window 1d|7d|30d] [--cards]: how each desk works its cards "
+        "(passed, still claimed, claim-to-pass minutes, ETA hit rate, passed back, tw run ends and failed kinds)",
+    )
+    rep.add_argument("what", choices=["desk"], help="the report: desk (one row per desk)")
+    rep.add_argument("--who", default="", metavar="DESK[,DESK]", help="only these desks (default: every desk with activity)")
+    rep.add_argument("--window", choices=["1d", "7d", "30d"], default="", help="the last 1, 7 or 30 days (default 7d)")
+    rep.add_argument("--cards", action="store_true", help="list each desk's cards under it")
+    rep.add_argument("--card-limit", type=int, default=None, dest="card_limit", metavar="N",
+                     help="with --cards: at most N cards a desk, newest first (1-200, default 50)")
+
     att = sub.add_parser(
         "attach",
         help="put child under parent (hidden plan name). type_a/id_a parent, type_b/id_b child. --tree if on two plans",
@@ -1827,9 +1879,17 @@ def _run_parsed(p: MillArgumentParser, argv: list[str] | None) -> int:
     from agent_coord.client.session_errors import remember_typed
 
     remember_typed(list(raw))
+    run_argv: list[str] = []
+    if "--" in raw and "connect" in raw[: raw.index("--")]:
+        # Card 1448: `mill connect DESK -- CMD ARGS` runs CMD inside this session.
+        cut = raw.index("--")
+        run_argv = list(raw[cut + 1 :])
+        raw = list(raw[:cut])
     _office, raw = pull_office_flag(list(raw))
     bind_cli_office(_office)
     args = p.parse_args(normalize_seat_argv(raw))
+    if run_argv:
+        args.run = run_argv
     if bool(getattr(args, "verbose", False)):
         import os as _dbg_os
 
@@ -2018,6 +2078,10 @@ def _run_parsed(p: MillArgumentParser, argv: list[str] | None) -> int:
             return 0
             print("mill watch: list|add|rm", file=sys.stderr, flush=True)
             return 1
+        if args.cmd == "pair":
+            from agent_coord.client.seat.pair import run_pair
+
+            return run_pair(args)
         if args.cmd == "route":
             import shlex
 

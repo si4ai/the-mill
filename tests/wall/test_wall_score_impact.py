@@ -64,7 +64,7 @@ def _run(mode: str) -> dict:
     env = dict(os.environ, TZ="America/Los_Angeles")
     out = subprocess.run(
         ["node", "-e", HARNESS, str(SCORE), str(IMPACT), str(FIXTURE), mode, BARE.pattern],
-        capture_output=True, text=True, check=True, env=env,
+        capture_output=True, text=True, encoding="utf-8", check=True, env=env,
     ).stdout
     return json.loads(out)
 
@@ -112,7 +112,7 @@ def test_seeded_rows_show_written_and_seed_tag(sample):
     assert ["mill-office.wasted_wake_n", "Office", "ok"] in by["wakes"]
     # keys in code that the seed did not file still read "not filed"
     assert ["todo.open_age_ms", "Office", "not filed"] in by["todo"]
-    assert ["hold.expired_n", "Office", "not filed"] in by["hold"]
+    assert ["hold.force_taken_n", "Office", "not filed"] in by["hold"]
 
 
 def test_bare_payload_keeps_legend_fallbacks(bare):
@@ -151,7 +151,7 @@ def _run_raw() -> str:
         "const k=[{kpi:'doing.task.dwell_active_ms',owner:'auditor',value:'10215.394999999999'}];"
         "process.stdout.write(scoreSpendHtml(scoreSpendModel(k,{}),0));"
     )
-    return subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
+    return subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout
 
 
 def test_activity_buckets_today_by_type_and_task_only(sample):

@@ -359,6 +359,7 @@ def check_pack_fresh(root: Path, sha: str, base: str = "origin/main") -> list[Fi
                     "-q",
                     "--single-branch",
                     "--no-tags",
+                    "--no-hardlinks",  # a clone across Windows drives cannot hardlink
                     str(root),
                     str(clone),
                 ],
