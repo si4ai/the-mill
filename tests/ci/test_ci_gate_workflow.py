@@ -461,3 +461,26 @@ def test_pending_waits_for_missing_windows_on_main():
     jobs = [{"name": "pytest_sql", "status": "completed", "conclusion": "success"}]
     assert "job pytest_windows=missing" in pending("merge_group", runs, jobs, into_main=True)
     assert pending("merge_group", runs, jobs, into_main=False) == []
+
+
+def test_the_gate_reads_only_its_own_event_wave(monkeypatch):
+    """One sha, two waves: an older merge group wave of ci that went red and
+    the pull request wave that is green. The pull request gate must not read
+    the merge group wave (RCO #294: the same read mixed waves and published a
+    stale conclusion)."""
+    pr_text = {"id": 80, "name": "pr_text", "event": "pull_request", "status": "completed",
+               "created_at": "2026-12-04T22:00:00Z"}
+    runs, jobs = _green_runs([(pr_text, "success")])
+    stale = {"id": 90, "name": "ci", "event": "merge_group", "status": "completed",
+             "created_at": "2026-12-04T21:00:00Z"}
+    runs.append(stale)
+    jobs[90] = [{"name": "pytest_sql", "conclusion": "failure", "status": "completed"}]
+    _api_with(monkeypatch, runs, jobs)
+    published = []
+    rc = _once(None, publisher=lambda *a, **k: published.append(a))
+    assert rc == 0
+    assert published[-1][:2] == ("completed", "success")
+    got_runs, got_jobs = gate.collect("o/r", "sha", "t", event="pull_request")
+    assert {r["event"] for r in got_runs} == {"pull_request"}
+    ok, bad, _ = evaluate(gate.collect("o/r", "sha", "t")[1])
+    assert not ok and "pytest_sql=failure" in bad

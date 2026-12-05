@@ -293,13 +293,19 @@ def latest_runs(runs: list[dict]) -> list[dict]:
     return [r for r in runs if newest.get((r.get("name") or "", r.get("event") or "")) is r]
 
 
-def collect(repo: str, sha: str, token: str) -> tuple[list[dict], list[dict]]:
+def collect(repo: str, sha: str, token: str, event: str = "") -> tuple[list[dict], list[dict]]:
     """Return (other_runs, other_jobs) excluding this workflow; the newest
-    run of each workflow and event only (see latest_runs)."""
+    run of each workflow for the gate's own event (see latest_runs).
+
+    One sha collects runs from several events (a push, a merge group entry,
+    the pull request). Each is its own wave; a red or stale run of another
+    event must not decide this gate. With event empty all events are read."""
     runs = []
     for run in latest_runs(list_runs(repo, sha, token)):
         name = run.get("name") or ""
         if name == SELF_WORKFLOW:
+            continue
+        if event and (run.get("event") or "") != event:
             continue
         runs.append(run)
     jobs = []
@@ -453,7 +459,8 @@ def evaluate_once(
     """
     del sleep, now, rand
     if collector is None:
-        collector = collect
+        def collector(repo: str, sha: str, token: str):
+            return collect(repo, sha, token, event=event)
 
     def publish(status: str, conclusion: str = "", summary: str = "") -> None:
         if publisher is not None:
