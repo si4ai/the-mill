@@ -388,6 +388,18 @@ def test_validator_pass_skips_unless_the_base_is_main() -> None:
     assert "github.event_name == 'pull_request'" in job
     assert "github.event_name == 'merge_group'" in job
 
+
+def test_precheck_diff_base_is_the_pr_or_queue_target() -> None:
+    """On pull_request, precheck diffs against github.base_ref (release/* or
+    main). On merge_group, github.base_ref is empty, so the job must use
+    merge_group.base_ref; otherwise it diffs against origin/main and can fail
+    the release queue on the already-folded range."""
+    job = _job(_code(WF / "ci.yml"), "precheck")
+    assert "github.base_ref" in job
+    assert "github.event.merge_group.base_ref" in job
+    assert "${BASE_REF#refs/heads/}" in job
+
+
 def test_release_verify_requires_tag_on_main() -> None:
     """#762: a v* tag whose commit is not an ancestor of origin/main must fail
     verify before publish. fetch-depth 0 is already set; verify fetches main and
