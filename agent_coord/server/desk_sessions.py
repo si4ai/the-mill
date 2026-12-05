@@ -5,7 +5,8 @@ The bridge stamps each paired shell's calls with {name, tw, label} and sends a
 session_note when a pass is redeemed or the parent ends it. This module keeps
 that list on the socket (in memory: a session lives only as long as its
 connect) and reads it back for `mill connected` and the Wall's GET /api/v1/doing,
-the same read, so both show the same rows.
+the same read, so both show the same rows. Card 1453: when mill connect
+--take sits, the list moves onto the new socket so the child sessions stay paired.
 """
 
 from __future__ import annotations
@@ -107,6 +108,27 @@ def listing(sockets: list[Any], doings: list[dict[str, Any]] | None = None, now:
             })
     rows.sort(key=lambda x: x["name"])
     return rows
+
+
+
+def take_over(dst: Any, src_sockets: list[Any]) -> None:
+    """Move the child-session list from the old sockets onto the new sit (card 1453)."""
+    merged: dict[str, dict[str, Any]] = {}
+    for ws in src_sockets:
+        table = getattr(ws, _ATTR, None) or {}
+        if isinstance(table, dict):
+            merged.update(table)
+        try:
+            setattr(ws, _ATTR, {})
+        except Exception:
+            pass
+    try:
+        existing = getattr(dst, _ATTR, None)
+        if isinstance(existing, dict) and existing:
+            merged = {**merged, **existing}
+        setattr(dst, _ATTR, merged)
+    except Exception:
+        pass
 
 
 def for_desk(desk: str, doings: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:

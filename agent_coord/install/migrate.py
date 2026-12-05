@@ -1912,6 +1912,30 @@ def _ensure_wake_lease_edges(cn) -> list[str]:
     return applied
 
 
+def _ensure_connect_take_edges_1453(cn) -> list[str]:
+    """card 1453: log a refused sit as busy and a --take as superseded. Idempotent INSERT IGNORE."""
+    applied: list[str] = []
+    cur = cn.cursor()
+    try:
+        if not _table_exists(cur, "transition_edge"):
+            return applied
+        cur.execute(
+            "INSERT IGNORE INTO transition_edge"
+            " (activity_type, from_state, to_state, reason) VALUES"
+            " ('doing','connected','connected','busy'),"
+            " ('doing','connected','seated','superseded')"
+        )
+        if cur.rowcount:
+            applied.append("transition_edge.connect_take_1453")
+            cn.commit()
+    except Exception:
+        cn.rollback()
+        raise
+    finally:
+        cur.close()
+    return applied
+
+
 def _ensure_wake_retry_taken_edge(cn) -> list[str]:
     """card 1454: a retry_armed wake taken by the desk is a real row (mill_push_take). Idempotent INSERT IGNORE."""
     applied: list[str] = []
@@ -3365,6 +3389,7 @@ def _ensure_steps(cn) -> dict[str, Any]:
             applied.extend(_ensure_tw_call_edges(cn))
             applied.extend(_ensure_mail_body_replace_edge(cn))
             applied.extend(_drop_unwritten_edges_1454(cn))
+            applied.extend(_ensure_connect_take_edges_1453(cn))
             # card 1099: new CALL mill_transition_put bodies only after the edges above.
             applied.extend(_ensure_sp_after_edges(cn))
             # card 1113: wake.id is AUTO_INCREMENT, payload first (after the 1022 wake table).
