@@ -11,9 +11,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "tools" / "docs_only.py"
-# A tab and a newline in a path exercise the NUL-separated diff; Windows cannot create
-# such a file, so there the same check runs with a space and a dot-separated name.
-WEIRD_NAME = "docs/space and.tab and newline.md" if os.name == "nt" else "docs/space and\ttab\nand newline.md"
 
 
 def git(repo: Path, *args: str) -> str:
@@ -35,10 +32,19 @@ def repo(tmp_path: Path) -> Path:
 
 
 def commit(repo: Path, path: str) -> str:
-    target = repo / path
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text("changed\n")
-    git(repo, "add", "-A")
+    if os.name == "nt" and any(c in path for c in "\t\n"):
+        # Windows cannot create a file with a control character in its name, but git
+        # can record one: put the blob straight into the index.
+        blob = subprocess.run(
+            ["git", "hash-object", "-w", "--stdin"], cwd=repo, input="changed\n",
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}")
+    else:
+        target = repo / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("changed\n")
+        git(repo, "add", "-A")
     git(repo, "commit", "-qm", "change")
     return git(repo, "rev-parse", "HEAD")
 
@@ -61,7 +67,7 @@ def pr(base: str, head: str) -> dict:
 @pytest.mark.parametrize("path,skip", [
     ("README.md", True), ("CHANGELOG.md", True), ("LICENSE", True),
     ("docs/dev/guide.md", True), (".github/guide.md", True),
-    (WEIRD_NAME, True),
+    ("docs/space and\ttab\nand newline.md", True),
     ("docs/protocol/route-template.py", False),
     ("docs/protocol/hint-handler/examples/stub_handler.py", False),
     ("docs/protocol/hint-handler/tools/hint_handler/main.py", False),
