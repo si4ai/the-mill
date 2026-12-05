@@ -132,6 +132,19 @@ def handle(c, body: dict[str, Any], project: str, owner: str | None) -> dict[str
         rec_score.delete(c._cn, rid, _nm(owner))
     gone = _activity_deleted(c._cn, typ, rid)
     facts["state"] = "deleted" if gone is not None else "unchanged"
+    if typ == "todo" and gone is not None:
+        # Card 1454: todo live -> deleted / delete_probe, via the todo write entry.
+        try:
+            from agent_coord.server import todo_activity as ta
+            from agent_coord.server.records import name as rec_name
+
+            ta.emit_delete_probe(
+                c._cn,
+                todo_id=int(rid),
+                desk_id=int(rec_name.get(c._cn, _nm(owner), "desk") or 0),
+            )
+        except Exception:
+            pass
     facts["deleted"] = iso6(gone) if gone is not None else None
     if facts["state"] == "deleted":
         # A hard activity delete drops watcher rows (activity_del_watchers).

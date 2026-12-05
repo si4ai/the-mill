@@ -46,8 +46,38 @@ MAP = ROOT / "ci" / "test-select.toml"
 # The ci.yml jobs gated on this selector. Every other ci job runs on every change.
 KNOWN_JOBS = ("pytest_no_sql_run", "pytest_sql_run")
 
+# Not a path-selected job. The --github writer turns this on only when
+# the pull request or merge group targets main.
+WINDOWS_JOB = "pytest_windows"
+
 SHA_RE = re.compile(r"[0-9a-f]{40}")
 ZERO_SHA = "0" * 40
+
+def ref_name(ref: str) -> str:
+    """Branch name from a ref (refs/heads/main or main)."""
+    ref = (ref or "").strip()
+    prefix = "refs/heads/"
+    if ref.startswith(prefix):
+        return ref[len(prefix):]
+    return ref
+
+
+def targets_main_event(event_name: str, event: dict) -> bool:
+    """True when the pull request or merge group targets main.
+
+    Windows runs on every merge into main (the pull request and the
+    queue entry). Events whose base is a release branch, and pushes,
+    do not run it. The head branch is not checked.
+    """
+    if event_name == "pull_request":
+        ref = ((event.get("pull_request") or {}).get("base") or {}).get("ref") or ""
+        return ref_name(str(ref)) == "main"
+    if event_name == "merge_group":
+        ref = (event.get("merge_group") or {}).get("base_ref") or ""
+        return ref_name(str(ref)) == "main"
+    return False
+
+
 VERSION_LINE_RE = re.compile(r'version = "[^"]*"')
 # The suffix sha is the queue's base commit, not the PR head.
 QUEUE_REF_RE = re.compile(r"(?:refs/heads/)?gh-readonly-queue/.+/pr-([0-9]+)-[0-9a-f]{40}")
@@ -305,11 +335,12 @@ def github_selection(rules: Rules, event_name: str, event: dict) -> tuple[set[st
     return set(KNOWN_JOBS), f"{where}: every job"
 
 
-def write_output(chosen: set[str], dest: str) -> None:
-    """Append one job=true|false line per known job."""
+def write_output(chosen: set[str], dest: str, windows: bool = False) -> None:
+    """Append one job=true|false line per known job, then pytest_windows."""
     with open(dest, "a", encoding="utf-8", newline="\n") as handle:
         for job in KNOWN_JOBS:
             handle.write(f"{job}={'true' if job in chosen else 'false'}\n")
+        handle.write(f"{WINDOWS_JOB}={'true' if windows else 'false'}\n")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -332,16 +363,20 @@ def main(argv: list[str] | None = None) -> int:
             except (KeyError, OSError, ValueError):
                 event = {}
             chosen, reason = github_selection(rules, name, event)
-            write_output(chosen, dest)
+            windows = targets_main_event(name, event)
+            write_output(chosen, dest, windows=windows)
             print(f"test_select: {reason}")
         else:
             paths = changed_paths(args.base, args.head)
             chosen = select_jobs(drop_version_bump(paths, args.base, args.head), rules)
+            windows = False
     except (MapError, OSError, QueueCheckFailed) as exc:
         print(f"test_select: {exc}", file=sys.stderr)
         return 1
     for job in KNOWN_JOBS:
         print(f"{job}={'true' if job in chosen else 'false'}")
+    if args.github:
+        print(f"{WINDOWS_JOB}={'true' if windows else 'false'}")
     return 0
 
 
