@@ -206,7 +206,7 @@ def test_bad_inputs_are_refused(s):
             desk_report.read(s.w.cn, **kw)
 
 
-def test_the_cli_and_the_endpoint_answer_alike(s, wall):  # noqa: F811
+def test_the_cli_and_the_endpoint_answer_alike(s, wall):
     cli = s.w.ok(["report", "desk", "--who", s.a, "--cards"])
     code, api = _get(wall, f"/api/v1/desk-report?desks={s.a}&cards=1")
     assert code == 200, api
@@ -221,7 +221,7 @@ def test_the_cli_and_the_endpoint_answer_alike(s, wall):  # noqa: F811
     assert code == 200 and wide["window"] == "30d" and _row(wide, s.c)["cards"]["passed"] == 1
 
 
-def test_the_endpoint_refuses_bad_params_with_400(s, wall):  # noqa: F811
+def test_the_endpoint_refuses_bad_params_with_400(s, wall):
     base = "/api/v1/desk-report"
     for url, text in (
         (base + "?window=3d", "window="),
@@ -283,7 +283,10 @@ def test_the_contract_sample_has_the_real_keys(s):
     sample = json.loads(block.group(1))
     real = desk_report.read(s.w.cn, desks=[s.a], cards=True)
     real["desks"][0]["live"] = {"reach": "", "alive": False, "running_runs": 0, "sessions": 0}
-    keys = lambda d: set(d)  # noqa: E731
+
+    def keys(d):
+        return set(d)
+
     assert keys(sample) == keys(real)
     assert keys(sample["desks"][0]) == keys(real["desks"][0])
     assert keys(sample["desks"][0]["cards"]) == keys(real["desks"][0]["cards"])
