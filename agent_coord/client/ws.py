@@ -22,6 +22,7 @@ from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
+from agent_coord.client.fsreplace import replace_file
 from agent_coord.helpers.ident import desk as slug_desk
 
 
@@ -140,7 +141,7 @@ def write_rpc_bridge(
         os.chmod(tmp, 0o600)
     except OSError:
         pass
-    os.replace(tmp, path)
+    replace_file(tmp, path)
     return path
 
 
@@ -334,7 +335,7 @@ def write_connect_starting(
     raw = json.dumps(row, separators=(",", ":")) + "\n"
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(raw, encoding="utf-8")
-    os.replace(tmp, path)
+    replace_file(tmp, path)
     return path
 
 
@@ -838,7 +839,7 @@ def write_connect_busy(desk: str, text: str, *, parent_pid: int | None = None) -
     }
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(row, separators=(",", ":")) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    replace_file(tmp, path)
     return path
 
 
@@ -876,7 +877,7 @@ def write_connect_fail(desk: str, text: str, *, parent_pid: int | None = None) -
     }
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(row, separators=(",", ":")) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    replace_file(tmp, path)
     return path
 
 

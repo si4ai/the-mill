@@ -12,6 +12,8 @@ The alias is not sent to the Wall.
 """
 from __future__ import annotations
 
+from agent_coord.client.fsreplace import replace_file
+
 import ipaddress
 import os
 import re
@@ -320,7 +322,7 @@ def write_host_invite(host: str, token: str, *, dest: Path | None = None) -> Pat
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text((token or "").strip() + "\n", encoding="utf-8")
     _lock(tmp, is_dir=False)
-    os.replace(tmp, path)
+    replace_file(tmp, path)
     _lock(path, is_dir=False)
     return path
 
@@ -339,7 +341,7 @@ def write_legacy_invite(token: str, *, dest: Path | None = None) -> Path:
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text((token or "").strip() + "\n", encoding="utf-8")
     _lock(tmp, is_dir=False)
-    os.replace(tmp, path)
+    replace_file(tmp, path)
     _lock(path, is_dir=False)
     return path
 
@@ -390,7 +392,7 @@ def write_desk_token(owner: str, token: str, *, host: str, dest: Path | None = N
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(tok + "\n", encoding="utf-8")
     _lock(tmp, is_dir=False)
-    os.replace(tmp, path)
+    replace_file(tmp, path)
     _lock(path, is_dir=False)
     return path
 
@@ -687,21 +689,6 @@ def join_office(
     return out
 
 
-def _replace_file(src: str, dst: Path) -> None:
-    """os.replace. Windows refuses with PermissionError while another writer holds dst; retry."""
-    import time
-
-    tries = 60 if os.name == "nt" else 1
-    for attempt in range(tries):
-        try:
-            os.replace(src, dst)
-            return
-        except PermissionError:
-            if attempt == tries - 1:
-                raise
-            time.sleep(0.005 * (attempt % 10 + 1))
-
-
 def _replace(path: Path, text: str) -> None:
     """Atomic write. Unique temp name so concurrent connects do not race (card 342)."""
     import tempfile
@@ -717,7 +704,7 @@ def _replace(path: Path, text: str) -> None:
             fh.write(text)
             fh.flush()
             os.fsync(fh.fileno())
-        _replace_file(tmp_name, path)
+        replace_file(tmp_name, path)
     except Exception:
         try:
             os.unlink(tmp_name)
