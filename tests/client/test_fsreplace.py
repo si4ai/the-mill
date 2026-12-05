@@ -52,3 +52,20 @@ def test_elsewhere_raises_at_once(tmp_path, monkeypatch):
     with pytest.raises(PermissionError):
         fsreplace.replace_file(src, dst)
     assert state["n"] == 1
+
+
+def test_windows_does_not_retry_file_not_found(tmp_path, monkeypatch):
+    src, dst = tmp_path / "a.tmp", tmp_path / "a"
+    src.write_text("new")
+    state = {"n": 0}
+
+    def fake(src, dst):
+        state["n"] += 1
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(fsreplace, "_WINDOWS", True)
+    monkeypatch.setattr(fsreplace.os, "replace", fake)
+    monkeypatch.setattr(fsreplace.time, "sleep", lambda s: None)
+    with pytest.raises(FileNotFoundError):
+        fsreplace.replace_file(src, dst)
+    assert state["n"] == 1
