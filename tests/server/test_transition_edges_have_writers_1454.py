@@ -127,7 +127,7 @@ def scan_literal_writers() -> tuple[set[tuple[str, str, str, str]], list[str]]:
             if types and tos and reasons:
                 take(types, _vals(kw.get("from_state"), "State", State), tos, reasons)
             else:
-                unresolved.append(f"{path.relative_to(PKG)}:{node.lineno}")
+                unresolved.append(f"{path.relative_to(PKG).as_posix()}:{node.lineno}")
 
     for path in sorted(SQL.glob("sp_*.sql")):
         text = path.read_text(encoding="utf-8")
