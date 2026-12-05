@@ -124,12 +124,9 @@ page is the mill path on top of those rules.
   requires the always-running checks. On a release branch, arm with
   `gh pr merge N --auto` and no method flag, so the ruleset chooses the
   merge method.
-- `ci_gate` must not poll while it holds a runner. A gate that waits in
-  a loop can fill the org's concurrent-job limit, so the test jobs it
-  waits on never get runners. The gate should be a final job with
-  `needs:` and `if: always()`, or start on `workflow_run` completion.
-  Rerun gates a few at a time, after the tests have finished. See
-  [PIPELINE.md](PIPELINE.md).
+- `ci_gate` is the last job of `ci.yml` (`needs:` every job, `if: always()`), so it
+  never polls and never holds a runner while it waits. Rerun gates a few
+  at a time, after the tests have finished. See [PIPELINE.md](PIPELINE.md).
 - A GitHub API rate limit fails the gate red, with a message that names
   the rate limit and the reset time. Do not wait the limit out in the
   job. The fix is fewer API calls.
