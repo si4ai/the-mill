@@ -343,3 +343,55 @@ def test_publish_posts_a_new_check_when_the_only_existing_one_is_completed():
     assert posted[0][0].endswith("/check-runs")
     assert posted[0][2]["status"] == "completed"
     assert posted[0][2]["conclusion"] == "success"
+
+
+def _api_with(monkeypatch, runs, jobs_by_run):
+    """collect() over a fake API: list_runs gives runs, list_jobs each run's jobs."""
+    monkeypatch.setattr(gate, "list_runs", lambda repo, sha, token: [dict(r) for r in runs])
+    monkeypatch.setattr(gate, "list_jobs", lambda repo, run_id, token: [dict(j) for j in jobs_by_run[run_id]])
+
+
+def _green_runs(extra):
+    runs = [{"id": i, "name": n, "event": "pull_request", "status": "completed",
+             "created_at": "2026-12-04T22:00:00Z"} for i, n in enumerate(EXPECTED, 1) if n != "pr_text"]
+    jobs = {r["id"]: [{"name": f"{r['name']}_job", "conclusion": "success", "status": "completed"}] for r in runs}
+    for run, conclusion in extra:
+        runs.append(run)
+        jobs[run["id"]] = [{"name": "pr_text / event", "conclusion": conclusion, "status": "completed"}]
+    return runs, jobs
+
+
+def test_latest_runs_keeps_the_newest_run_per_workflow_and_event():
+    old = {"id": 7, "name": "pr_text", "event": "pull_request", "created_at": "2026-12-04T22:00:00Z"}
+    new = {"id": 9, "name": "pr_text", "event": "pull_request", "created_at": "2026-12-04T22:01:00Z"}
+    ci = {"id": 8, "name": "ci", "event": "pull_request", "created_at": "2026-12-04T22:00:00Z"}
+    push = {"id": 5, "name": "ci", "event": "push", "created_at": "2026-12-04T21:59:00Z"}
+    assert gate.latest_runs([old, ci, new, push]) == [ci, new, push]
+
+
+def test_once_passes_when_a_cancelled_run_was_superseded_by_a_green_one(monkeypatch):
+    """A title or body edit cancels pr_text in flight and starts another: the newer run decides."""
+    old = {"id": 70, "name": "pr_text", "event": "pull_request", "status": "completed",
+           "created_at": "2026-12-04T22:00:00Z"}
+    new = {"id": 71, "name": "pr_text", "event": "pull_request", "status": "completed",
+           "created_at": "2026-12-04T22:01:00Z"}
+    runs, jobs = _green_runs([(old, "cancelled"), (new, "success")])
+    _api_with(monkeypatch, runs, jobs)
+    published = []
+    rc = _once(gate.collect, publisher=lambda *a, **k: published.append(a))
+    assert rc == 0
+    assert published[-1][:2] == ("completed", "success")
+
+
+def test_once_fails_when_the_newest_run_was_cancelled(monkeypatch):
+    old = {"id": 70, "name": "pr_text", "event": "pull_request", "status": "completed",
+           "created_at": "2026-12-04T22:00:00Z"}
+    new = {"id": 71, "name": "pr_text", "event": "pull_request", "status": "completed",
+           "created_at": "2026-12-04T22:01:00Z"}
+    runs, jobs = _green_runs([(old, "success"), (new, "cancelled")])
+    _api_with(monkeypatch, runs, jobs)
+    published = []
+    rc = _once(gate.collect, publisher=lambda *a, **k: published.append(a))
+    assert rc == 1
+    assert published[-1][:2] == ("completed", "failure")
+    assert "pr_text / event=cancelled" in published[-1][2]
