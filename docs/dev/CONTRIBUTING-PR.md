@@ -340,3 +340,5 @@ Nothing is lost. Move the commits to a branch and open a PR:
     git switch -c fix/<card>-<slug>
     git push -u origin fix/<card>-<slug>
     git switch main && git reset --hard origin/main
+
+This line is part of a gate trial and is removed with it.
