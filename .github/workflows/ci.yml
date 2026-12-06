@@ -71,6 +71,9 @@ jobs:
           persist-credentials: false
       - id: select
         run: python3 ci/test_select.py --github
+      - name: TRIAL crash select on attempt 3
+        if: github.run_attempt == 3
+        run: exit 1
       - name: Plan the gate
         id: plan
         env:
@@ -204,6 +207,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - name: TRIAL fail on attempt 1
+        if: github.run_attempt == 1
+        run: exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
