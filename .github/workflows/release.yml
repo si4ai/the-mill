@@ -19,10 +19,16 @@ concurrency:
 
 jobs:
   ci:
+    # A called workflow cannot ask for more than this. ci.yml runs the shared
+    # pr_text, codeql and validator workflows as jobs (card 1485), and GitHub
+    # fails the whole run at startup, before any job, when a nested job asks
+    # for a scope that is not granted here, even for a job the plan skips.
     permissions:
       contents: read
-      actions: read
-      checks: write
+      security-events: write
+      issues: read
+      pull-requests: read
+      statuses: read
     uses: ./.github/workflows/ci.yml
     # The private-name list for check_pack (#339); not a credential.
     secrets:
