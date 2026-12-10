@@ -71,7 +71,7 @@ def wait_ready(running: Running, timeout_s: float = _READY_WAIT_S) -> None:
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
         if _closed(running):
-            raise CoordError(busy_for_parent() or held_message())
+            raise CoordError(running.outcome.get("error") or busy_for_parent() or held_message())
         ep = bridge_for_parent()
         if ep and slug_desk(str(ep.get("desk") or "")) == who:
             return
@@ -81,7 +81,7 @@ def wait_ready(running: Running, timeout_s: float = _READY_WAIT_S) -> None:
     if _closed(running):
         from agent_coord.client.ws import busy_for_parent
 
-        raise CoordError(busy_for_parent() or held_message())
+        raise CoordError(running.outcome.get("error") or busy_for_parent() or held_message())
     raise CoordError("socket did not come up")
 
 
