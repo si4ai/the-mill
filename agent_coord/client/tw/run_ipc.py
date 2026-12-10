@@ -24,6 +24,8 @@ from agent_coord.client.outbound import canonical_command
 LINE_MAX = 32768
 INFLIGHT = 64
 LISTEN = 64
+# sockaddr_un.sun_path holds 108 bytes on Linux and 104 on macOS, with the NUL. Stay under both.
+UNIX_PATH_MAX = 100
 
 ALLOW = frozenset(
     {
@@ -596,10 +598,11 @@ def relay_call(
 
 def open_child(pointer: dict[str, Any], argv: list[str]) -> tuple[RelaySession, str, str]:
     """Ask the parent run for a child watch id. The parent refuses once it is exiting."""
+    from agent_coord.client.tw.protocol import fit_argv
     from agent_coord.helpers.errors import CoordError
 
     try:
-        reply = call_parent(pointer, {"type": "child", "argv": list(argv)})
+        reply = call_parent(pointer, {"type": "child", "argv": fit_argv(list(argv), LINE_MAX)})
     except CoordError as exc:
         raise OSError(str(exc)) from exc
     if not isinstance(reply, dict) or reply.get("ok") is not True:
@@ -609,6 +612,27 @@ def open_child(pointer: dict[str, Any], argv: list[str]) -> tuple[RelaySession, 
     if not watch_id or not desk:
         raise OSError(ERR_ENDED)
     return RelaySession(pointer, watch_id), watch_id, desk
+
+
+def _socket_address(directory: Path, pid: int) -> str:
+    """The run socket: beside its pointer, or in the short runtime folder when that path is too long.
+
+    A deep mill home (a test tmp dir under xdist, a long HOME) put the socket past the unix path
+    limit and the run ended with "AF_UNIX path too long" (card 1505). The pointer records the
+    address, so a reader finds the socket wherever it is.
+    """
+    beside = str(directory / ("sock-" + secrets.token_hex(8)))
+    if len(os.fsencode(beside)) <= UNIX_PATH_MAX:
+        return beside
+    from agent_coord.client.seat.sock import runtime_dir
+
+    short = str(runtime_dir() / ("tw-%d-%s" % (pid, secrets.token_hex(4))))
+    if len(os.fsencode(short)) > UNIX_PATH_MAX:
+        raise OSError(
+            "run socket path is %d bytes, over the %d the OS allows; use a shorter XDG_RUNTIME_DIR"
+            % (len(os.fsencode(short)), UNIX_PATH_MAX)
+        )
+    return short
 
 
 class RunGate:
@@ -700,7 +724,7 @@ class RunGate:
         directory = _home() / "tw-run" / str(self.pid)
         directory.mkdir(parents=True, exist_ok=True)
         _own(directory, directory=True)
-        self.address = str(directory / ("sock-" + secrets.token_hex(8)))
+        self.address = _socket_address(directory, self.pid)
         self._srv = bind_private(Path(self.address), LISTEN)
         self._thread = threading.Thread(target=self._serve_unix, name="mill-tw-run", daemon=True)
         self._thread.start()

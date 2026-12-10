@@ -456,6 +456,28 @@ def seatless_connect_line(who: str) -> str:
     )
 
 
+def _note_connect_exit(desk: str, reason: str) -> None:
+    """A connect that exits before its session leaves why, for tw and commands in its shell.
+
+    The office it named is unknown, so the note goes where this shell's other
+    commands look: the active office, else the legacy home.
+    """
+    from agent_coord.client.offices import bind_cli_office
+    from agent_coord.client.session_errors import connect_exited
+    from agent_coord.helpers.ident import desk_name
+
+    who = desk_name(desk or "")
+    if not who:
+        return
+    bind_cli_office("")
+    try:
+        from agent_coord.client.ws import write_connect_fail
+
+        write_connect_fail(who, connect_exited(reason))
+    except (OSError, ValueError):
+        pass
+
+
 def main(argv: list[str] | None = None) -> int:
     raw = list(sys.argv[1:] if argv is None else argv)
     from agent_coord.install.packver import checkout_dist_line
@@ -1629,7 +1651,10 @@ def _build_parser() -> MillArgumentParser:
         "project", nargs="?", default="", metavar="ROSTER",
         help="only desks on this roster (default: desks active in the last day)",
     )
-    se.add_argument("--who", dest="desk", default="", metavar="DESK", help="only this desk")
+    se.add_argument(
+        "--who", dest="desk", default="", metavar="DESK",
+        help="list only DESK's runs (a filter; it does not pick who you act as, --desk does)",
+    )
     se.add_argument("--all", action="store_true", help="every desk, not only those active in the last day")
     se.add_argument("--history", action="store_true", help="past doings (tw runs), newest first, 50 a page")
     se.add_argument("--since", default="", metavar="DATE", help="with --history: entries from DATE on (office clock)")
@@ -1822,7 +1847,12 @@ def _sender_desk_everywhere(parser: argparse.ArgumentParser) -> None:
             "--desk",
             dest="sender_desk",
             default="",
-            help="desk to speak as when this shell has no mill connect",
+            help=(
+                "desk whose seat this command borrows when this shell has no mill connect "
+                "(who you act as; to list another desk's runs use --who DESK)"
+                if "connected" in parts
+                else "desk to speak as when this shell has no mill connect"
+            ),
         )
     for act in parser._actions:
         if isinstance(act, argparse._SubParsersAction):
@@ -2159,6 +2189,7 @@ def _run_parsed(p: MillArgumentParser, argv: list[str] | None) -> int:
                     write_global_active(_off)
                 except ValueError as exc:
                     print(str(exc), file=sys.stderr, flush=True)
+                    _note_connect_exit(desk or project, str(exc))
                     return 1
 
             # One positional used to bind as project and then report desk required (#250).

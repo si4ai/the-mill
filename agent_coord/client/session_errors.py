@@ -39,6 +39,21 @@ SESSION_WS_RPC_ONLY = (
 # rule and a one-shot recipe for this OS. A second connect supersedes the first.
 # The #121 retry compares str(e) to SESSION_WS_BRIDGE_REQUIRED, so the raised
 # text and this constant stay the same string.
+# The connect exits 1 with this when websockets is missing for its Python.
+CONNECT_NO_WEBSOCKETS = (
+    "connect exited: websockets is not installed for this Python; desk commands and tw "
+    "need it (pip install websockets), then connect again"
+)
+
+
+def connect_exited(reason: str) -> str:
+    """The refusal when this shell's connect has exited, naming why (not the shell shape)."""
+    why = " ".join(str(reason or "").split()) or "it printed no reason"
+    if why.startswith("connect exited: "):
+        return why
+    return "connect exited: %s" % why
+
+
 _BRIDGE_PREFIX = (
     "no sitting mill connect for this process; "
     "this command must be a child of the shell that started mill connect (same parent process). "
@@ -126,7 +141,11 @@ SESSION_WS_BRIDGE_REQUIRED = bridge_hint()
 def desk_flag_unnecessary(desk: str) -> str:
     """--desk was passed while this shell already has a connect."""
     who = str(desk or "").strip() or "this desk"
-    return f"--desk is not necessary; {who} is already connected"
+    text = f"--desk is not necessary; {who} is already connected"
+    if _typed[:1] == ["connected"]:
+        # Card 1517: connected has two desk flags. --desk is who you act as, --who is whose runs to list.
+        text += " (--desk is the desk you act as; to list another desk's runs use --who DESK)"
+    return text
 
 
 # The command as typed (after the mill word), so a refusal can name the exact

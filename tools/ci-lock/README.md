@@ -16,9 +16,26 @@ cannot swap a package into a run that release.yml gates on.
 The local `dist/` files install with `--no-deps --no-build-isolation`, then
 `pip check` proves ci.txt satisfies the pack's own requirements.
 
-Regenerate after editing a `.in` file (the command is in each `.txt` header):
+Regenerate after editing a `.in` file. `ci.txt` and `build.txt` are
+pip-compile files (pip-tools, Python 3.12), because Dependabot refreshes
+them with pip-compile and must start from the same layout. Run from this
+directory; `.pip-tools.toml` supplies `--allow-unsafe` and `--strip-extras`
+and the header records them. `-P NAME==VERSION` bumps one pin; without it
+the existing pins are kept:
 
-    uv pip compile --generate-hashes --python-version 3.12 --python-platform x86_64-manylinux_2_28 tools/ci-lock/ci.in -o tools/ci-lock/ci.txt
+    cd tools/ci-lock
+    pip-compile --allow-unsafe --generate-hashes --strip-extras --output-file=ci.txt ci.in
+    pip-compile --allow-unsafe --generate-hashes --strip-extras --output-file=build.txt build.in
+
+`setuptools` and `pip` sit in the "unsafe packages" section at the end of
+those two files. Keep it: Dependabot deletes that section from its output
+when the lock it started from has none, which drops setuptools and breaks
+the `--no-build-isolation` sdist install.
+
+`ci-windows.txt`, `desk.txt` and `rco.txt` come from uv, with the command
+in their headers; compile `ci-windows.txt` after `ci.txt` changes:
+
+    uv pip compile --no-upgrade --generate-hashes --python-version 3.13 --python-platform x86_64-pc-windows-msvc --no-emit-package uvloop tools/ci-lock/ci.txt -o tools/ci-lock/ci-windows.txt
 
 `ci.in` starts with the `[project] dependencies` lines of pyproject.toml,
 verbatim; tests/install/test_github_workflows.py fails when they drift.

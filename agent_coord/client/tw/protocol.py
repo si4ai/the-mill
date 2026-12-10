@@ -40,6 +40,36 @@ def line_too_long() -> dict[str, Any]:
     return {"type": "error", "code": "line_too_long", "max": LINE_MAX}
 
 
+_MARKER_ROOM = 96
+_ARGV_OVERHEAD = 256
+
+
+def fit_argv(argv: list[str], line_max: int = LINE_MAX) -> list[str]:
+    """argv as the link may carry it: the whole list, or its head and one marker.
+
+    tw sends argv only so a run can be listed. A long command (a pytest run with a few hundred
+    node ids) used to overflow the link line and end the run with no message (card 1507). The
+    child still gets the full argv; only the listed copy is cut, and says by how much.
+    """
+    budget = int(line_max) - _ARGV_OVERHEAD
+    sizes = [len(json.dumps(part)) + 1 for part in argv]
+    if sum(sizes) + 2 <= budget:
+        return list(argv)
+    room = budget - _MARKER_ROOM
+    kept: list[str] = []
+    used = 2
+    for part, size in zip(argv, sizes):
+        if used + size > room:
+            break
+        kept.append(part)
+        used += size
+    if not kept:
+        kept = [argv[0][: max(1, (room - 8) // 6)] + "..."]
+    total = sum(len(part.encode("utf-8")) for part in argv)
+    kept.append("[+%d more args, %d bytes in all]" % (len(argv) - len(kept), total))
+    return kept
+
+
 # JSON numbers the office stores. A bool is an int in Python and is not one of these.
 _OFFICE_INT_MAX = 2**53 - 1
 
