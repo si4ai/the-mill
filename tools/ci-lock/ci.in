@@ -16,4 +16,4 @@ pip-audit
 setuptools>=77
 
 # pip-audit depends on filelock; 4.2.4 has known advisories cleared in 4.3.0.
-filelock==4.3.0
+filelock==4.3.3
