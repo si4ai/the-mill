@@ -404,14 +404,23 @@ class Link:
         self._flush_reconcile()
 
     def _hop_can_send(self) -> bool:
-        """true once a sit bridge is visible, or when connect has not opened the link yet.
+        """true once this connect's own bridge is up, or a sit bridge is visible, or connect has not opened the link yet.
 
         connect sets the before-sit flag, then opens this link, then sits.
         a hop in that gap would borrow a second socket.
         """
+        from agent_coord.client import ws
         from agent_coord.client.http import link_before_sit
         from agent_coord.client.seat.status import look
 
+        # Card 1508: this connect's own bridge file says it sits. look() finds a bridge by the pid of
+        # the shell that launched connect: stale once that shell exits, ambiguous when connects share a
+        # launcher. Either left every hop queued for good while the connect was alive.
+        try:
+            if ws.own_bridge() is not None:
+                return True
+        except Exception:
+            pass
         try:
             if look().kind == "sitting":
                 return True
