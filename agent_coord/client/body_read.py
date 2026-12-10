@@ -48,8 +48,82 @@ def read_hint(kind: str, item_id: int, roster: str = "") -> str:
     return f"mill todo {who} {int(item_id)}"
 
 
-def never_read(kind: str, item_id: int) -> str:
-    return f"replace-body: read it first: {read_hint(kind, item_id)}"
+def never_read(kind: str, item_id: int, desk: str = "", roster: str = "", *, file: bool = True) -> str:
+    """The read-first refusal (card 1504): the desk and the stamp file it checked, and the next step.
+
+    With no desk known it says so (no sitting connect) instead of naming a file that was never looked at.
+    """
+    noun = "letter" if kind == "mail" else "card"
+    read = read_hint(kind, item_id, roster)
+    if not str(desk or "").strip():
+        return (
+            f"replace-body: no connected desk, so no saved read of {noun} {int(item_id)} could be checked. "
+            "Nothing was written. Next: run it in the shell that started mill connect DESK, "
+            f"or pass --desk DESK, then read it ({read}) and run replace-body again"
+        )
+    path = _desk_file(desk) if file else None
+    where = f" (checked {path})" if path is not None else ""
+    note = " (ROSTER is the card's roster)" if kind == "todo" and not str(roster or "").strip() else ""
+    return (
+        f"replace-body: read it first: {read}{note}. "
+        f"No read of {noun} {int(item_id)} is saved for desk {desk}{where}. Nothing was written"
+    )
+
+
+def acting_desk(body: dict[str, Any], *, wait: bool = True) -> str:
+    """The desk whose read stamps this command uses (card 1504).
+
+    A borrowed seat names it (sender_desk); a sitting connect found at parse time names it (owner).
+    When the connect was still starting at parse time (`mill connect DESK & mill CMD`) both are empty,
+    so ask the sitting connect now, the same way the call itself does, instead of saving under no desk.
+    """
+    desk = str(body.get("sender_desk") or body.get("owner") or "").strip()
+    if desk or not wait:
+        return desk
+    try:
+        from agent_coord.client.ws import wait_for_sitting_desk
+
+        return str(wait_for_sitting_desk() or "").strip()
+    except Exception:
+        return ""
+
+
+_NOUN = {"mail": "letter", "todo": "card"}
+
+
+def refusal_line(code: str, kind: str, item_id: int, roster: str = "") -> str:
+    """One line for a bare body:* refusal: the cause, that nothing was written, and the next step (card 1504)."""
+    noun = _NOUN.get(kind, "letter or card")
+    n = int(item_id) if item_id else 0
+    read = read_hint(kind, n, roster) if kind in _NOUN and n else "mill todo ROSTER N"
+    lines = {
+        "body:rights": (
+            f"body:rights: this office is at limited trust, so only the {noun}'s creator or an Admin desk "
+            f"may replace its text. Nothing was written. Next: ask its creator or an Admin desk, "
+            f"or have an Admin run mill trust high"
+        ),
+        "body:no_desk": (
+            "body:no_desk: no desk is connected for this command. Nothing was written. "
+            "Next: run it in the shell that started mill connect DESK, or pass --desk DESK"
+        ),
+        "body:no_such_item": (
+            f"body:no_such_item: there is no {noun} {n} in this office. Nothing was written. "
+            f"Next: check the id and the office ({read})"
+        ),
+        "body:deleted": (
+            f"body:deleted: {noun} {n} was deleted. Nothing was written. Next: an Admin desk can restore it, "
+            "then read it again and replace its text"
+        ),
+        "body:type": (
+            "body:type: replace-body works on a letter or a card. Nothing was written. "
+            "Next: mill replace-body mail ID TEXT or mill replace-body todo ID TEXT"
+        ),
+        "body:no_text": (
+            "body:no_text: the new text is empty. Nothing was written. "
+            "Next: pass the new text, or --body-file PATH with a non-empty file"
+        ),
+    }
+    return lines.get(code, code)
 
 
 _STALE_BY = re.compile(r"^body:stale by (\S+) at (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)$")
@@ -75,12 +149,19 @@ def stale_line(kind: str, item_id: int, roster: str = "", by: str = "", at: str 
 def map_refusal(
     msg: str | None, kind: str, item_id: int, roster: str = "", me: str = ""
 ) -> str | None:
-    """body:stale names the editor, the time and the reread. Every other refusal stays as the office wrote it."""
+    """Every bare body:* code becomes one line with its cause and next step; stale names the editor too.
+
+    body:unchanged and body:order already carry their sentence and stay as the office wrote them.
+    """
     if msg == "body:stale":
         return stale_line(kind, item_id, roster)
     hit = _STALE_BY.match(msg or "")
     if hit:
         return stale_line(kind, item_id, roster, hit.group(1), hit.group(2), me)
+    if msg:
+        line = refusal_line(msg, kind, item_id, roster)
+        if line != msg:
+            return line
     return msg
 
 
@@ -166,10 +247,10 @@ def prepare_replace(body: dict[str, Any]) -> None:
         item_id = 0
     if kind not in ("mail", "todo") or item_id < 1:
         return
-    desk = str(body.get("sender_desk") or body.get("owner") or "").strip()
+    desk = acting_desk(body)
     stamp = load_stamp(desk, kind, item_id)
     if not stamp:
-        raise CoordError(never_read(kind, item_id))
+        raise CoordError(never_read(kind, item_id, desk))
     body["expected"] = stamp
 
 
@@ -179,6 +260,12 @@ def remember(desk: str, args: Any, row: Any) -> None:
         return
     cmd = str(getattr(args, "cmd", "") or "")
     result = row.get("result")
+    if not str(desk or "").strip() and cmd in ("mail-thread", "todo", "replace-body"):
+        # Card 1504: the connect was still starting when the command parsed its args, so the read had no
+        # desk to save under and the later replace-body refused "read it first". The call has since found it.
+        desk = acting_desk({})
+    if not str(desk or "").strip():
+        return
     if cmd == "mail-thread":
         chain = result.get("chain") if isinstance(result, dict) else None
         if not isinstance(chain, list):

@@ -211,7 +211,9 @@ def read_replace_body(path: str) -> str:
     if s.startswith("\ufeff"):
         s = s[1:]
     if s == "":
-        raise CoordError("body:no_text")
+        from agent_coord.client.body_read import refusal_line
+
+        raise CoordError(refusal_line("body:no_text", "", 0))
     if len(s) > MAIL_BODY_MAX:
         raise CoordError(f"body must be 1..{MAIL_BODY_MAX} chars")
     return s
@@ -303,11 +305,13 @@ def _replace_body_fields(args: Any, body: dict[str, Any]) -> None:
     from agent_coord.protocol.mail import MAIL_BODY_MAX
 
     kind = str(getattr(args, "kind", "") or "")
+    from agent_coord.client.body_read import refusal_line
+
     if kind not in ("mail", "todo"):
-        raise CoordError("body:type")
+        raise CoordError(refusal_line("body:type", kind, 0))
     body["type"] = kind
     if int(body.get("id") or 0) < 1:
-        raise CoordError("body:no_such_item")
+        raise CoordError(refusal_line("body:no_such_item", kind, int(body.get("id") or 0)))
     text = getattr(args, "text", None)
     body_file = str(getattr(args, "body_file", "") or "").strip()
     has_text = text is not None
@@ -333,7 +337,7 @@ def _replace_body_fields(args: Any, body: dict[str, Any]) -> None:
         if raw.startswith("\ufeff"):
             raw = raw[1:]
         if raw == "":
-            raise CoordError("body:no_text")
+            raise CoordError(refusal_line("body:no_text", kind, int(body.get("id") or 0)))
         if len(raw) > MAIL_BODY_MAX:
             raise CoordError(f"body must be 1..{MAIL_BODY_MAX} chars")
     body["body"] = raw
