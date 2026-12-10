@@ -337,6 +337,27 @@ class Link:
             self.close()
             raise
 
+    def wait_open(self, timeout_s: float) -> bool:
+        """True once this link serves its desk, False if it gave up or the wait ran out (card 1515).
+
+        A link that adopted a leaving connect's desk opens only after that connect's
+        link is gone, so the seat can be ours (ready printed) a moment before tw can reach us.
+        """
+        if self._adopt is None:
+            return not self._closed
+        deadline = time.monotonic() + max(0.0, float(timeout_s))
+        while True:
+            if self._opened and self._ready.is_set():
+                return True
+            if self._closed or "tw.adopt" in self.marks:
+                return False
+            if not self._adopt.is_alive() and not self._ready.is_set():
+                return False
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return False
+            self._stop.wait(min(0.02, left))
+
     def _adopt_loop(self) -> None:
         while not self._stop.wait(0.2):
             if self._transport.live():
@@ -869,6 +890,8 @@ class Link:
         if self._closed:
             return
         self._closed = True
+        if _SERVING.get(self.desk) is self:
+            del _SERVING[self.desk]
         self._stop.set()
         adopt = self._adopt
         if adopt is not None and adopt is not threading.current_thread():
@@ -942,7 +965,19 @@ def open_session(desk: str) -> Session:
     return Session.from_conn(conn)
 
 
+_SERVING: dict[str, Link] = {}
+
+
 def serve(desk: str) -> Link:
     link = Link(desk)
     link.start()
+    _SERVING[link.desk] = link
     return link
+
+
+def wait_open(desk: str, timeout_s: float) -> bool:
+    """Wait for this process's link for the desk to serve. True when there is none (card 1515)."""
+    link = _SERVING.get(_desk(desk))
+    if link is None:
+        return True
+    return link.wait_open(timeout_s)
