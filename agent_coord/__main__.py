@@ -1651,7 +1651,10 @@ def _build_parser() -> MillArgumentParser:
         "project", nargs="?", default="", metavar="ROSTER",
         help="only desks on this roster (default: desks active in the last day)",
     )
-    se.add_argument("--who", dest="desk", default="", metavar="DESK", help="only this desk")
+    se.add_argument(
+        "--who", dest="desk", default="", metavar="DESK",
+        help="list only DESK's runs (a filter; it does not pick who you act as, --desk does)",
+    )
     se.add_argument("--all", action="store_true", help="every desk, not only those active in the last day")
     se.add_argument("--history", action="store_true", help="past doings (tw runs), newest first, 50 a page")
     se.add_argument("--since", default="", metavar="DATE", help="with --history: entries from DATE on (office clock)")
@@ -1844,7 +1847,12 @@ def _sender_desk_everywhere(parser: argparse.ArgumentParser) -> None:
             "--desk",
             dest="sender_desk",
             default="",
-            help="desk to speak as when this shell has no mill connect",
+            help=(
+                "desk whose seat this command borrows when this shell has no mill connect "
+                "(who you act as; to list another desk's runs use --who DESK)"
+                if "connected" in parts
+                else "desk to speak as when this shell has no mill connect"
+            ),
         )
     for act in parser._actions:
         if isinstance(act, argparse._SubParsersAction):
