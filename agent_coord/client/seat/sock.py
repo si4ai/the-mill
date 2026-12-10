@@ -393,6 +393,7 @@ def call(ep: dict[str, Any], req: dict[str, Any], timeout: float = CALL_TIMEOUT_
 
 
 _ENV_CACHE: dict[str, Any] = {}
+_ENV_AS: dict[str, str] = {}
 
 
 def env_endpoint() -> dict[str, Any] | None:
@@ -422,7 +423,21 @@ def env_endpoint() -> dict[str, Any] | None:
     ep["desk"] = str(msg.get("desk") or "")
     ep["as"] = str(msg.get("as") or "")
     _ENV_CACHE[key] = ep
+    _ENV_AS[path] = str(msg.get("as") or "")
     return ep
+
+
+def env_session_name() -> str | None:
+    """The paired session name (s-xxxx, or the root name) of the inherited bridge, else None.
+
+    Card 1502: a name for display. It is kept apart from the endpoint dict, which holds the secret, so a
+    printed name never carries the endpoint with it.
+    """
+    ep = env_endpoint()
+    if not ep or ep.get("ended"):
+        return None
+    name = _ENV_AS.get((os.environ.get(ENV_SOCK) or "").strip(), "")
+    return name or None
 
 
 def forget_env() -> None:
@@ -430,6 +445,7 @@ def forget_env() -> None:
     os.environ.pop(ENV_SOCK, None)
     os.environ.pop(ENV_SESSION, None)
     _ENV_CACHE.clear()
+    _ENV_AS.clear()
 
 
 def find_sockets(desk: str) -> list[Path]:

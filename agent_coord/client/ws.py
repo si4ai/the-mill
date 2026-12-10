@@ -1594,10 +1594,19 @@ def run_ws_loop(
     try:
         import websockets
     except ImportError:
-        print(
-            "connect: websockets not installed; backchannel off (wake catch-up still works)",
-            flush=True,
-        )
+        # Every desk command and tw ride this socket; a connect without it is no
+        # connect. Fail loudly and nonzero, and leave the reason for sibling commands.
+        from agent_coord.client.session_errors import CONNECT_NO_WEBSOCKETS
+
+        print(_json_line({"ok": False, "error": CONNECT_NO_WEBSOCKETS, "desk": desk}), flush=True)
+        try:
+            write_connect_fail(desk, CONNECT_NO_WEBSOCKETS)
+        except (OSError, ValueError):
+            pass
+        if outcome is not None:
+            outcome["exit"] = 1
+            outcome["error"] = CONNECT_NO_WEBSOCKETS
+        stop.set()
         return
     import asyncio
 

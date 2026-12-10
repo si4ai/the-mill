@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from agent_coord.client.tw.link import _desk, open_session, pointer_path
-from agent_coord.client.tw.protocol import bounded_int, command_word, error_lines, lease_token
+from agent_coord.client.tw.protocol import bounded_int, command_word, error_lines, fit_argv, lease_token
 
 
 def runs_path(desk: str):
@@ -783,12 +783,9 @@ def _session_name() -> str | None:
     try:
         from agent_coord.client.seat import sock
 
-        ep = sock.env_endpoint()
+        name = sock.env_session_name() or ""
     except Exception:
         return None
-    if not ep or ep.get("ended"):
-        return None
-    name = str(ep.get("as") or "")
     return name if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name) else None
 
 
@@ -855,11 +852,18 @@ def run_argv(
                 _recipe()
                 return 1
             try:
-                registered = session.request({"type": "register", "key": watch_id, "argv": list(argv)})
+                registered = session.request(
+                    {"type": "register", "key": watch_id, "argv": fit_argv(list(argv))}
+                )
             except OSError:
                 _recipe()
                 return 1
             if not (isinstance(registered, dict) and registered.get("ok") is True):
+                print(
+                    "tw: the link refused this run: %s"
+                    % ((registered or {}).get("msg") or (registered or {}).get("code") or "no reason given"),
+                    file=sys.stderr,
+                )
                 return 1
         noted = False
 

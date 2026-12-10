@@ -10,6 +10,7 @@ import sys
 
 from agent_coord.client.tw.link import serve
 from agent_coord.client.tw.proc import run_argv
+from agent_coord.client.tw.protocol import command_word
 from agent_coord.helpers import tw_record
 
 CHILD = (
@@ -66,7 +67,7 @@ def test_wrapped_output_is_byte_identical_and_the_record_is_the_last_stderr_line
     assert middle == bare.stderr + b"\n" and not bare.stderr.endswith(b"\n")
     rec = tw_record.parse(line.decode("ascii"))
     assert rec == tw_record.clean(rec)
-    assert rec["v"] == 1 and rec["watch_id"] == "w-rec" and rec["command"] == "python"
+    assert rec["v"] == 1 and rec["watch_id"] == "w-rec" and rec["command"] == command_word([sys.executable])
     assert rec["exit"] == 3 and rec["ended_by"] == "failed" and rec["cause"] is None
     assert rec["card"] == 1502 and rec["pr"] == 77 and rec["desk"] == "tw-rec"
     assert rec["parent_watch_id"] is None and rec["version"] and rec["session"] is None
@@ -166,3 +167,25 @@ def _kw(rec):
         "pr": rec["pr"], "bytes_in": rec["bytes_in"], "bytes_out": rec["bytes_out"], "desk": rec["desk"],
         "session": rec["session"], "parent_watch_id": rec["parent_watch_id"], "version": rec["version"],
     }
+
+
+def test_the_record_names_the_paired_session_the_run_rides(tmp_path, monkeypatch, capfdbinary) -> None:
+    from agent_coord.client.seat import sock
+
+    _home(monkeypatch, tmp_path)
+    monkeypatch.setenv(sock.ENV_SOCK, str(tmp_path / "x.sock"))
+    monkeypatch.setenv(sock.ENV_SESSION, "not-printed-secret")
+    monkeypatch.setattr(sock, "supported", lambda: True)
+    monkeypatch.setattr(sock, "call", lambda ep, msg, timeout=0: {"ok": True, "desk": "tw-recsess", "as": "s-ab12cd"})
+    monkeypatch.setattr(sock, "_ENV_CACHE", {})
+    monkeypatch.setattr(sock, "_ENV_AS", {})
+    _capture(monkeypatch)
+    link = serve("tw-recsess")
+    try:
+        run_argv("tw-recsess", [sys.executable, "-c", "pass"], watch_id="w-sess")
+    finally:
+        link.close()
+    seen = capfdbinary.readouterr().err
+    rec = tw_record.parse(_record_lines(seen)[0].decode("ascii"))
+    assert rec["session"] == "s-ab12cd"
+    assert b"not-printed-secret" not in seen
