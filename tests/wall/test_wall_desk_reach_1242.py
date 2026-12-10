@@ -69,7 +69,7 @@ console.log(JSON.stringify({
 def run(data: dict = OFFICE, tz: str = "America/Los_Angeles") -> dict:
     env = dict(os.environ, TZ=tz)
     out = subprocess.run([NODE, "-e", SCRIPT, "--", str(RD), json.dumps(data), NOW],
-                         capture_output=True, text=True, check=True, timeout=30, env=env)
+                         capture_output=True, text=True, encoding="utf-8", check=True, timeout=30, env=env)
     return json.loads(out.stdout)
 
 

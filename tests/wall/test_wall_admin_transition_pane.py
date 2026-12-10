@@ -140,7 +140,7 @@ def _run(packet: dict, *, mode: str = "paint", since: str = "") -> dict:
         cmd = [node, str(harness), str(INVITE), json.dumps(packet), mode]
         if mode == "since":
             cmd.append(since or "24h")
-        proc = subprocess.run(cmd, check=True, capture_output=True, text=True)
+        proc = subprocess.run(cmd, check=True, capture_output=True, text=True, encoding="utf-8")
     return json.loads(proc.stdout)
 
 

@@ -14,10 +14,10 @@ in tokens of one tokenizer.
 `measure` runs in the rco job, where the rco lock (tools/ci-lock/rco.txt)
 is installed: the import hop uses rco's own resolver, so both sides see
 the same graph. `check` exits 1 when the file is missing or a field is
-absent, so the job fails instead of uploading nothing. `pack_overrun` is
-recorded when the pack footer is over budget; it is not required by
-`check` and does not fail the job. Standard library only for `check`
-and for the counting itself.
+absent, so the job fails instead of uploading nothing. `pack_overrun`
+is always recorded (0 when the footer is missing or under budget) and
+is required by `check`. Standard library only for `check` and for the
+counting itself.
 """
 from __future__ import annotations
 
@@ -32,7 +32,8 @@ from typing import Callable, Iterable, Mapping, Sequence
 SCHEMA = 1
 TOKENIZER = "tiktoken o200k_base"
 FIELDS = ("schema", "pr", "base_sha", "head_sha", "rco_version", "tokenizer",
-          "changed_files", "without_rco", "with_rco", "ratio_tokens")
+          "changed_files", "without_rco", "with_rco", "ratio_tokens",
+          "pack_overrun")
 SIDE_FIELDS = ("files", "bytes", "tokens")
 _PACK_USED = re.compile(r"^# budget used: ~(\d+) / (\d+) estimated tokens", re.M)
 
@@ -43,6 +44,11 @@ def pack_footer(text: str) -> tuple[int | None, int | None]:
     if not m:
         return None, None
     return int(m.group(1)), int(m.group(2))
+
+
+def pack_overrun(used: int | None, pack_budget: int) -> int:
+    """Tokens over the pack budget; 0 when under budget or the footer is absent."""
+    return 0 if used is None else max(0, used - pack_budget)
 
 
 
@@ -126,7 +132,7 @@ def changed_paths(base: str, head: str) -> list[str]:
 
 def _measure_cmd(a: argparse.Namespace) -> int:
     from rco import __version__ as rco_version
-    from rco.imports import file_graph
+    from rco.core.imports import file_graph
 
     tree = _tree(a.head)
     changed = changed_paths(a.base, a.head)
@@ -138,7 +144,7 @@ def _measure_cmd(a: argparse.Namespace) -> int:
     pack_text = Path(a.pack).read_text(encoding="utf-8") if a.pack else ""
     used, footer_budget = pack_footer(pack_text)
     pack_budget = a.budget if footer_budget is None else footer_budget
-    overrun = 0 if used is None else max(0, used - pack_budget)
+    overrun = pack_overrun(used, pack_budget)
     doc = {"schema": SCHEMA, "pr": a.pr, "base_sha": a.base, "head_sha": a.head,
            "rco_version": rco_version, "tokenizer": name, "pack_budget": pack_budget,
            "pack_overrun": overrun,

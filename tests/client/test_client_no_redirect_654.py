@@ -13,6 +13,12 @@ from agent_coord.helpers.errors import CoordError
 CODES = (301, 302, 303, 307, 308)
 
 
+def _drain(handler: http.server.BaseHTTPRequestHandler) -> None:
+    """Read the request body. Closing with it unread resets the socket on Windows, and the
+    client then fails before it reads the reply."""
+    handler.rfile.read(int(handler.headers.get("Content-Length") or 0))
+
+
 class _Seen:
     def __init__(self) -> None:
         self.first: list[str] = []
@@ -24,6 +30,7 @@ def _servers(code: int):
 
     class Second(http.server.BaseHTTPRequestHandler):
         def _hit(self) -> None:
+            _drain(self)
             seen.second.append(
                 {
                     "path": self.path,
@@ -46,6 +53,7 @@ def _servers(code: int):
 
     class First(http.server.BaseHTTPRequestHandler):
         def _hit(self) -> None:
+            _drain(self)
             seen.first.append(self.path)
             self.send_response(code)
             self.send_header("Location", f"http://127.0.0.1:{port2}{self.path}")

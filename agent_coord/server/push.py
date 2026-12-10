@@ -142,6 +142,14 @@ class Hub:
                 ws._mill_sat_at = time.time()
             except Exception:
                 pass
+            if old:
+                # Card 1453: the child-session list moves with the seat, then
+                # the old sit is logged superseded (not a normal disconnect).
+                from agent_coord.server import desk_sessions as _desk_sessions
+
+                _desk_sessions.take_over(ws, old)
+                if any(not _ws_gone(p) for p in old):
+                    _emit_superseded(stored)
             for prev in old:
                 await _kick_replaced(room_key, prev)
                 room.discard(prev)
@@ -362,6 +370,20 @@ async def _kick_replaced(desk: str, ws: Any) -> None:
     except Exception as e:
         _bc_log(f"ws kick close fail desk={desk} err={e}")
     _bc_log(f"ws kick desk={desk} reason=replaced")
+
+
+def _emit_superseded(desk: str) -> None:
+    """Log connected -> seated / superseded for the sit ended by --take. Best-effort."""
+    try:
+        from agent_coord.server.book import Book
+        from agent_coord.server import connect_activity as ca
+
+        with Book() as c:
+            did = ca.desk_id_for(c._cn, desk)
+            if did:
+                ca.emit_superseded(c._cn, desk_id=did)
+    except Exception:
+        pass
 
 
 def _mark_join_socket(desk: str, *, up: bool) -> None:
@@ -812,6 +834,28 @@ def ack_sync(cn, desk: str, ids) -> int:
 
 
 
+def _drop_copies(cn, desk: str, rows: list) -> list:
+    """Rows of the unread page minus the letters this desk only got as a copy. Soft-fails to all rows."""
+    ids = []
+    for r in rows:
+        try:
+            ids.append(int((r or {}).get("id") or 0))
+        except (TypeError, ValueError, AttributeError):
+            continue
+    ids = [i for i in ids if i > 0]
+    if not ids:
+        return rows
+    try:
+        from agent_coord.server.records import mail as rec_mail
+
+        quiet = rec_mail.copied_ids(cn, desk, ids)
+    except Exception:
+        return rows
+    if not quiet:
+        return rows
+    return [r for r in rows if not (isinstance(r, dict) and int(r.get("id") or 0) in quiet)]
+
+
 def unread_mail_frames(cn, desk: str, *, limit: int = 20) -> list[dict]:
     """#949: newest unread mailbox letters as sync/wake frames (opened IS NULL).
 
@@ -831,6 +875,8 @@ def unread_mail_frames(cn, desk: str, *, limit: int = 20) -> list[dict]:
         return []
     if not isinstance(rows, list):
         return []
+    # Card 1224: a copy (mail_to.asked 0, no receipt) is never a reason to ring the desk again.
+    rows = _drop_copies(cn, desk, rows)
     out: list[dict] = []
     for row in rows:
         if not isinstance(row, dict):

@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import textwrap
 from pathlib import Path
 
 import pytest
+import yaml
 
 from tests.shared_github import SHARED_PIN
 
@@ -63,8 +65,11 @@ def test_history_jobs_clone_full_history() -> None:
     text = (WF / "ci.yml").read_text(encoding="utf-8")
     for name in ("check_pack", "select", "pytest_no_sql_run", "pytest_sql_run"):
         job = _job(text, name)
-        # The si4ai/.github checkout (card 1336) holds scripts only, no history.
-        own = job.count("actions/checkout@") - job.count("repository: si4ai/.github")
+        # The si4ai/.github checkout (card 1336) and the rco pin checkout
+        # hold a tool tree only, no mill history.
+        own = (job.count("actions/checkout@")
+               - job.count("repository: si4ai/.github")
+               - job.count("repository: si4ai/repo-context-optimizer"))
         assert job.count("fetch-depth: 0") == own, name
         assert "fetch-depth: 0" in job, name
 
@@ -253,11 +258,18 @@ def _perm_block(text: str) -> dict[str, str]:
 
 def test_permissions_are_minimal() -> None:
     """Top level read-only (release: none); id-token: write only in publish_pypi."""
-    allowed_write = {("release.yml", "publish_pypi"): {"id-token": "write"},
+    allowed_write = {("release.yml", "ci"): {"contents": "read", "actions": "read", "checks": "write"},
+                     ("release.yml", "publish_pypi"): {"id-token": "write"},
                      ("codeql.yml", "analyze"): {"contents": "read", "security-events": "write"},
                      ("pr_text.yml", "pr_text"): {"contents": "read", "issues": "read", "pull-requests": "read"},
                      ("validator.yml", "validator_pass"): {"contents": "read", "pull-requests": "read", "statuses": "read"},
-                     ("rco.yml", "rco"): {"contents": "read", "pull-requests": "read"}}
+                     ("rco.yml", "rco"): {"contents": "read", "pull-requests": "read"},
+                     ("ci_gate.yml", "ci_gate"): {"contents": "read", "actions": "read", "checks": "write"},
+                     ("ci.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"},
+                     ("pr_text.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"},
+                     ("codeql.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"},
+                     ("rco.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"},
+                     ("validator.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"}}
     for p in _workflows():
         text = _code(p)
         top = _perm_block(text.split("\njobs:\n", 1)[0])
@@ -274,6 +286,111 @@ def test_permissions_are_minimal() -> None:
         if p.name != "release.yml":
             assert "id-token" not in text, p.name
     assert _code(WF / "release.yml").count("id-token: write") == 1
+
+_PERM_RANK = {"none": 0, "read": 1, "write": 2}
+
+
+def _declared_permissions(workflow: dict, job: dict) -> dict[str, str]:
+    """Job-level permissions if set, else the workflow top-level mapping."""
+    raw = job.get("permissions", workflow.get("permissions", {}))
+    if raw in (None, {}):
+        return {}
+    if raw == "read-all":
+        return {"*": "read"}
+    if raw == "write-all":
+        return {"*": "write"}
+    if not isinstance(raw, dict):
+        return {"<scalar>": str(raw)}
+    return {str(k): str(v) for k, v in raw.items()}
+
+
+def _permission_shortfalls(granted: dict[str, str], requested: dict[str, str]) -> list[str]:
+    """Scopes the caller does not grant at the level a nested job requests.
+
+    write covers read. A missing scope is none. A top-level * grant (read-all
+    or write-all) covers every scope at that level.
+    """
+    miss: list[str] = []
+    star = granted.get("*", "none")
+    for scope, level in requested.items():
+        if scope == "*":
+            have = star
+        else:
+            have = granted.get(scope, star)
+        if _PERM_RANK.get(have, 0) < _PERM_RANK.get(level, 99):
+            miss.append(f"{scope}: {level} (have {have})")
+    return miss
+
+
+def _reusable_permission_shortfalls(caller_wf: dict, called_wf: dict, caller_job: dict) -> list[str]:
+    """One line per nested job whose requested permissions exceed the caller."""
+    granted = _declared_permissions(caller_wf, caller_job)
+    out: list[str] = []
+    for name, job in (called_wf.get("jobs") or {}).items():
+        if not isinstance(job, dict):
+            continue
+        miss = _permission_shortfalls(granted, _declared_permissions(called_wf, job))
+        if miss:
+            out.append(f"{name}: {', '.join(miss)}")
+    return out
+
+
+def test_reusable_caller_grants_called_job_permissions() -> None:
+    """A reusable-workflow caller cannot raise permissions, so each nested
+    job's request must already be granted by the caller. A short grant fails
+    the calling workflow at startup (release.yml calling ci.yml)."""
+    short: list[str] = []
+    for p in _workflows():
+        data = yaml.safe_load(p.read_text(encoding="utf-8"))
+        jobs = data.get("jobs") or {}
+        for name, job in jobs.items():
+            if not isinstance(job, dict):
+                continue
+            uses = job.get("uses") or ""
+            if not isinstance(uses, str) or not uses.startswith("./"):
+                continue
+            path = uses[2:].split("@", 1)[0]
+            called = yaml.safe_load((ROOT / path).read_text(encoding="utf-8"))
+            miss = _reusable_permission_shortfalls(data, called, job)
+            if miss:
+                short.append(f"{p.name} job {name} -> {uses}: " + "; ".join(miss))
+    assert not short, short
+
+
+def test_reusable_caller_permissions_detect_a_shortfall() -> None:
+    """The check fails on the short grant that blocked the v* tag release."""
+    caller = {
+        "permissions": {},
+        "jobs": {
+            "ci": {
+                "permissions": {"contents": "read"},
+                "uses": "./ci.yml",
+            }
+        },
+    }
+    called = {
+        "permissions": {"contents": "read"},
+        "jobs": {
+            "build_pack": {"runs-on": "ubuntu-24.04"},
+            "ci_gate_signal": {
+                "permissions": {
+                    "contents": "read",
+                    "actions": "read",
+                    "checks": "write",
+                }
+            },
+        },
+    }
+    miss = _reusable_permission_shortfalls(caller, called, caller["jobs"]["ci"])
+    assert miss and any("ci_gate_signal" in line and "checks: write" in line for line in miss), miss
+    caller["jobs"]["ci"]["permissions"] = {
+        "contents": "read",
+        "actions": "read",
+        "checks": "write",
+    }
+    assert _reusable_permission_shortfalls(caller, called, caller["jobs"]["ci"]) == []
+
+
 
 def test_pack_rebuilds_byte_identical_in_ci_and_release() -> None:
     """F78: CI and release verify rebuild the commit and compare sha256 with dist/."""
@@ -313,7 +430,8 @@ def test_pr_text_scans_every_posted_text_read_only() -> None:
     for ev in ("issues:", "issue_comment:", "schedule:", "workflow_dispatch:"):
         assert f"\n  {ev}" in on, ev
     code = _code(WF / "pr_text.yml")
-    assert "secrets." not in code and "write" not in code
+    assert "secrets." not in code
+    assert "write" not in _job(code, "pr_text")
     assert re.search(r"github\.event\.[\w.]*(title|body)", code) is None
     # Card 1336: the event and sweep jobs live in si4ai/.github at the pin.
     assert f"uses: si4ai/.github/.github/workflows/pr_text.yml@{SHARED_PIN}" in _job(code, "pr_text")
@@ -359,13 +477,36 @@ def test_check_pack_scans_every_commit_on_pull_request() -> None:
 
 def test_validator_pass_runs_in_the_queue_outside_ci() -> None:
     """#810 (F110): validator_pass runs on merge_group and pull_request, in its
-    own workflow (release.yml calls ci.yml with contents read only)."""
+    own workflow, not in ci.yml."""
     code = _code(WF / "validator.yml")
     on = _on_block(code)
     assert re.search(r"^  merge_group:", on, re.M) and re.search(r"^  pull_request:", on, re.M), on
     assert f"uses: si4ai/.github/.github/workflows/validator.yml@{SHARED_PIN}" in _job(code, "validator_pass")
     assert "secrets." not in code and "pip" not in code
     assert "validator_pass" not in _code(WF / "ci.yml")
+
+def test_validator_pass_skips_unless_the_base_is_main() -> None:
+    """Card PRs onto a release branch have no Validator Pass. The job still
+    triggers on pull_request and merge_group so the main queue keeps the
+    check, but a job-level if skips it unless the base is main, so ci_gate
+    does not fail the release queue."""
+    job = _job(_code(WF / "validator.yml"), "validator_pass")
+    assert "github.base_ref == 'main'" in job
+    assert "github.event.merge_group.base_ref == 'refs/heads/main'" in job
+    assert "github.event_name == 'pull_request'" in job
+    assert "github.event_name == 'merge_group'" in job
+
+
+def test_precheck_diff_base_is_the_pr_or_queue_target() -> None:
+    """On pull_request, precheck diffs against github.base_ref (release/* or
+    main). On merge_group, github.base_ref is empty, so the job must use
+    merge_group.base_ref; otherwise it diffs against origin/main and can fail
+    the release queue on the already-folded range."""
+    job = _job(_code(WF / "ci.yml"), "precheck")
+    assert "github.base_ref" in job
+    assert "github.event.merge_group.base_ref" in job
+    assert "${BASE_REF#refs/heads/}" in job
+
 
 def test_release_verify_requires_tag_on_main() -> None:
     """#762: a v* tag whose commit is not an ancestor of origin/main must fail
@@ -453,7 +594,7 @@ def test_pytest_sql_runs_two_xdist_workers() -> None:
     """
     text = (WF / "ci.yml").read_text(encoding="utf-8")
     job = _job(text, "pytest_sql_run")
-    assert re.search(r"pytest tests -m sql -n 2 --dist loadgroup\b", job), job
+    assert re.search(r"run_selected_tests.py --from-env -- tests -m sql -n 2 --dist loadgroup\b", job), job
     assert "-n 2" in job and "--dist loadgroup" in job
     assert "--durations=50" in job and "junitxml=pytest-sql-junit.xml" in job
     lines = [
@@ -484,7 +625,7 @@ def test_pytest_runners_are_conditional_and_gates_keep_required_names() -> None:
         run = _job(text, name + "_run")
         assert "needs: [select, build_pack]" in run
         assert f"if: needs.select.outputs.{name}_run == 'true'" in run
-        assert "python -m pytest tests" in run
+        assert "python ci/run_selected_tests.py --from-env -- tests" in run
         gate = _job(text, name)
         assert f"needs: [select, {name}_run]" in gate
         assert "if: always() && !cancelled()" in gate
@@ -525,7 +666,7 @@ def test_required_gate_exit_status(select: str, selected: str, run: str, success
         gate = _job(text, name)
         shell = textwrap.dedent(gate.split("run: |\n", 1)[1])
         result = subprocess.run(
-            ["bash", "-e", "-c", shell], capture_output=True, text=True,
+            [shutil.which("bash") or "bash", "-e", "-c", shell], capture_output=True, text=True,
             env={**os.environ, "SELECT_RESULT": select, "SELECTED": selected, "RUN_RESULT": run},
         )
         assert (result.returncode == 0) is success

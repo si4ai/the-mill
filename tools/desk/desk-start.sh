@@ -103,6 +103,17 @@ cred_present() {
 # check_mode600 PATH: ok only when regular file mode is exactly 0600.
 check_mode600() {
   _p=$1
+  # Git for Windows (MSYS) reports 644 or 666 for every file: NTFS has no POSIX mode,
+  # so there the file only has to be readable and the user's ACLs do the rest.
+  case $(uname -s 2>/dev/null) in
+    MINGW*|MSYS*|CYGWIN*)
+      if [ -r "$_p" ]; then
+        echo ok
+        return 0
+      fi
+      return 1
+      ;;
+  esac
   # POSIX: ls -l; prefer stat when it speaks portable -c/-f carefully.
   if command -v stat >/dev/null 2>&1; then
     _m=$(stat -c '%a' "$_p" 2>/dev/null || stat -f '%OLp' "$_p" 2>/dev/null || echo "")

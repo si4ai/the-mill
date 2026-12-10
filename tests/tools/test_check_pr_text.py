@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -22,12 +23,16 @@ HOME_PATH = "/ho" + "me/zorbin/notes.txt"
 EMAIL = "zorbin" + "@" + "corp-mail.co"
 ADDR = "10.1" + ".2.3"
 SCRIPT = TOOLS / "check_pr_text.py"
+# The scan reads the tree with git, so git must be on PATH; Windows has no /usr/bin.
+_PATH = os.environ.get("PATH", "") if os.name == "nt" else "/usr/bin:/bin"
 
 
 def _run(tmp_path: Path, name: str, event: dict, cwd: Path | None = None) -> subprocess.CompletedProcess:
     path = tmp_path / "event.json"
     path.write_text(json.dumps(event), encoding="utf-8")
-    env = {"GITHUB_EVENT_NAME": name, "GITHUB_EVENT_PATH": str(path), "PATH": "/usr/bin:/bin"}
+    env = {"GITHUB_EVENT_NAME": name, "GITHUB_EVENT_PATH": str(path), "PATH": _PATH}
+    if os.name == "nt":
+        env["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
     return subprocess.run(
         [sys.executable, str(SCRIPT), "event"], env=env, capture_output=True, text=True, cwd=cwd,
     )
@@ -65,8 +70,10 @@ def test_clean_text_and_placeholders_pass(tmp_path: Path) -> None:
 
 def test_shell_metacharacters_are_plain_text(tmp_path: Path) -> None:
     """The body is data: a command substitution in it is never run."""
-    marker = tmp_path / "pwned"
-    body = f"$(touch {marker}) `touch {marker}` ${{{{ github.token }}}}"
+    # A relative marker: an absolute Windows temp path holds a login name the scan rightly flags.
+    marker = Path("pwned-pr-text-marker")
+    assert not marker.exists()
+    body = "$(touch pwned-pr-text-marker) `touch pwned-pr-text-marker` ${{ github.token }}"
     res = _run(tmp_path, "pull_request", {"pull_request": {"number": 2, "title": "t", "body": body}})
     assert not marker.exists()
     assert res.returncode == 0, res.stderr

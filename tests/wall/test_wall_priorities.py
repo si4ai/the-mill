@@ -71,7 +71,7 @@ def _run(mode: str) -> dict:
     env = dict(os.environ, TZ="America/Los_Angeles")
     out = subprocess.run(
         ["node", "-e", HARNESS, str(PRIO), str(FIXTURE), mode, json.dumps(OPTIONAL)],
-        capture_output=True, text=True, check=True, env=env,
+        capture_output=True, text=True, encoding="utf-8", check=True, env=env,
     ).stdout
     return json.loads(out)
 

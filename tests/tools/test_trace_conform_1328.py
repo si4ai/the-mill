@@ -7,6 +7,11 @@ W3 a ring after the lease has ended is a forbidden second ring.
 from __future__ import annotations
 
 import json
+import os
+import stat
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -14,6 +19,16 @@ from agent_coord.server import trace_conform as tc
 from tools import trace_conform as cli
 
 D1 = 7
+
+
+def _assert_private(path) -> None:
+    """Owner-only: mode 0600 on POSIX; on Windows an ACL for this user without Everyone."""
+    if sys.platform == "win32":
+        acl = subprocess.run(["icacls", str(Path(path))], capture_output=True, text=True, check=False).stdout
+        assert os.environ.get("USERNAME", "") in acl
+        assert "Everyone:" not in acl and "BUILTIN\\Users:" not in acl
+    else:
+        assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
 
 
 def ev(i, frm, to, reason, *, wake=1, desk=D1, key=None, at="2026-11-26 10:00:00", n=1):
@@ -180,8 +195,6 @@ class _FakeConn:
 
 
 def test_collect_writes_no_token_and_a_private_file(tmp_path, monkeypatch):
-    import os
-    import stat
 
     from agent_coord.server.records import db
 
@@ -199,7 +212,7 @@ def test_collect_writes_no_token_and_a_private_file(tmp_path, monkeypatch):
     assert cli.main(["collect", "wake", "--since", "2026-11-26 00:00:00", "--out", str(out)]) == 0
     text = out.read_text(encoding="utf-8")
     assert "SECRETTOKEN" not in text
-    assert stat.S_IMODE(os.stat(out).st_mode) == 0o600
+    _assert_private(out)
     events, states, window = cli.read_log(str(out))
     assert len(events) == 2 and events[0]["join_key"] == events[1]["join_key"]
     assert tc.replay_wake(events, stored_states=states)["counts"] == {"forbidden": 0, "silent": 0, "unmodelled": 0}
@@ -233,8 +246,6 @@ def test_a_whole_float_id_is_accepted(tmp_path):
 
 
 def test_collect_tightens_the_mode_of_an_existing_out_file(tmp_path, monkeypatch):
-    import os
-    import stat
 
     from agent_coord.server.records import db
 
@@ -246,5 +257,5 @@ def test_collect_tightens_the_mode_of_an_existing_out_file(tmp_path, monkeypatch
     out.write_text("old\n", encoding="utf-8")
     os.chmod(out, 0o644)
     assert cli.main(["collect", "wake", "--since", "2026-11-26 00:00:00", "--out", str(out)]) == 0
-    assert stat.S_IMODE(os.stat(out).st_mode) == 0o600
+    _assert_private(out)
     assert "old" not in out.read_text(encoding="utf-8")

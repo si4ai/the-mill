@@ -202,6 +202,99 @@
       (rost ? '<div class="rd-sg rosters"><h4>Rosters <span class="rd-sub">the roster\u2019s scores, not this desk\u2019s</span></h4><div class="rd-roster-cols">' + rost + "</div></div>" : "") +
       "</div></section>";
   }
+  /* ---- DESKS > Report (card 1450): one row per desk from GET /api/v1/desk-report ----
+   * How each desk worked its cards; not a grade. Every number has a plain label and a tip;
+   * a number the server did not send reads "not sent", never 0. Amber marks failed runs only. */
+  var DR_WHAT = "How each desk worked its cards and tw runs in this window, counted from what the office already records. It is for reading the office at a glance; it is not a grade, and a low number is not a fault.";
+  var DR_COLS = [
+    ["Desk", "The desk, and how it can be reached now (connected, reachable by wake, or offline)."],
+    ["Passed", "Cards this desk passed (shipped) in the window. A card passed twice counts twice."],
+    ["Still claimed", "Cards this desk holds right now. This is now, not the window."],
+    ["Claim to pass", "Time from the claim to the pass: the middle pass (median) and the slow end (p90, nine in ten were faster). n is how many passes were timed."],
+    ["ETA hit rate", "Of the passes on a card with an ETA, the share that passed at or before it. Passes on a card with no ETA are not judged."],
+    ["Passed back", "Times a card this desk shipped was passed back to be worked again, in the window."],
+    ["tw runs", "This desk\u2019s tw runs that started in the window: how many finished, failed, or went stale."],
+    ["Top failed kinds", "The kinds of failed tw runs, most first: usage (exit 4), git (exit 128), other exit, or left open (stale, or closed by the office)."]
+  ];
+  function drN(v) { return v == null ? '<span class="rd-dr-gap" title="the office did not send this number">not sent</span>' : h(String(v)); }
+  function drCell(main, sub, cls) {
+    return '<td' + (cls ? ' class="' + cls + '"' : "") + '><b>' + main + "</b>" + (sub ? '<span class="rd-dr-sub">' + sub + "</span>" : "") + "</td>";
+  }
+  function drWinHtml(win) {
+    return '<span class="rd-time-range" role="group" aria-label="Report window">' + R.DR_WINDOWS.map(function (k) {
+      return '<button type="button" data-rd-dr-win="' + k + '"' + (k === win ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + ' title="' + h(R.rangeText(k)) + '">' + k + "</button>";
+    }).join("") + "</span>";
+  }
+  function drCardsHtml(r) {
+    var c = r.cards, t = r.tw;
+    var also = "In the window: " + [r.claimed == null ? "claims not sent" : plural(r.claimed, "claim"), t.started == null ? "" : plural(t.started, "tw run") + " started",
+      t.cleared == null ? "" : t.cleared + " cleared", t.running == null ? "" : t.running + " still running", r.letters == null ? "" : plural(r.letters, "letter") + " sent"].filter(Boolean).join(" \u00b7 ") +
+      ". Now: " + [r.holds == null ? "holds not sent" : plural(r.holds, "hold") + " kept", r.running == null ? "" : plural(r.running, "live tw run"), r.sessions == null ? "" : plural(r.sessions, "session")].filter(Boolean).join(" \u00b7 ") + ".";
+    var body;
+    if (c.state === "loading") body = empty("Loading this desk\u2019s cards\u2026");
+    else if (c.state === "old") body = empty("This office does not send the desk report.");
+    else if (c.state === "error") body = empty(c.error ? "The office could not list the cards: " + c.error : "The office could not list this desk\u2019s cards just now.");
+    else if (!c.rows.length) body = empty("No card passed or held by this desk in this window.");
+    else {
+      var heads = [["Card", "The card id and its roster."], ["Need", "The card\u2019s need."], ["Status", "The card\u2019s status now."], ["Claimed", "When the claim behind this pass (or this hold) began."],
+        ["Passed", "The newest pass in the window."], ["Claim to pass", "Time from that claim to that pass."], ["ETA", "hit: passed by its ETA; missed: after it; no ETA: none was set; open: not passed in the window."],
+        ["Passed back", "Times this card was passed back in the window."], ["tw runs", "Runs that named this card (tw --card): finished, failed and stale of those started."],
+        ["Run time", "Start to end of those runs that ended."], ["Bytes in / out", "Bytes the runs read in and wrote out."]];
+      var ETA = { hit: "hit", missed: "missed", unset: "no ETA", open: "open" };
+      body = '<div class="rd-dr-scroll"><table class="rd-dr-cards"><thead><tr>' + heads.map(function (x) { return '<th title="' + h(x[1]) + '">' + h(x[0]) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+        c.rows.map(function (x) {
+          var w = x.tw, runs = w.started ? [drN(w.finished) + " finished", w.failed ? '<span class="rd-dr-amb">' + h(w.failed + " failed") + "</span>" : "", w.stale ? h(w.stale) + " stale" : ""].filter(Boolean).join(" \u00b7 ") + '<span class="rd-dr-sub">' + h(plural(w.started, "started", "started")) + "</span>" : "none";
+          return "<tr><td>" + (x.card == null ? "" : '<a href="#todo" data-rd-go="todo" data-rd-sel="' + h("todo-" + x.card) + '">#' + h(x.card) + "</a>") + (x.roster ? '<span class="rd-dr-sub">' + h(x.roster) + "</span>" : "") + "</td>" +
+            "<td>" + (x.need ? h(x.need) : '<span class="rd-dr-gap">no need</span>') + "</td><td>" + h(x.status) + "</td>" +
+            "<td>" + (x.claimedAt == null ? '<span class="rd-dr-gap">not sent</span>' : h(localWhen(x.claimedAt))) + "</td>" +
+            "<td>" + (x.passedAt == null ? '<span class="rd-dr-gap">not passed</span>' : h(localWhen(x.passedAt))) + "</td>" +
+            "<td>" + (x.ctp ? h(x.ctp) : '<span class="rd-dr-gap">\u2014</span>') + "</td>" +
+            '<td title="' + h(x.etaAt == null ? "no ETA set" : "ETA " + localWhen(x.etaAt)) + '">' + h(ETA[x.eta] || x.eta) + "</td>" +
+            "<td>" + drN(x.back) + "</td><td>" + runs + "</td>" +
+            "<td>" + (w.runTime && w.started ? h(w.runTime) : '<span class="rd-dr-gap">\u2014</span>') + "</td>" +
+            "<td>" + (w.started ? h((w.bytesIn || "?") + " / " + (w.bytesOut || "?")) : '<span class="rd-dr-gap">\u2014</span>') + "</td></tr>";
+        }).join("") + "</tbody></table></div>" +
+        (c.total != null && c.total > c.rows.length ? '<p class="rd-dr-note">Newest ' + h(c.rows.length) + " of " + h(c.total) + " cards." +
+          (c.rows.length < 200 ? ' <button type="button" class="rd-dr-btn" data-rd-dr-more="' + h(r.desk) + '">Show up to 200</button>' : "") + "</p>" : "");
+    }
+    return '<div class="rd-dr-detail"><p class="rd-dr-note">' + h(also) + "</p>" + body + "</div>";
+  }
+  function drRowHtml(r) {
+    var t = r.tw, ctp = r.ctp, e = r.eta;
+    var desk = '<button type="button" class="rd-dr-desk' + (r.open ? " open" : "") + '" data-rd-dr-desk="' + h(r.desk) + '" aria-expanded="' + r.open + '" title="' + h((r.open ? "Hide " : "Show ") + r.desk + "\u2019s cards") + '">' +
+      '<span class="rd-sc-caret" aria-hidden="true"></span>' + h(r.desk) + "</button>" +
+      '<span class="rd-dr-sub"><i class="rd-dr-dot ' + h(r.reach || "none") + '" aria-hidden="true"></i>' + h(r.reachText || "reach not sent") +
+      ' \u00b7 <button type="button" class="rd-dr-link" data-rd-dr-open="' + h(r.desk) + '" title="Open this desk on the Desks view">desk</button></span>';
+    var ctpCell = ctp.median ? drCell(h(ctp.median), h("p90 " + ctp.p90 + " \u00b7 n=" + ctp.n)) : drCell('<span class="rd-dr-gap">no pass timed</span>', "");
+    var judged = (e.hit || 0) + (e.missed || 0);
+    var etaCell = e.rate != null ? drCell(h(e.rate + "%"), h(e.hit + " hit \u00b7 " + e.missed + " missed" + (e.unset ? " \u00b7 " + e.unset + " no ETA" : "")))
+      : drCell('<span class="rd-dr-gap">' + (judged === 0 && e.unset ? "no ETA set" : "none judged") + "</span>", e.unset ? h(plural(e.unset, "pass", "passes") + " with no ETA") : "");
+    var twCell = t.started === 0 ? drCell('<span class="rd-dr-gap">no tw runs</span>', "")
+      : drCell(drN(t.finished) + ' <span class="rd-dr-unit">finished</span> \u00b7 ' + (t.failed ? '<span class="rd-dr-amb">' + h(t.failed) + "</span>" : drN(t.failed)) + ' <span class="rd-dr-unit">failed</span> \u00b7 ' + drN(t.stale) + ' <span class="rd-dr-unit">stale</span>',
+        t.started == null ? "" : h(plural(t.started, "run") + " started"));
+    var kinds = r.kinds.length ? '<td><span class="rd-dr-kinds">' + r.kinds.map(function (k) {
+      return '<span class="rd-dr-kind" title="' + h(plural(k.runs || 0, "failed run") + ": " + k.label) + '">' + h(k.label) + " <b>" + drN(k.runs) + "</b></span>";
+    }).join("") + "</span></td>" : '<td><span class="rd-dr-gap">' + (t.failed ? "kinds not sent" : "no failed runs") + "</span></td>";
+    return '<tbody class="rd-dr-desk-rows' + (r.open ? " open" : "") + '"><tr class="rd-dr-row"><th scope="row">' + desk + "</th>" +
+      drCell(drN(r.passed), r.claimed == null ? "" : h(r.claimed + " claimed")) + drCell(drN(r.still), "now") + ctpCell + etaCell + drCell(drN(r.back), "") + twCell + kinds + "</tr>" +
+      (r.open ? '<tr class="rd-dr-more"><td colspan="8">' + drCardsHtml(r) + "</td></tr>" : "") + "</tbody>";
+  }
+  function deskReportHtml(m) {
+    var help = '<details class="rd-dr-help"><summary><span class="rd-dr-q" aria-hidden="true">?</span> What these numbers mean</summary><p>' + h(DR_WHAT) + "</p><dl>" +
+      DR_COLS.map(function (c) { return "<dt>" + h(c[0]) + "</dt><dd>" + h(c[1]) + "</dd>"; }).join("") +
+      "<dt>Cards</dt><dd>" + h("Click a desk to list its cards: each card passed or held, its times, its ETA, and its tw runs with run time and bytes.") + "</dd></dl></details>";
+    var lead = '<div class="rd-dr-lead"><p><b>Desk report</b> \u00b7 ' + h(m.winText) + ' <span class="rd-sub">not a grade</span></p>' +
+      (m.since != null ? '<p class="rd-dr-note">' + h(localWhen(m.since) + " to " + localWhen(m.until) + ", your time") + "</p>" : "") + help + "</div>";
+    if (m.state === "loading") return lead + empty("Loading the desk report\u2026");
+    if (m.state === "old") return lead + empty("This office does not send the desk report yet. It comes with mill 0.8.20.");
+    if (m.state === "error") return lead + empty(m.error ? "The office could not read the desk report: " + m.error : "The office could not read the desk report just now.");
+    if (m.state === "empty") return lead + empty(m.hidden ? "No desk in this pick claimed a card, ran tw or sent a letter in the " + m.winText + "." : "No desk claimed a card, ran tw or sent a letter in the " + m.winText + ".");
+    var notes = (m.truncated ? '<p class="rd-dr-note">' + h("Showing the first " + m.rows.length + " of " + m.n + " desks.") + "</p>" : "") +
+      (m.hidden ? '<p class="rd-dr-note">' + h(plural(m.hidden, "desk") + " outside this pick not shown.") + "</p>" : "");
+    return lead + notes + '<div class="rd-dr-scroll" data-rd-scroll="report"><table class="rd-dr"><thead><tr>' +
+      DR_COLS.map(function (c) { return '<th scope="col" title="' + h(c[1]) + '">' + h(c[0]) + "</th>"; }).join("") + "</tr></thead>" +
+      m.rows.map(drRowHtml).join("") + "</table></div>";
+  }
   /* Card 1240's "runs" toggle: doing-paint.js paints and wires it once loaded (rd-app loads it on first click). */
   function runsBtn(desk, watch) {
     if (!watch) return "";
@@ -779,10 +872,11 @@
       return '<button type="button" data-rd-range="' + k + '"' + (k === range ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + ">" + (k === "today" ? "Today" : k) + "</button>";
     }).join("") + "</span>";
   }
-  function paneHead(tab, base, extra) {
+  /* untimed: the head shows no time range (DESKS > Report has its own window toggle in extra). */
+  function paneHead(tab, base, extra, untimed) {
     var sc = base.scope;
     var label = { desks: "DESKS", todo: "TODO", mail: "MAIL", priorities: "PRIORITIES", score: "SCORE", collab: "COLLAB" }[tab];
-    var timed = !!TIMED[tab];
+    var timed = !!TIMED[tab] && !untimed;
     var scope = tab === "desks" ? "" : sc.label + (timed ? " \u00b7 " + R.rangeText(sc.range) : "") + " \u00b7 " + SCOPE_TEXT[tab];
     return '<div class="rd-pane-head">' + (tab === "desks" ? '<button type="button" class="rd-desk-back" data-rd-back="1">Back</button>' : "") +
       "<h2>" + label + "</h2>" + (extra || "") + (timed ? rangeHtml(sc.range, tab) : "") + (scope ? '<span class="rd-pane-scope">' + h(scope) + "</span>" : "") + "</div>";
@@ -806,7 +900,7 @@
 
   global.WallRdView = {
     h: h, strip: stripHtml, hero: heroHtml, timed: function (tab) { return !!TIMED[tab]; },
-    desksList: desksListHtml, deskDetail: deskDetailHtml, feed: feedHtml, tabScores: tabScoresHtml, paneHead: paneHead, hostHead: hostHead, viewSwitch: viewSwitch,
+    desksList: desksListHtml, deskDetail: deskDetailHtml, deskReport: deskReportHtml, drWin: drWinHtml, feed: feedHtml, tabScores: tabScoresHtml, paneHead: paneHead, hostHead: hostHead, viewSwitch: viewSwitch,
     todo: todoHtml, mail: mailHtml, priorities: prioritiesHtml, score: scoreHtml, collab: collabHtml,
     replay: replayHtml, kindIcon: kindIcon, replayRows: replayRows, speedText: speedText, tagsHtml: tagsHtml, tagsText: tagsText, replayTip: replayTip, replayLaneTip: replayLaneTip, replayOverflowTip: replayOverflowTip
   };

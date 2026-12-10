@@ -12,16 +12,18 @@ is [CHECKS-AND-TOOLS.md](CHECKS-AND-TOOLS.md).
 
 Read from the code on `main` at `080a871` (12 Nov 2026, Pacific Time).
 `.github/`, `ci/` and `tools/` were the same on `release/0.8.15` at
-`5bb96ef`. Where this page and a workflow file disagree, the workflow
-file wins: fix this page.
+`5bb96ef`. The `ci_gate` workflow and the no-hold-a-runner and rate-limit
+rules were added to this page on 2026-12-04. Where this page and a
+workflow file disagree, the workflow file wins: fix this page.
 
 ## Workflows
 
-Seven files live under `.github/workflows/`:
+Eight files live under `.github/workflows/`:
 
 | File | Starts on | Jobs |
 | :--- | :--- | :--- |
 | `ci.yml` | pull request, merge queue (`merge_group`), push to `main`, manual run, and called by `release.yml` | `select`, `build_pack`, `check_pack`, `hidden_code_report`, `mill_cli_smoke`, `pytest_no_sql_run`, `pytest_sql_run`, `pytest_no_sql`, `pytest_sql`, `precheck` |
+| `ci_gate.yml` | pull request, merge queue, push to `main` | `ci_gate` (always-running merge gate; must not hold a runner while it waits) |
 | `codeql.yml` | pull request, merge queue, push to `main`, weekly (Monday 06:17 UTC), manual run | `analyze` (calls si4ai/.github `codeql.yml`): `analyze / analyze (python)`, `analyze / analyze (actions)` |
 | `validator.yml` | pull request (opened, synchronize, reopened), merge queue | `validator_pass` (calls si4ai/.github `validator.yml`): `validator_pass / validator_pass` |
 | `pr_text.yml` | pull request (opened, edited, synchronize, reopened), issue opened or edited, issue comment, daily (06:17 UTC), manual run | `pr_text` (calls si4ai/.github `pr_text.yml`): `pr_text / event`, `pr_text / sweep` |
@@ -46,14 +48,17 @@ Rules every workflow keeps, and why:
 
 ## What runs when
 
-The required checks come from the `main` ruleset, a repo setting, not a
-file. As of this writing they are `build_pack`, `check_pack`,
+The required checks come from the ruleset on the target branch, a repo
+setting, not a file. As of this writing, the `main` ruleset requires
+`build_pack`, `check_pack`,
 `mill_cli_smoke`, `pytest_no_sql`, `pytest_sql`, `analyze (python)`,
 `analyze (actions)` and the `validator` commit status. Since card 1336 the
 CodeQL checks report as `analyze / analyze (python)` and
 `analyze / analyze (actions)`, and the ruleset must name those. The ruleset also
 requires a PR to be up to date with `main` before it merges. The merge
-queue lands entries as squash commits.
+queue on `main` lands entries as squash commits. On a `release/**`
+branch the release ruleset requires `ci_gate`, and the per-branch merge
+queue lands entries as merge commits.
 
 | Job | Pull request | Merge queue | Push to `main` | `v*` tag | Required |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -65,6 +70,7 @@ queue lands entries as squash commits.
 | `pytest_no_sql_run`, `pytest_sql_run` | yes, unless no changed file selects them | never | never | never | no |
 | `pytest_no_sql`, `pytest_sql` (wrappers) | yes | yes | yes | yes | yes |
 | `precheck` | yes | yes | yes | yes | no |
+| `ci_gate` | yes | yes | yes | no | yes on `release/**`; not a `main` required check |
 | `analyze / analyze (python)`, `analyze / analyze (actions)` | yes | yes | yes | no | yes |
 | `validator_pass / validator_pass` | yes (reports only) | yes (the gate) | no | no | no |
 | `pr_text / event` | yes | no | no | no | no |
@@ -271,6 +277,32 @@ pass on the PR (card 959, F-precheck).
 
 ## The other workflows
 
+### `ci_gate.yml`
+
+Always-running merge gate. It lives in its own workflow so a skip or
+failure in `ci.yml` cannot hide it. The required check name on a
+release branch is `ci_gate`.
+
+`ci_gate` must not poll while it holds a runner. A gate that waits in a
+loop takes a runner for the whole wait. On 2026-12-04, 18 polling gates
+filled the org's concurrent-job limit, so the test jobs they were
+waiting on never got runners: a deadlock, with 80 runs queued.
+
+The gate should be a final job with `needs:` on the test jobs and
+`if: always()`, or a separate workflow that starts on `workflow_run`
+completion. It must not start until the jobs it checks have finished.
+If gates need a rerun, rerun a few at a time, after the tests have
+finished.
+
+A GitHub API rate limit fails the gate red. The message must say it is
+a rate limit and give the reset time. Do not wait the limit out in the
+job. The fix is fewer API calls: slower polls if any remain, cached
+results for a finished run, and no one `gh run watch` process per open
+PR at the same time.
+
+Why: a required check that never reports, or that holds a runner until
+the jobs it is waiting on can start, blocks every merge in the org.
+
 ### `codeql.yml`
 
 CodeQL for Python and for the workflow files themselves, with
@@ -341,18 +373,17 @@ new version. Every gate runs again on the exact tagged commit first.
 ### `rco.yml`
 
 The rco report (card 1228). rco is the PyPI release pinned in
-`tools/ci-lock/rco.txt` (`repo-context-optimizer==0.1.7`, hash-checked).
+`tools/ci-lock/rco.txt` (`repo-context-optimizer==0.2.2`, hash-checked).
 
-- On a pull request: `rco diff`, `rco affected`, `rco drift pins`
-  (the pin files under `pins/`) and the cross-PR notice
-  (`python -m rco.notice_report`, which needs `pull-requests: read`).
+- On a pull request: `rco diff`, `rco tests` and `rco merge-check` for
+  other open PRs into the same base (`pull-requests: read`).
   Each report goes to the job summary and in full to the `rco-report`
   artifact, with `rco-metrics.json`: bytes and tokens an agent reads
   without rco (changed files plus their imports, one hop) and with
-  `rco pack --for` on the same files (`tools/rco_metrics.py`). The job
+  `rco map --for` on the same files (`tools/rco_metrics.py`). The job
   fails if that file is missing.
-- On a push to `main`: `rco update --name main` refreshes the cached
-  store (`.rco`, through `actions/cache`).
+- On a push to `main`: `rco map --preload --name main` refreshes the
+  cached store (`.rco`, through `actions/cache`).
 - Exit 1 from rco (findings) passes. Exit 2 or 3 (usage error, crash)
   fails this job only.
 

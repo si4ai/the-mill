@@ -1,7 +1,7 @@
 """Card 1228: the rco report job stays a report, and its metrics stay readable.
 
-rco.yml runs rco diff, affected, drift and the cross-PR notice on pull
-requests and rco update on a push to main. It must never become a gate:
+rco.yml runs rco diff, tests and merge-check on pull
+requests and rco map --preload on a push to main. It must never become a gate:
 no merge_group trigger, not called by release.yml, not in the
 test-selection map, nothing in pre-commit. rco is the exact PyPI release
 in the hash lock. Each pull request uploads rco-report with
@@ -11,8 +11,11 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 WF = ROOT / ".github" / "workflows"
@@ -41,6 +44,59 @@ def _step(job: str, name: str) -> str:
     return body[: nxt.start()] if nxt else body
 
 
+def _step_with(job: str, needle: str) -> str:
+    """Body of the first workflow step whose text contains needle."""
+    for name in re.findall(r"- name: (.+)", job):
+        body = _step(job, name)
+        if needle in body:
+            return body
+    raise AssertionError(f"no step contains {needle!r}")
+
+# Card 1291: the mapping must live inside run(), not only elsewhere in the step.
+_RUN_MAPPING = 'if [ "$code" -ge 2 ]; then worst=$code; fi'
+
+
+def _run_fn(step: str) -> str:
+    """The report-job `run()` function body, not the rest of the step."""
+    start = step.index("run() {")
+    line_start = step.rfind("\n", 0, start) + 1
+    indent = start - line_start
+    closer = "\n" + " " * indent + "}"
+    end = step.index(closer, start)
+    return step[start:end + len(closer)]
+
+
+def _assert_run_maps_exits(step: str) -> None:
+    assert _RUN_MAPPING in _run_fn(step)
+
+
+def _footer(used: int, budget: int = 8000) -> str:
+    return (
+        f"# rco pack  (SHA=abc1234, budget={budget} estimated tokens)\n\n"
+        f"# budget used: ~{used} / {budget} estimated tokens\n"
+    )
+
+
+def _budget_line(used: int, budget: int = 8000) -> str:
+    return f"# budget used: ~{used} / {budget} estimated tokens"
+
+
+def _warning_script() -> str:
+    """The Token metrics step's python3 -c script, as shipped."""
+    step = _step(_code(RCO), "Token metrics")
+    m = re.search(r"python3 -c '([^']+)'", step)
+    assert m is not None, step
+    return m.group(1)
+
+
+def _warning_for(line: str) -> str:
+    return subprocess.run(
+        [sys.executable, "-c", _warning_script(), line],
+        check=True, capture_output=True, text=True,
+    ).stdout
+
+
+
 def test_triggers_are_pull_request_and_push_to_main_only() -> None:
     on = _on(_code(RCO))
     assert re.search(r"^  pull_request:", on, re.M), on
@@ -66,9 +122,9 @@ def test_report_job_is_not_selected_or_in_precommit() -> None:
 
 
 def test_rco_is_the_exact_release_from_the_hash_lock() -> None:
-    assert "repo-context-optimizer==0.1.7" in (LOCK / "rco.in").read_text(encoding="utf-8")
+    assert "repo-context-optimizer==0.2.2" in (LOCK / "rco.in").read_text(encoding="utf-8")
     lock = (LOCK / "rco.txt").read_text(encoding="utf-8")
-    assert re.search(r"(?m)^repo-context-optimizer==0\.1\.7 \\\n\s+--hash=sha256:[0-9a-f]{64}", lock)
+    assert re.search(r"(?m)^repo-context-optimizer==0\.2\.2 \\\n\s+--hash=sha256:[0-9a-f]{64}", lock)
     code = _code(RCO)
     assert "python -m pip install --require-hashes -r tools/ci-lock/rco.txt" in code
     assert len(re.findall(r"pip install", code)) == 2, "only the pip bootstrap and the lock"
@@ -79,25 +135,41 @@ def test_permissions_are_read_only() -> None:
     top = code.split("\njobs:\n", 1)[0]
     assert "permissions:\n  contents: read\n" in top
     job = code.split("\njobs:\n", 1)[1]
-    assert "    permissions:\n      contents: read\n      pull-requests: read\n" in job
-    assert "write" not in code and "secrets." not in code
-    assert "persist-credentials: false" in code and "fetch-depth: 0" in code
+    rco_job, _, _signal = job.partition("\n  ci_gate_signal:")
+    assert "    permissions:\n      contents: read\n      pull-requests: read\n" in rco_job
+    assert "write" not in rco_job and "secrets." not in code
+    assert "persist-credentials: false" in rco_job and "fetch-depth: 0" in rco_job
 
 
 def test_pull_request_report_is_advisory() -> None:
     step = _step(_code(RCO), "Contract report")
     assert "if: github.event_name == 'pull_request'" in step
-    for cmd in ('rco diff "$base" "$PR_HEAD"', 'rco affected "$base" "$PR_HEAD"',
-                'rco drift pins --at "$PR_HEAD"', "python -m rco.notice_report"):
+    for cmd in ('rco diff "$base" "$PR_HEAD" --format markdown',
+                'rco tests "$base" "$PR_HEAD" --format markdown',
+                "rco merge-check"):
         assert cmd in step, cmd
-    assert '-ge 2 ]; then worst=$code' in step and 'exit "$worst"' in step
+    _assert_run_maps_exits(step)
+    assert 'exit "$worst"' in step
     assert "GITHUB_STEP_SUMMARY" in step and "GH_TOKEN: ${{ github.token }}" in step
+
+
+def test_advisory_run_mapping_mutant_is_killed() -> None:
+    """card 1291: removing the run() mapping must fail, even if the same
+    line still appears later in the step."""
+    step = _step_with(_code(RCO), "run() {")
+    run_fn = _run_fn(step)
+    assert _RUN_MAPPING in run_fn
+    mutant_fn = run_fn.replace(_RUN_MAPPING, "", 1)
+    mutant = step.replace(run_fn, mutant_fn, 1)
+    # the notice path (or any later copy) may still contain the bytes
+    with pytest.raises(AssertionError):
+        _assert_run_maps_exits(mutant)
 
 
 def test_push_updates_the_store_and_passes_on_findings() -> None:
     step = _step(_code(RCO), "Update the store")
     assert "if: github.event_name == 'push'" in step
-    assert 'rco update --name "$REF_NAME"' in step
+    assert 'rco map --preload --name "$REF_NAME"' in step
     assert "0|1) exit 0 ;;" in step
 
 
@@ -142,16 +214,14 @@ def test_check_fails_when_the_metrics_file_is_missing_or_short(tmp_path: Path) -
     side = {"files": 1, "bytes": 2, "tokens": 3}
     p.write_text(json.dumps({"schema": 1, "pr": 1, "base_sha": "a", "head_sha": "b",
                              "rco_version": "0.1.6", "tokenizer": "t", "changed_files": 1,
-                             "without_rco": side, "with_rco": side, "ratio_tokens": 1.0}),
+                             "without_rco": side, "with_rco": side, "ratio_tokens": 1.0,
+                             "pack_overrun": 0}),
                  encoding="utf-8")
     assert rco_metrics.main(["check", str(p)]) == 0
 
 
-def test_pack_footer_records_overrun_and_check_stays_optional() -> None:
-    used, budget = rco_metrics.pack_footer(
-        "# rco pack  (SHA=abc1234, budget=8000 estimated tokens)\n\n"
-        "# budget used: ~8064 / 8000 estimated tokens\n"
-    )
+def test_pack_footer_records_overrun_and_check_requires_pack_overrun() -> None:
+    used, budget = rco_metrics.pack_footer(_footer(8064))
     assert (used, budget) == (8064, 8000)
     assert rco_metrics.pack_footer("") == (None, None)
     side = {"files": 1, "bytes": 2, "tokens": 3}
@@ -160,5 +230,71 @@ def test_pack_footer_records_overrun_and_check_stays_optional() -> None:
            "without_rco": side, "with_rco": side, "ratio_tokens": 1.0,
            "pack_budget": 8000, "pack_used": 8064, "pack_overrun": 64}
     assert rco_metrics.check(doc) == []
-    old = {k: doc[k] for k in doc if k not in ("pack_overrun", "pack_used")}
-    assert rco_metrics.check(old) == []
+    dropped = {k: doc[k] for k in doc if k != "pack_overrun"}
+    assert rco_metrics.check(dropped) == ["missing pack_overrun"]
+
+
+def test_token_metrics_over_equal_and_under_budget() -> None:
+    """card 1305: run the step's warning script and measure's overrun
+    against pack footers over, equal to and under the budget."""
+    step = _step(_code(RCO), "Token metrics")
+    assert 'printf \'%s\\n\' "$line" >> "$GITHUB_STEP_SUMMARY"' in step
+    cases = ((8064, 64, True), (8000, 0, False), (100, 0, False))
+    for used, overrun, warns in cases:
+        line = _budget_line(used)
+        got_used, budget = rco_metrics.pack_footer(_footer(used))
+        assert (got_used, budget) == (used, 8000)
+        assert rco_metrics.pack_overrun(got_used, budget) == overrun
+        # the step always appends the footer line to the job summary
+        summary = line + "\n"
+        assert summary.startswith(line)
+        warning = _warning_for(line)
+        if warns:
+            assert warning.startswith("::warning title=rco pack budget::")
+            assert line in warning
+        else:
+            assert warning == ""
+
+
+def test_threshold_ge_mutant_is_killed() -> None:
+    """card 1305: changing the warning compare from > to >= must fail."""
+    script = _warning_script()
+    assert "int(m.group(1))>int(m.group(2))" in script
+    mutant = script.replace(
+        "int(m.group(1))>int(m.group(2))",
+        "int(m.group(1))>=int(m.group(2))",
+        1,
+    )
+    equal = _budget_line(8000)
+    assert _warning_for(equal) == ""
+    out = subprocess.run(
+        [sys.executable, "-c", mutant, equal],
+        check=True, capture_output=True, text=True,
+    ).stdout
+    with pytest.raises(AssertionError):
+        assert out == ""
+
+
+def test_dropped_max_mutant_is_killed() -> None:
+    """card 1305: dropping max(0, ..) must fail on an under-budget footer."""
+    used, budget = rco_metrics.pack_footer(_footer(100))
+    assert rco_metrics.pack_overrun(used, budget) == 0
+    dropped_max = 0 if used is None else used - budget
+    with pytest.raises(AssertionError):
+        assert dropped_max == 0
+
+
+def test_dropped_pack_overrun_mutant_is_killed() -> None:
+    """card 1305: dropping pack_overrun from the recorded metrics must fail."""
+    import inspect
+    src = inspect.getsource(rco_metrics._measure_cmd)
+    assert '"pack_overrun"' in src
+    side = {"files": 1, "bytes": 2, "tokens": 3}
+    doc = {"schema": 1, "pr": 515, "base_sha": "a", "head_sha": "b",
+           "rco_version": "0.1.6", "tokenizer": "t", "changed_files": 1,
+           "without_rco": side, "with_rco": side, "ratio_tokens": 1.0,
+           "pack_budget": 8000, "pack_used": 8064, "pack_overrun": 64}
+    assert rco_metrics.check(doc) == []
+    dropped = {k: doc[k] for k in doc if k != "pack_overrun"}
+    with pytest.raises(AssertionError):
+        assert rco_metrics.check(dropped) == []

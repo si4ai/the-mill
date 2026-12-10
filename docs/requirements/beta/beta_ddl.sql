@@ -245,9 +245,14 @@ CREATE TABLE IF NOT EXISTS mail_to (
   -- #818 D1: 1 = asked (named on the letter), 0 = copied (reached only as a
   -- room member on reply-all). Waiting on a desk counts asked rows only.
   asked           TINYINT(1) NOT NULL DEFAULT 1,
+  -- card 1224: the room turn. turn_until is the lease on this letter for this named desk
+  -- (NULL: no turn); turn_end is why it ended (answered, expired, superseded, closed), NULL while live.
+  turn_until      DATETIME(6) NULL,
+  turn_end        VARCHAR(12) NULL,
   created         DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (type, id, desk_id),
   KEY idx_desk (desk_id, created),
+  KEY idx_turn_until (turn_until),
   -- Unread page for one desk, newest first (mill_mail_inbox).
   KEY idx_desk_unread (desk_id, opened, id),
   CONSTRAINT fk_mail_to_mail FOREIGN KEY (type, id) REFERENCES mail (type, id) ON DELETE CASCADE ON UPDATE CASCADE,

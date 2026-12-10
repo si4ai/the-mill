@@ -46,6 +46,19 @@ KNOWN_CYCLES = {
     # An insert locks the child, then the name. They meet when one session is
     # deleting that name and another is adding a child of it.
     ("human_member", "name"), ("label", "name"), ("name", "tree_read"),
+    # card 1099: the wake procedures take the desk's seat shared before their wake rows
+    # (mill_mail_delete takes the seat, then the wake), so only mill_mail_delete is on this cycle: it
+    # holds its own seat X, locks a wake, and its transition write reads that wake's desk seat (FK).
+    # Two desks deleting letters addressed to each other can meet; the order is the one the inline
+    # INSERT ... SELECT had before card 1099. Follow-up: card 1479 (seat order, or retry on 1213).
+    ("seat", "wake"),
+    # card 1099: mill_join_reset locks the reset desk's doing rows, then hold release reads the
+    # resetting desk's seat (activity.desk_id FK). The other side locks its own seat, then its own
+    # doing rows. The two never share a doing row.
+    ("doing", "seat"),
+    # card 1099: reset locks doing then hold; retire locks hold then doing. Both hold that desk's
+    # seat X first, so the two serialize on the seat, and the rows of two desks are disjoint.
+    ("doing", "hold"),
 }
 
 # Card procedures: the acting desk's seat must come before the card row (F183).
@@ -79,9 +92,22 @@ def test_no_procedure_upgrades_a_shared_lock() -> None:
 def test_insert_select_and_subquery_reads_are_shared_locks() -> None:
     an = Analyzer()
     take = [(lk.mode, lk.table, lk.why) for lk in an.locks("mill_push_take")]
-    assert ("S", "wake", "insert-select") in take
+    # card 1099: the transition write is a CALL, not INSERT ... SELECT. The desk's
+    # waiting rows are still locked FOR UPDATE before that write.
+    assert ("X", "wake", "for update") in take
     reclaim = [(lk.mode, lk.table, lk.why) for lk in an.locks("mill_todo_reclaim")]
     assert ("S", "todo", "subquery") in reclaim
+
+
+@pytest.mark.parametrize("proc", ["cmd_push_sent", "mill_push_take", "cmd_push_mark", "cmd_push_put_back", "mill_doing_clear_live", "mill_hold_free_transition"])
+def test_card_1099_procs_lock_the_desk_seat_shared_first(proc: str) -> None:
+    # mill_mail_delete, reset and retire take the desk's seat before its wake, doing or hold rows;
+    # these procedures take it first too (shared), so they do not run the other way round.
+    locks = Analyzer().locks(proc)
+    first = locks[0]
+    assert (first.mode, first.table, first.why) == ("S", "seat", "for share"), first
+    row = next(i for i, lk in enumerate(locks) if lk.table in ("wake", "doing", "hold") and lk.mode == "X")
+    assert row > 0
 
 
 def test_lock_order_cycles_are_only_the_known_ones() -> None:
@@ -144,9 +170,29 @@ def test_check_flags_a_card_write_without_its_seat_lock(tmp_path: Path, proc: st
     # The wake procedures as they were before card 1113: the transition copy first.
     ("sp_cmd.sql", "cmd_push_mark",
      "  SELECT COUNT(*) INTO v_lock FROM wake WHERE type = 'wake' AND id = p_push FOR UPDATE;\n"
+     "  SET v_state = NULL;\n"
+     "  SELECT state, desk_id INTO v_state, v_desk\n"
+     "    FROM wake WHERE id = p_push AND type = 'wake'\n"
+     "      AND state IN ('queued', 'missed') AND state <> p_outcome FOR UPDATE;\n",
      "  INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role)\n"
-     "  SELECT 'wake', id, state, p_outcome,", None),
-    ("sp_push.sql", "mill_push_take", "FOR UPDATE;\n    SELECT p.id, p.cause", ";\n    SELECT p.id, p.cause"),
+     "  SELECT 'wake', id, state, p_outcome, 'wake_sent', desk_id, 'office'\n"
+     "    FROM wake WHERE id = p_push AND type = 'wake';\n"
+     "  SET v_state = NULL;\n"
+     "  SELECT state, desk_id INTO v_state, v_desk\n"
+     "    FROM wake WHERE id = p_push AND type = 'wake'\n"
+     "      AND state IN ('queued', 'missed') AND state <> p_outcome;\n"),
+    # card 1099: mill_push_take with the shared copy before the row lock (the 1113 shape).
+    ("sp_push.sql", "mill_push_take",
+     "          SELECT COUNT(*) INTO v_lock FROM wake WHERE type = 'wake' AND id = v_wid FOR UPDATE;\n",
+     "          INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role)\n"
+     "          SELECT 'wake', id, state, 'taken', 'wake_deliver', desk_id, 'office'\n"
+     "            FROM wake WHERE type = 'wake' AND id = v_wid;\n"),
+    # card 1099: cmd_push_sent likewise.
+    ("sp_cmd.sql", "cmd_push_sent",
+     "        SELECT COUNT(*) INTO v_lock FROM wake WHERE type = 'wake' AND id = v_wid FOR UPDATE;\n",
+     "        INSERT INTO transition (activity_type, activity_id, from_state, to_state, reason, desk_id, role)\n"
+     "        SELECT 'wake', id, state, 'taken', 'wake_deliver', desk_id, 'office'\n"
+     "          FROM wake WHERE type = 'wake' AND id = v_wid;\n"),
     # The joined-seat check before the seat lock.
     ("sp_join.sql", "mill_join_touch", None, None),
     # The plan lookup as a SET subquery.

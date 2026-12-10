@@ -503,3 +503,21 @@ def score_view_for_name(cn, name: str, desk_id: int | None = None) -> dict[str, 
     if part is None:
         return {"score": name, "missing": True}
     return {"score": name, **part}
+
+
+def emit_delete_probe(cn, *, todo_id: int, desk_id: int) -> None:
+    """Card 1454: live -> deleted after a successful fixture probe-delete."""
+    tid = int(todo_id)
+    did = int(desk_id)
+    if tid <= 0 or did <= 0:
+        return
+    _safe_put(
+        cn,
+        activity_type=ActivityType.todo,
+        activity_id=tid,
+        from_state=State.live,
+        to_state=State.deleted,
+        reason=Reason.delete_probe,
+        desk_id=did,
+        role="actor",
+    )

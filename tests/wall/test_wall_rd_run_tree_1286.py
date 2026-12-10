@@ -57,7 +57,7 @@ console.log(JSON.stringify({trail: dd.trail, html: V.deskDetail(dd, now)}));
 
 def run(data: dict) -> dict:
     out = subprocess.run([NODE, "-e", SCRIPT, "--", str(RD), json.dumps(data), NOW],
-                         capture_output=True, text=True, check=True, timeout=30)
+                         capture_output=True, text=True, encoding="utf-8", check=True, timeout=30)
     return json.loads(out.stdout)
 
 

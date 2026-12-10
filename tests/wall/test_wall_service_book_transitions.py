@@ -158,6 +158,7 @@ def _run(packet: dict, *, mode: str = "book") -> dict:
             check=True,
             capture_output=True,
             text=True,
+            encoding="utf-8",
         )
     return json.loads(proc.stdout)
 
@@ -369,6 +370,7 @@ process.stdout.write('\n' + JSON.stringify(snap()));
             check=True,
             capture_output=True,
             text=True,
+            encoding="utf-8",
         )
     got24 = json.loads(proc.stdout)
     assert got24["since"] == "24h"
@@ -389,6 +391,7 @@ process.stdout.write('\n' + JSON.stringify(snap()));
             check=True,
             capture_output=True,
             text=True,
+            encoding="utf-8",
         )
     got7 = json.loads(proc.stdout)
     assert got7["since"] == "7d"
@@ -573,6 +576,7 @@ def test_build_pairs_string_on_off_sorted_ends():
             check=True,
             capture_output=True,
             text=True,
+            encoding="utf-8",
         )
     got = json.loads(proc.stdout)
     assert got["off"] == "hold:held/held"
@@ -616,6 +620,7 @@ def _run_async_paint(packet: dict, js_body: str, *, fetch_js: str) -> dict:
             check=False,
             capture_output=True,
             text=True,
+            encoding="utf-8",
         )
     if proc.returncode != 0:
         raise AssertionError(proc.stderr or proc.stdout or "node failed")

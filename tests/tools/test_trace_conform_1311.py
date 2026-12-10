@@ -80,8 +80,13 @@ def test_unmodelled_edge_is_counted_not_forbidden():
             ev(3, "error", "retry_armed", "wake_retry"), ev(4, "retry_armed", "taken", "wake_deliver")]
     rep = tc.replay_wake(rows)
     assert rep["counts"]["forbidden"] == 0
-    assert [u["event_id"] for u in rep["unmodelled"]] == [4]
-    assert rep["unmodelled"][0]["edge"] == ["retry_armed", "taken", "wake_deliver"]
+    assert rep["unmodelled"] == []  # card 1454 modelled retry_armed -> taken as Q13
+    rows = [ev(1, "none", "queued", "wake_queue"), ev(2, "queued", "error", "wake_fail"),
+            ev(3, "error", "idle", "wake_stale")]
+    rep = tc.replay_wake(rows)
+    assert rep["counts"]["forbidden"] == 0
+    assert [u["event_id"] for u in rep["unmodelled"]] == [3]
+    assert rep["unmodelled"][0]["edge"] == ["error", "idle", "wake_stale"]
 
 
 def test_silent_rules_each_fire():
