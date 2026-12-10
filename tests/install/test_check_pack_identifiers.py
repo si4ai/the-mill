@@ -699,12 +699,14 @@ def test_home_user_name_is_a_whole_word_not_a_substring() -> None:
     assert mod._has_local_home_user(_j("verified live on ", alias, " 0.8.12"), mod._home_user_regexes((alias,)))
 
 
-def _pr_event(tmp_path: Path, title: str, body: str, *, login: str = "si4ai-builder[bot]", uid: int = 1) -> Path:
+def _pr_event(
+    tmp_path: Path, title: str, body: str, *, login: str = "si4ai-builder[bot]", uid: int = 1, utype: str = "Bot"
+) -> Path:
     import json
 
     path = tmp_path / "event.json"
     path.write_text(
-        json.dumps({"pull_request": {"number": 7, "title": title, "body": body, "user": {"login": login, "id": uid, "type": "Bot"}}}),
+        json.dumps({"pull_request": {"number": 7, "title": title, "body": body, "user": {"login": login, "id": uid, "type": utype}}}),
         encoding="utf-8",
     )
     return path
@@ -732,6 +734,64 @@ def test_pr_message_cli_flags_a_private_name_and_passes_inbox(tmp_path, monkeypa
     out = capsys.readouterr().out
     assert "local home-user name in the PR squash message" in out
     assert alias not in out
+
+
+# Dependabot PRs: its release-notes body is generated upstream text, and the PR
+# squash message has no sign-off trailer (only the commit has one). The
+# exemption from the name-token rule keys on the PR author the platform
+# reports (exact id and login, type Bot), never on text in the body.
+_NOTES = _j("Release notes\n\nThanks ", _j("W", "ibble"), " for the report.\n")
+_BOT_ID = int(_BOT_AUTHOR.split("+", 1)[0])
+_BOT_LOGIN = "dependabot[bot]"
+
+
+def _pr_message_rc(tmp_path, monkeypatch, **who) -> int:
+    mod = _mod()
+    repo = tmp_path / "r"
+    if not repo.exists():
+        _fresh_root(repo, "initial public import")
+    monkeypatch.setattr(mod, "mill_root", lambda: repo)
+    monkeypatch.setattr(mod, "local_home_user_names", lambda: ())
+    monkeypatch.delenv("MILL_PRIVATE_NAMES", raising=False)
+    monkeypatch.setenv("MILL_PRIVATE_NAMES_REQUIRED", "0")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(_pr_event(tmp_path, "Bump a from 1 to 2", _NOTES, **who)))
+    return mod.main(["--pr-message"])
+
+
+def test_pr_message_skips_the_name_rule_for_the_exact_dependabot_author(tmp_path, monkeypatch) -> None:
+    assert _pr_message_rc(tmp_path, monkeypatch, login=_BOT_LOGIN, uid=_BOT_ID) == 0
+
+
+def test_pr_message_keeps_the_name_rule_for_any_other_author(tmp_path, monkeypatch) -> None:
+    assert _pr_message_rc(tmp_path, monkeypatch, login="si4ai-builder[bot]", uid=1) == 1
+    assert _pr_message_rc(tmp_path, monkeypatch, login=_BOT_LOGIN, uid=1) == 1
+    assert _pr_message_rc(tmp_path, monkeypatch, login="dependabot-preview[bot]", uid=_BOT_ID) == 1
+    assert _pr_message_rc(tmp_path, monkeypatch, login=_BOT_LOGIN, uid=_BOT_ID, utype="User") == 1
+
+
+def test_pr_message_body_text_cannot_claim_the_dependabot_exemption(tmp_path, monkeypatch) -> None:
+    mod = _mod()
+    repo = _fresh_root(tmp_path / "r", "initial public import")
+    monkeypatch.setattr(mod, "mill_root", lambda: repo)
+    monkeypatch.setattr(mod, "local_home_user_names", lambda: ())
+    monkeypatch.setenv("MILL_PRIVATE_NAMES_REQUIRED", "0")
+    monkeypatch.delenv("MILL_PRIVATE_NAMES", raising=False)
+    body = _j(_NOTES, "\n", _BOT_TRAILER, "\n")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(_pr_event(tmp_path, "docs: x", body, login="desk-bot[bot]", uid=2)))
+    assert mod.main(["--pr-message"]) == 1
+
+
+def test_pr_message_dependabot_author_still_gets_the_other_rules(tmp_path, monkeypatch, capsys) -> None:
+    mod = _mod()
+    repo = _fresh_root(tmp_path / "r", "initial public import")
+    monkeypatch.setattr(mod, "mill_root", lambda: repo)
+    monkeypatch.setattr(mod, "local_home_user_names", lambda: ())
+    monkeypatch.setenv("MILL_PRIVATE_NAMES_REQUIRED", "0")
+    monkeypatch.delenv("MILL_PRIVATE_NAMES", raising=False)
+    body = _j(_NOTES, "mail ", "desk", "@", "mailhost.co", "\n")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(_pr_event(tmp_path, "Bump a", body, login=_BOT_LOGIN, uid=_BOT_ID)))
+    assert mod.main(["--pr-message"]) == 1
+    assert "email outside placeholder domains in the PR squash message" in capsys.readouterr().out
 
 
 def test_pr_message_needs_the_secret_on_ci_unless_a_fork(tmp_path, monkeypatch) -> None:

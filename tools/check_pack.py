@@ -1129,9 +1129,15 @@ def _message_fails(
     vocab: set[str],
     *,
     where: str,
+    bot: bool | None = None,
 ) -> list[str]:
-    """Message rules shared by --head-message and --commits (hash only, never the text)."""
-    bot = is_dependabot_commit(author, body)
+    """Message rules shared by --head-message and --commits (hash only, never the text).
+
+    bot=None decides from the commit (exact author plus its sign-off trailer).
+    A caller that has a verified author but no commit passes bot itself.
+    """
+    if bot is None:
+        bot = is_dependabot_commit(author, body)
     body = strip_bot_trailers(body)
     fails: list[str] = []
     if _has_local_home_user(body, pats):
@@ -1428,6 +1434,26 @@ def pr_squash_message(event_path: Path) -> tuple[str, str]:
     return message, author
 
 
+def pr_is_dependabot(event_path: Path) -> bool:
+    """True when the platform reports Dependabot as the PR author.
+
+    The squash message of a PR has no sign-off trailer (only the commit does),
+    so the commit rule cannot apply here. This keys on the pull_request user
+    from the event file: exact id, exact login and type Bot. Text in the title
+    or body is never read, so nobody can type their way in.
+    """
+    try:
+        event = json.loads(event_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    pr = event.get("pull_request") if isinstance(event, dict) else None
+    user = pr.get("user") if isinstance(pr, dict) else None
+    if not isinstance(user, dict):
+        return False
+    author = f"{user.get('id')}+{user.get('login')}@users.noreply.github.com"
+    return author == DEPENDABOT_AUTHOR and user.get("type") == "Bot"
+
+
 def pr_message_main() -> int:
     """check_pack.py --pr-message: on pull_request, the squash message the queue
     will scan with --head-message, scanned now so a hit shows before the queue."""
@@ -1444,7 +1470,15 @@ def pr_message_main() -> int:
         print(f"FAIL: cannot read the pull_request event ({type(exc).__name__}; failing closed)")
         return 1
     pats = _home_user_regexes(tuple(sorted(set(local_home_user_names()) | set(names), key=str.casefold)))
-    fails = _message_fails("pr", author, message, pats, ordinary_words(mill_root()), where="the PR squash message")
+    fails = _message_fails(
+        "pr",
+        author,
+        message,
+        pats,
+        ordinary_words(mill_root()),
+        where="the PR squash message",
+        bot=pr_is_dependabot(Path(event_path)),
+    )
     if fails:
         print(f"FAIL: {len(fails)} issue(s) in the PR squash message (title and body)")
         for f in fails:
