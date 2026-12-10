@@ -174,6 +174,23 @@ def test_write_two_tw_levels_down_reaches_the_root_handler(tmp_path, monkeypatch
     assert exits == {middle: "tw-root", deepest[0]["watch_id"]: middle}
 
 
+@UNIX
+def test_nested_runs_under_a_deep_home_bind_inside_the_unix_path_limit(tmp_path, monkeypatch) -> None:
+    deep = tmp_path / ("a" * 60) / ("b" * 60)
+    deep.mkdir(parents=True)
+    monkeypatch.setenv("AGENT_COORD_MILL_HOME", str(deep))
+    calls: list = []
+    events: list = []
+    gate = _gate("tw-root", calls, events)
+    tw = [sys.executable, "-m", "agent_coord.client.tw.cli"]
+    leaf = [sys.executable, "-m", "agent_coord", "todo", "the-mill", "nested", "--progress", "1/1"]
+    done = _serve(gate, tw + tw + leaf, _env(deep))
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert len(os.fsencode(gate.address)) <= run_ipc.UNIX_PATH_MAX
+    assert not Path(gate.address).exists()
+    assert len(calls) == 1, done.stdout + done.stderr
+
+
 def test_gate_threads_are_not_left_running() -> None:
     assert not [t for t in threading.enumerate() if t.name == "mill-tw-run"]
 
