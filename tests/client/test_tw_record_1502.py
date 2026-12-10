@@ -10,6 +10,7 @@ import sys
 
 from agent_coord.client.tw.link import serve
 from agent_coord.client.tw.proc import run_argv
+from agent_coord.client.tw.protocol import command_word
 from agent_coord.helpers import tw_record
 
 CHILD = (
@@ -66,7 +67,7 @@ def test_wrapped_output_is_byte_identical_and_the_record_is_the_last_stderr_line
     assert middle == bare.stderr + b"\n" and not bare.stderr.endswith(b"\n")
     rec = tw_record.parse(line.decode("ascii"))
     assert rec == tw_record.clean(rec)
-    assert rec["v"] == 1 and rec["watch_id"] == "w-rec" and rec["command"] == "python"
+    assert rec["v"] == 1 and rec["watch_id"] == "w-rec" and rec["command"] == command_word([sys.executable])
     assert rec["exit"] == 3 and rec["ended_by"] == "failed" and rec["cause"] is None
     assert rec["card"] == 1502 and rec["pr"] == 77 and rec["desk"] == "tw-rec"
     assert rec["parent_watch_id"] is None and rec["version"] and rec["session"] is None
