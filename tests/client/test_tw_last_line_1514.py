@@ -43,7 +43,8 @@ def test_a_big_burst_then_an_unterminated_last_line_arrives_whole(tmp_path, monk
     got = capsysbinary.readouterr()
     assert code == 0
     assert got.out == (b"x" * 79 + b"\n") * 1500 + b"last line, no newline"
-    assert got.err.endswith(b"err tail")
+    # Card 1502: tw ends the unterminated stderr line, then prints its one record line.
+    assert got.err.split(b"tw-record ")[0].endswith(b"err tail\n")
 
 
 def _tiny_suite(tmp_path: Path) -> Path:
