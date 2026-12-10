@@ -219,6 +219,24 @@ def _rpc_bridge_files() -> list[Path]:
     return found
 
 
+def own_bridge(pid: int | None = None) -> dict[str, Any] | None:
+    """The live bridge file this process itself published (its pid), or None.
+
+    Card 1508: a connect knows its own bridge without asking who launched it. bridge_for_parent
+    matches the launcher's pid, which is stale once the launching shell exits (the connect is
+    reparented) and ambiguous when several connects share one launcher.
+    """
+    me = int(os.getpid() if pid is None else pid)
+    for path in _rpc_bridge_files():
+        peeked = _peek_json(path)
+        if not isinstance(peeked, dict) or int(peeked.get("pid") or 0) != me:
+            continue
+        row = _load_rpc_bridge(path)
+        if row:
+            return row
+    return None
+
+
 def bridge_for_parent(parent_pid: int | None = None) -> dict[str, Any] | None:
     """The one live bridge launched by this parent. None if not exactly one.
 
