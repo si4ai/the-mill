@@ -23,6 +23,9 @@ CHILD = (
 
 
 def _home(monkeypatch, tmp_path):
+    # Run under tw or not: the record must not see this test run's own watch id or session.
+    for name in ("MILL_TW_WATCH", "MILL_SOCK", "MILL_SESSION"):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr("agent_coord.config.mill_home", lambda: tmp_path)
     monkeypatch.setattr("agent_coord.client.offices.desk_local_file", lambda *a, **k: None)
 
