@@ -411,7 +411,9 @@ def env_endpoint() -> dict[str, Any] | None:
         return hit
     ep: dict[str, Any] = {"sock": path, "secret": secret, "env": True}
     try:
-        msg = call(ep, {"op": "status", "secret": secret}, timeout=10.0)
+        # The status call gets the address alone: its reply is then not derived from the secret's dict
+        # (card 1502: the session name from this reply is printed in tw's record line).
+        msg = call({"sock": path}, {"op": "status", "secret": secret}, timeout=10.0)
     except (OSError, ValueError):
         out = {"ended": True}
         _ENV_CACHE[key] = out
