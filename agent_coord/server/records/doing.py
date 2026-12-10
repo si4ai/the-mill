@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from agent_coord.const import CONST_DESK
+from agent_coord.helpers import tw_record
 
 from .db import call, rows_done
 
@@ -454,6 +455,10 @@ def task_event(cn, desk: str, meta: dict[str, Any], *, outcome: str = "") -> str
             measures["wait_by_cause"] = json.dumps(waits, sort_keys=True)
         if to_state in (tr.State.finished, tr.State.failed):
             measures["end_reason"] = reason.value
+            # Card 1502: time per command word, summed from this desk's tw rows (30 days).
+            by_cmd = command_rollup(cn, int(row["desk_id"]))
+            if by_cmd:
+                measures["ms_by_command"] = command_score_value(by_cmd)
         # Card 1098: last_run lives in the score ledger with one score transition
         # per start/exit/crash (S1 none->live, S3b live->live). Stall/resume skip.
         if kind in ("start", "exit", "crash"):
@@ -624,7 +629,7 @@ def _watch_from_join(desk: str, join_key: Any) -> str | None:
 
 
 # Start keys a repeated start may add to the one tw_start (cards 1239, 1289, 1303 and 1321).
-_START_KEYS = ("parent_watch_id", "card", "pr", "cmd", "lease", "wake_id")
+_START_KEYS = ("parent_watch_id", "card", "pr", "cmd", "lease", "wake_id", "ts_ms")  # ts_ms: card 1502
 
 
 def _attach_start(cn, doing_id: int, meta: dict[str, Any]) -> None:
@@ -670,6 +675,143 @@ def _stored_parent(meta: dict[str, Any], wid: str) -> str | None:
     return parent
 
 
+def _int_or_none(raw: Any) -> int | None:
+    return raw if isinstance(raw, int) and not isinstance(raw, bool) and raw >= 0 else None
+
+
+def run_fields(hops: list[dict[str, Any]]) -> dict[str, Any]:
+    """Card 1502: a run's own fields, read from its transitions (tw_call rows are skipped).
+
+    command is the card 1303 command word (the start's cmd, else the end record's). start_ms and end_ms are
+    tw's own clock stamps (ts_ms) on the start and the first terminal hop; duration_ms is their difference,
+    None when either is missing (a swept or reconciled run has no end stamp). version and session come from
+    the end hop's record when tw sent one. Every field is None when the transitions hold nothing for it.
+    """
+    out: dict[str, Any] = {
+        "command": None, "card": None, "pr": None, "start_ms": None, "end_ms": None, "duration_ms": None,
+        "exit_code": None, "ended_by": None, "cause": None, "bytes_in": None, "bytes_out": None,
+        "version": None, "session": None,
+    }
+    seen_start = False
+    for hop in hops:
+        if hop["reason"] == "tw_call":
+            continue
+        meta = _meta_obj(hop.get("meta"))
+        if hop["reason"] == "tw_start" and not seen_start:
+            seen_start = True
+            cmd = meta.get("cmd")
+            out["command"] = cmd if isinstance(cmd, str) and cmd else None
+            out["card"] = _int_or_none(meta.get("card"))
+            out["pr"] = _int_or_none(meta.get("pr"))
+            out["start_ms"] = _int_or_none(meta.get("ts_ms"))
+        if str(hop["to_state"]) in _TASK_TERMINAL and out["ended_by"] is None:
+            out["ended_by"] = str(hop["to_state"])
+            code = meta.get("exit_code")
+            out["exit_code"] = code if isinstance(code, int) and not isinstance(code, bool) else None
+            out["end_ms"] = _int_or_none(meta.get("ts_ms"))
+            out["bytes_in"] = _int_or_none(meta.get("bytes_in"))
+            out["bytes_out"] = _int_or_none(meta.get("bytes_out"))
+            cause = meta.get("cause")
+            out["cause"] = cause if isinstance(cause, str) and cause else None
+            rec = meta.get("rec")
+            if isinstance(rec, dict):
+                for key, field in (("version", "version"), ("session", "session")):
+                    val = rec.get(key)
+                    out[field] = val if isinstance(val, str) and val else None
+                if out["command"] is None and isinstance(rec.get("command"), str):
+                    out["command"] = rec["command"]
+    if out["start_ms"] is not None and out["end_ms"] is not None:
+        out["duration_ms"] = max(0, out["end_ms"] - out["start_ms"])
+    return out
+
+
+def history_fields(cn, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Card 1502: each listed doing row's own fields (run_fields), plus watch_id and parent_watch_id and
+    ISO start and end, read from its transitions in one query. A row with no transition is absent."""
+    if not ids:
+        return {}
+    marks = ",".join(["%s"] * len(ids))
+    rows = rows_done(cn, f"""
+        SELECT activity_id, join_key, reason, to_state, meta FROM transition
+         WHERE activity_type = 'doing' AND activity_id IN ({marks}) ORDER BY id""", tuple(int(i) for i in ids))
+    by_id: dict[int, list[dict[str, Any]]] = {}
+    for row in rows:
+        by_id.setdefault(int(row["activity_id"]), []).append(row)
+    out: dict[int, dict[str, Any]] = {}
+    for one, hops in by_id.items():
+        got = run_fields(hops)
+        wid = None
+        parent = None
+        for hop in hops:
+            if wid is None:
+                key = str(hop.get("join_key") or "")
+                wid = key.split(":", 2)[-1] if key.startswith("task:") else None
+            if hop["reason"] == "tw_start" and parent is None:
+                parent = _stored_parent(_meta_obj(hop.get("meta")), wid or "")
+        got["watch_id"] = wid
+        got["parent_watch_id"] = parent
+        got["start"] = tw_record.iso_ms(got["start_ms"]) if got["start_ms"] is not None else None
+        got["end"] = tw_record.iso_ms(got["end_ms"]) if got["end_ms"] is not None else None
+        out[one] = got
+    return out
+
+
+# Card 1502: tw time per command word. The word is the start hop's cmd (card 1303); the time is tw's own clock,
+# the first terminal hop's ts_ms minus the start's. A run with no stamp on either side counts in neither column.
+SCORE_VALUE_MAX = 64  # mill_score_upsert p_value is VARCHAR(64)
+
+
+def command_rollup(cn, desk_id: int | None = None, card: int | None = None, days: int = 30,
+                   limit: int = 20) -> list[dict[str, Any]]:
+    """Per command word over the last DAYS days, longest total first: [{command, runs, ms}].
+
+    desk_id keeps one desk; card keeps the runs started with that card. Read-only.
+    """
+    where = ["s.activity_type = 'doing'", "s.to_state = 'active'", "s.reason = 'tw_start'",
+             "JSON_TYPE(JSON_EXTRACT(s.meta, '$.cmd')) = 'STRING'",
+             "JSON_TYPE(JSON_EXTRACT(s.meta, '$.ts_ms')) IN ('INTEGER', 'UNSIGNED INTEGER')",
+             "JSON_TYPE(JSON_EXTRACT(e.meta, '$.ts_ms')) IN ('INTEGER', 'UNSIGNED INTEGER')",
+             "s.at >= UTC_TIMESTAMP(6) - INTERVAL %s DAY"]
+    args: list[Any] = [int(days)]
+    if desk_id is not None:
+        where.append("s.desk_id = %s")
+        args.append(int(desk_id))
+    if card is not None:
+        where.append("JSON_EXTRACT(s.meta, '$.card') = %s")
+        args.append(int(card))
+    args.append(int(limit))
+    cur = cn.cursor(dictionary=True)
+    try:
+        cur.execute(
+            "SELECT JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.cmd')) AS command, COUNT(*) AS runs,"
+            " SUM(GREATEST(0, CAST(JSON_EXTRACT(e.meta, '$.ts_ms') AS SIGNED)"
+            "  - CAST(JSON_EXTRACT(s.meta, '$.ts_ms') AS SIGNED))) AS ms"
+            " FROM transition s JOIN transition e ON e.activity_type = 'doing' AND e.activity_id = s.activity_id"
+            "  AND e.reason IN ('tw_finished', 'tw_failed')"
+            " WHERE " + " AND ".join(where) +
+            " GROUP BY command ORDER BY ms DESC, command LIMIT %s",
+            tuple(args),
+        )
+        rows = cur.fetchall()
+    finally:
+        cur.close()
+    return [{"command": str(r["command"]), "runs": int(r["runs"]), "ms": int(r["ms"] or 0)} for r in rows]
+
+
+def command_score_value(rows: list[dict[str, Any]]) -> str:
+    """The score leaf doing.task.ms_by_command: compact JSON {command: ms}, the longest first, as many as fit."""
+    import json
+
+    kept: dict[str, int] = {}
+    for row in rows:
+        trial = dict(kept)
+        trial[row["command"]] = row["ms"]
+        if len(json.dumps(trial, separators=(",", ":"))) > SCORE_VALUE_MAX:
+            break
+        kept = trial
+    return json.dumps(kept, separators=(",", ":"))
+
+
 def _run_from_hops(desk: str, wid: str, created: Any, hops: list[dict[str, Any]]) -> dict[str, Any]:
     """One run. A tw_call is a call on this run, never a change of state or state time."""
     state, end, ended_by, exit_code = "started", None, None, None
@@ -695,14 +837,31 @@ def _run_from_hops(desk: str, wid: str, created: Any, hops: list[dict[str, Any]]
             end, ended_by = _utc_iso(hop["at"]), state
             code = meta.get("exit_code")
             exit_code = code if isinstance(code, int) and not isinstance(code, bool) else None
+    got = run_fields(hops)
+    # Card 1502: tw's own stamps win over the host's (the host clock reads wrong on a non-UTC book).
+    if got["start_ms"] is not None:
+        start_at = tw_record.iso_ms(got["start_ms"])
+    else:
+        start_at = _utc_iso(created)
+    if got["end_ms"] is not None:
+        end = tw_record.iso_ms(got["end_ms"])
     return {
         "watch_id": wid,
         "parent_watch_id": parent,
         "desk": desk,
-        "start": _utc_iso(created),
+        "command": got["command"],
+        "card": got["card"],
+        "pr": got["pr"],
+        "start": start_at,
         "end": end,
+        "duration_ms": got["duration_ms"],
         "ended_by": ended_by,
         "exit_code": exit_code,
+        "cause": got["cause"],
+        "bytes_in": got["bytes_in"],
+        "bytes_out": got["bytes_out"],
+        "version": got["version"],
+        "session": got["session"],
         "state": state,
         "calls_n": len(calls),
         "ok_n": ok_n,
@@ -756,6 +915,16 @@ def run_tree(cn, desk: str, wid: str) -> dict[str, Any]:
 
     desk = bare(desk, CONST_DESK)
     wid = str(wid or "").strip()
+    if wid.isascii() and wid.isdigit():
+        # Card 1502: the numeric id `connected --history` lists is the doing row id; read that run by its watch id.
+        by_row = rows_done(cn, """
+            SELECT t.join_key FROM transition t JOIN doing g ON g.id = t.activity_id
+              JOIN name d ON d.id = g.desk_id AND d.type = 'desk'
+             WHERE d.name = %s AND g.id = %s AND t.activity_type = 'doing' AND t.join_key LIKE 'task:%%'
+             ORDER BY t.id LIMIT 1""", (desk, int(wid)))
+        known = _watch_from_join(desk, by_row[0].get("join_key")) if by_row else None
+        if known:
+            wid = known
     key = f"task:{desk}:{wid}"
     run = rows_done(cn, """
         SELECT g.id,
@@ -768,7 +937,10 @@ def run_tree(cn, desk: str, wid: str) -> dict[str, Any]:
         (desk, key),
     )
     if not run:
-        raise CoordError(f"connected --run: no tw run {wid[:64]} for desk {desk}")
+        raise CoordError(
+            f"connected --run: no tw run {wid[:64]} for desk {desk}, any session of that desk (a tw id or a "
+            f"--history number; a run of another desk needs --who DESK; a run whose hops never reached "
+            f"the office is not listed)")
     nodes = [(run[0].get("created_utc"), int(run[0]["id"]), wid)]
     nodes.extend(_descendant_keys(cn, desk, wid))
     keys = [f"task:{desk}:{node[2]}" for node in nodes]

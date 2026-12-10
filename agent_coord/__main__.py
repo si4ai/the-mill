@@ -1160,7 +1160,7 @@ def _build_parser() -> MillArgumentParser:
         description=(
             "Run in the connect's own shell (it holds the session secret): `mill pair LABEL [--tw ID]` "
             "issues one single-use pass that lives 5 minutes; `--list` shows each session; "
-            "`--end NAME|TW_ID` ends one now. In the new shell: `eval \"$(mill pair --redeem PASS)\"` "
+            "`--end NAME|TW_ID` ends one now (NAME is the s-xxxx name, not the label). In the new shell: `eval \"$(mill pair --redeem PASS)\"` "
             "spends the pass once and exports that shell's own session (never on a command line; "
             "refused when stdout is a terminal)."
         ),
@@ -1168,7 +1168,7 @@ def _build_parser() -> MillArgumentParser:
     pr.add_argument("label", nargs="?", default="", help="short label for the session, e.g. 'pytest card 1448'")
     pr.add_argument("--tw", default="", help="tw run id that names the session (default: this tw run, if any)")
     pr.add_argument("--list", dest="pair_list", action="store_true", help="list this connect's sessions")
-    pr.add_argument("--end", dest="pair_end", default="", help="end one session now, by name or tw run id")
+    pr.add_argument("--end", dest="pair_end", default="", help="end one session now, by its s-xxxx name or tw run id (not the label)")
     pr.add_argument("--redeem", dest="pair_redeem", default="", help="spend a pass once; writes export lines for eval (refuses a terminal)")
 
     rt = sub.add_parser(
@@ -1636,7 +1636,7 @@ def _build_parser() -> MillArgumentParser:
     se.add_argument("--page", type=int, default=0, help="with --history: page N")
     se.add_argument(
         "--run", default="", metavar="WATCH_ID",
-        help="that run and the runs nested under it, plus each run's mill calls",
+        help="that run (a tw id, or the number --history lists) and the runs nested under it, plus each run's mill calls",
     )
     se.add_argument(
         "--limit",

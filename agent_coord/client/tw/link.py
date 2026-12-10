@@ -595,6 +595,13 @@ class Link:
             lease = protocol.lease_token(msg.get("wake_lease"))
             if lease is not None:
                 body["wake_lease"] = lease
+        if body.get("kind") in ("exit", "crash"):
+            # Card 1502: the run's one record rides its end hop.
+            from agent_coord.helpers import tw_record
+
+            record = tw_record.clean(msg.get("record"))
+            if record is not None:
+                body["record"] = record
         ts_ms = msg.get("ts_ms")
         if isinstance(ts_ms, int) and not isinstance(ts_ms, bool) and ts_ms >= 0:
             body["ts_ms"] = ts_ms

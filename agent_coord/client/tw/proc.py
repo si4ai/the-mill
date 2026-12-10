@@ -568,6 +568,7 @@ def _pump(stream: Any, sink: Any, key: str, lock: Any, counters: dict[str, int],
             return
         with lock:
             counters[key] = counters.get(key, 0) + len(chunk)
+            counters[key + "_last"] = chunk
             if sink is not None:
                 sink.write(chunk)
                 sink.flush()
@@ -777,6 +778,20 @@ def _arm_forward(procs: list[Any], killed: threading.Event):
     return restore
 
 
+def _session_name() -> str | None:
+    """The paired session name this process rides (root for the connect's own shell), else None."""
+    try:
+        from agent_coord.client.seat import sock
+
+        ep = sock.env_endpoint()
+    except Exception:
+        return None
+    if not ep or ep.get("ended"):
+        return None
+    name = str(ep.get("as") or "")
+    return name if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name) else None
+
+
 def _recipe() -> None:
     from agent_coord.client.session_errors import tw_bridge_hint
 
@@ -819,6 +834,8 @@ def run_argv(
         watch_id = str(watch_id).strip()
         if not watch_id:
             return 2
+    # Card 1502: a run started inside another run inherits that run's id here.
+    outer_watch = os.environ.get(_WATCH_ENV, "").strip() or None
     session: Any = linked
     gate: Any = None
     sink = None
@@ -963,6 +980,7 @@ def run_argv(
         word = command_word(argv)
         if word is not None:
             start_body["cmd"] = word
+        start_ms = observed_ms
         # Card 1321: a woken run exported MILL_LEASE; a run started by hand has none.
         lease = lease_token(os.environ.get("MILL_LEASE"))
         if lease is not None:
@@ -1031,10 +1049,34 @@ def run_argv(
         body["stdout_bytes"] = stdout_bytes
         body["stderr_bytes"] = stderr_bytes
         body["log"] = True
+        # Card 1502: one record, the same object on the exit hop and on stderr. The command word only (card 1303).
+        from agent_coord.helpers import tw_record
+        from agent_coord.install.packver import package_version
+
+        record = tw_record.build(
+            watch_id=watch_id,
+            command=word,
+            start_ms=start_ms,
+            end_ms=int(body["ts_ms"]),
+            exit_code=code,
+            cause=cause,
+            card=card_id,
+            pr=pr_id,
+            bytes_in=bytes_in,
+            bytes_out=bytes_out,
+            desk=who,
+            session=_session_name(),
+            parent_watch_id=outer_watch,
+            version=package_version(),
+        )
+        body["record"] = record
         got = _send(body)
         if isinstance(got, dict):
             for line in error_lines(got.get("errors")):
                 print(line, file=sys.stderr)
+        # The record is its own line: a wrapped stderr that stopped mid-line gets one newline first.
+        mid_line = stderr_bytes > 0 and counters.get("stderr_last") not in (None, b"\n")
+        print(("\n" if mid_line else "") + tw_record.line(record), file=sys.stderr, flush=True)
         finished = {
             "pid": proc.pid,
             "argv": list(argv),
