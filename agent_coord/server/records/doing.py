@@ -283,8 +283,9 @@ DOINGS_CAP = 20
 
 
 def _utc_iso(at: Any, off: int = 0) -> str | None:
-    """A UTC DATETIME as ISO UTC with Z. Book-clock values (doing.created and transition.at)
-    are converted to UTC in SQL first, so a stamp from the other side of a DST change reads right."""
+    """A UTC DATETIME as ISO UTC with Z. doing.created is on the book clock and is converted to UTC in SQL
+    first, so a stamp from the other side of a DST change reads right. transition.at is already UTC (card 1008)
+    and is read as it is (card 1509)."""
     if at is None:
         return None
     from datetime import datetime, timedelta
@@ -313,8 +314,7 @@ def live_doings(cn, desks: list[str]) -> dict[str, dict[str, Any]]:
           FROM name d
           JOIN LATERAL (
             SELECT g.id, g.created, g.text, t.to_state AS state,
-                   IFNULL(CONVERT_TZ(t.at, @@session.time_zone, '+00:00'),
-                          t.at + INTERVAL TIMESTAMPDIFF(SECOND, NOW(6), UTC_TIMESTAMP(6)) SECOND) AS state_at,
+                   t.at AS state_at,  -- transition.at is already UTC (card 1008); only doing.created is on the book clock (card 1509)
                    IFNULL(CONVERT_TZ(g.created, @@session.time_zone, '+00:00'),
                           g.created + INTERVAL TIMESTAMPDIFF(SECOND, NOW(6), UTC_TIMESTAMP(6)) SECOND) AS created_utc,
                    COUNT(*) OVER () AS n,
@@ -947,8 +947,7 @@ def run_tree(cn, desk: str, wid: str) -> dict[str, Any]:
     marks = ",".join(["%s"] * len(keys))
     hop_rows = rows_done(cn, f"""
         SELECT join_key,
-               IFNULL(CONVERT_TZ(at, @@session.time_zone, '+00:00'),
-                      at + INTERVAL TIMESTAMPDIFF(SECOND, NOW(6), UTC_TIMESTAMP(6)) SECOND) AS at,
+               at,
                to_state, reason, meta FROM transition
          WHERE activity_type = 'doing' AND join_key IN ({marks})
          ORDER BY id""",
