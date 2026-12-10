@@ -1,0 +1,12 @@
+# Options for pip-compile, which Dependabot runs to refresh ci.txt and
+# build.txt. allow-unsafe keeps setuptools (the --no-build-isolation sdist
+# install needs it) and pip in the lock; without it pip-compile drops both.
+# strip-extras keeps the pins free of extras, as the lock already is.
+# pip-compile reads [tool.pip-tools]; Dependabot reads [pip-tools].
+[tool.pip-tools]
+allow-unsafe = true
+strip-extras = true
+
+[pip-tools]
+allow-unsafe = true
+strip-extras = true
