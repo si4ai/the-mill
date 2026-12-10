@@ -783,12 +783,9 @@ def _session_name() -> str | None:
     try:
         from agent_coord.client.seat import sock
 
-        ep = sock.env_endpoint()
+        name = sock.env_session_name() or ""
     except Exception:
         return None
-    if not ep or ep.get("ended"):
-        return None
-    name = str(ep.get("as") or "")
     return name if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name) else None
 
 
