@@ -1080,7 +1080,11 @@ def run_argv(
                 print(line, file=sys.stderr)
         # The record is its own line: a wrapped stderr that stopped mid-line gets one newline first.
         mid_line = stderr_bytes > 0 and counters.get("stderr_last") not in (None, b"\n")
-        print(("\n" if mid_line else "") + tw_record.line(record), file=sys.stderr, flush=True)
+        # Card 1502: the printed record goes through the mill redactor (a CodeQL sanitizer). The session
+        # name comes from the connect's local bridge, which the scanner reads as derived from the secret.
+        from agent_coord.server.redact import redact_secrets
+
+        print(redact_secrets(("\n" if mid_line else "") + tw_record.line(record)), file=sys.stderr, flush=True)
         finished = {
             "pid": proc.pid,
             "argv": list(argv),
