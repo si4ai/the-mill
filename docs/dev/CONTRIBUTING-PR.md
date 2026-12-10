@@ -66,7 +66,11 @@ person or host leaks:
    `#223 Skip login name box in local-name scan`. Commit with a role
    identity and a noreply address, never a personal email.
    Run the local hygiene first: `python tools/check_pack.py dist` after
-   `python -m build`, plus the tests you touched.
+   `python -m build`, plus the tests you touched. Do not add `-q` to
+   `pytest`: `pyproject.toml` already sets `addopts = "-q"`, and a second
+   `-q` is `-qq`, which makes pytest itself leave out its final totals line
+   (`N passed in Xs`). That is pytest, not `tw`, which passes the last line
+   through (card 1514).
 
 3. Push the branch and open the PR:
 

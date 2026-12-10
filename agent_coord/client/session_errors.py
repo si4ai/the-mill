@@ -141,7 +141,11 @@ SESSION_WS_BRIDGE_REQUIRED = bridge_hint()
 def desk_flag_unnecessary(desk: str) -> str:
     """--desk was passed while this shell already has a connect."""
     who = str(desk or "").strip() or "this desk"
-    return f"--desk is not necessary; {who} is already connected"
+    text = f"--desk is not necessary; {who} is already connected"
+    if _typed[:1] == ["connected"]:
+        # Card 1517: connected has two desk flags. --desk is who you act as, --who is whose runs to list.
+        text += " (--desk is the desk you act as; to list another desk's runs use --who DESK)"
+    return text
 
 
 # The command as typed (after the mill word), so a refusal can name the exact
