@@ -45,7 +45,7 @@ def test_a_tw_run_then_history_and_run_show_its_record(cn, tmp_path, monkeypatch
     printed = tw_record.parse(err[-1])
     assert printed is not None and printed["exit"] == 4
 
-    session = lambda **body: rpc._h_session(SimpleNamespace(_cn=cn), body, "Office", desk)  # noqa: E731
+    session = lambda **body: rpc._h_session(SimpleNamespace(_cn=cn), body, "Office", desk)  # noqa: E731  (a one-line stand-in for the rpc session handler in this test)
     (row,) = [e for e in session(history=True, desk=desk)["history"] if e["src"] == "doing"]
     assert row["watch_id"] == "w-flow" and row["command"] == command_word([sys.executable]) and row["card"] == 1502
     assert row["exit_code"] == 4 and row["ended_by"] == "failed" and row["duration_ms"] == printed["duration_ms"]

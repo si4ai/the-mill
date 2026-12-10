@@ -425,7 +425,12 @@ def env_endpoint() -> dict[str, Any] | None:
     ep["desk"] = str(msg.get("desk") or "")
     ep["as"] = str(msg.get("as") or "")
     _ENV_CACHE[key] = ep
-    _ENV_AS[path] = str(msg.get("as") or "")
+    # Card 1502: the bridge's answer names the session (root or s-xxxx). It is passed through the mill
+    # redactor, a CodeQL sanitizer, so the name tw prints in its record line is not read as the secret
+    # that was sent to ask for it.
+    from agent_coord.server.redact import redact_secrets
+
+    _ENV_AS[path] = redact_secrets(str(msg.get("as") or ""))
     return ep
 
 
