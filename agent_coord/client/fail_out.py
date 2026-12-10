@@ -42,6 +42,11 @@ _CODES = {
         True,
         "Start mill connect in this shell and retry.",
     ),
+    "connect_exited": (
+        "transport",
+        False,
+        "This shell's mill connect exited for the reason in refusal. Fix that, then connect again.",
+    ),
     "busy": (
         "busy",
         True,
@@ -60,6 +65,8 @@ def classify(text: str, envelope: dict | None, exc: BaseException | None) -> str
     low = (text or "").lower()
     if "same parent process" in low:
         return "tw_refused"
+    if low.startswith("connect exited:"):
+        return "connect_exited"
     if "no sitting mill connect" in low or "disconnected:" in low:
         return "transport"
     err = ""
@@ -198,7 +205,7 @@ def emit_failure(
     _put(obj, "desk", _desk(args), secrets, cuts)
     _put(obj, "activity", _activity(args), secrets, cuts)
     server_mill = ""
-    if isinstance(envelope, dict) and code not in ("transport", "tw_refused"):
+    if isinstance(envelope, dict) and code not in ("transport", "tw_refused", "connect_exited"):
         server_mill = str(envelope.get("mill") or "").strip()
         sync = envelope.get("sync")
         if isinstance(sync, list):
@@ -228,6 +235,8 @@ def emit_failure(
     if not when:
         when = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     obj["time"] = when
+    if code == "connect_exited":
+        _put(obj, "refusal", str(text or "").strip(), secrets, cuts)
     if code == "refused":
         reason = ""
         if isinstance(envelope, dict):
