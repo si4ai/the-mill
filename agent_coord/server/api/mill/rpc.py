@@ -4748,18 +4748,18 @@ def _h_replace_body(c: Book, body: dict[str, Any], project: str, owner: str | No
     office's own words. A letter replace tells desks that already opened it
     (card 1236): their opened mark is cleared and they get one mail notice.
     """
-    from agent_coord.client.body_read import map_refusal, never_read, stale_line
+    from agent_coord.client.body_read import map_refusal, never_read, refusal_line, stale_line
     from agent_coord.server.records import body as rec_body
 
     kind = str(body.get("type") or "")
     if kind not in ("mail", "todo"):
-        raise CoordError("body:type")
+        raise CoordError(refusal_line("body:type", kind, 0))
     try:
         item_id = int(body.get("id") or 0)
     except (TypeError, ValueError):
         item_id = 0
     if item_id < 1:
-        raise CoordError("body:no_such_item")
+        raise CoordError(refusal_line("body:no_such_item", kind, item_id))
     if body.get("history"):
         order = str(body.get("order") or "newest")
         try:
@@ -4773,12 +4773,12 @@ def _h_replace_body(c: Book, body: dict[str, Any], project: str, owner: str | No
             raise CoordError(msg) from exc
     text = body.get("body")
     if text is None or text == "":
-        raise CoordError("body:no_text")
+        raise CoordError(refusal_line("body:no_text", kind, item_id))
     if not owner:
-        raise CoordError("body:no_desk")
+        raise CoordError(refusal_line("body:no_desk", kind, item_id))
     expected = body.get("expected")
     if expected in (None, ""):
-        raise CoordError(never_read(kind, item_id))
+        raise CoordError(never_read(kind, item_id, str(owner), file=False))
     roster = ""
     try:
         row = rec_body.replace(c._cn, kind, item_id, owner, str(text), expected)
