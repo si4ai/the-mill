@@ -456,6 +456,28 @@ def seatless_connect_line(who: str) -> str:
     )
 
 
+def _note_connect_exit(desk: str, reason: str) -> None:
+    """A connect that exits before its session leaves why, for tw and commands in its shell.
+
+    The office it named is unknown, so the note goes where this shell's other
+    commands look: the active office, else the legacy home.
+    """
+    from agent_coord.client.offices import bind_cli_office
+    from agent_coord.client.session_errors import connect_exited
+    from agent_coord.helpers.ident import desk_name
+
+    who = desk_name(desk or "")
+    if not who:
+        return
+    bind_cli_office("")
+    try:
+        from agent_coord.client.ws import write_connect_fail
+
+        write_connect_fail(who, connect_exited(reason))
+    except (OSError, ValueError):
+        pass
+
+
 def main(argv: list[str] | None = None) -> int:
     raw = list(sys.argv[1:] if argv is None else argv)
     from agent_coord.install.packver import checkout_dist_line
@@ -2159,6 +2181,7 @@ def _run_parsed(p: MillArgumentParser, argv: list[str] | None) -> int:
                     write_global_active(_off)
                 except ValueError as exc:
                     print(str(exc), file=sys.stderr, flush=True)
+                    _note_connect_exit(desk or project, str(exc))
                     return 1
 
             # One positional used to bind as project and then report desk required (#250).
