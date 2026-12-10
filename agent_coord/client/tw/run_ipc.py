@@ -596,10 +596,11 @@ def relay_call(
 
 def open_child(pointer: dict[str, Any], argv: list[str]) -> tuple[RelaySession, str, str]:
     """Ask the parent run for a child watch id. The parent refuses once it is exiting."""
+    from agent_coord.client.tw.protocol import fit_argv
     from agent_coord.helpers.errors import CoordError
 
     try:
-        reply = call_parent(pointer, {"type": "child", "argv": list(argv)})
+        reply = call_parent(pointer, {"type": "child", "argv": fit_argv(list(argv), LINE_MAX)})
     except CoordError as exc:
         raise OSError(str(exc)) from exc
     if not isinstance(reply, dict) or reply.get("ok") is not True:
