@@ -3532,7 +3532,7 @@ def _h_score(c: Book, body: dict[str, Any], project: str, owner: str | None) -> 
 
                 did = ca.desk_id_for(c._cn, owner)
                 return ca.score_view_for_name(c._cn, name, desk_id=did)
-            raise CoordError(f"score: no score {name} on {project}; use mill score {project} {name}")
+            raise CoordError(f"score: no score {name} on {project}; list its scores with mill score {project}")
         one = got[0]
         if name == "cards":
             one = _cards_score_view(c, one, project, owner)
@@ -4572,7 +4572,7 @@ def _h_tw_event(c: Book, body: dict[str, Any], project: str, owner: str | None) 
     # tw's hop queue. The dropped key names go in meta "dropped" so the loss stays visible.
     dropped = []
     # Card 1303: the command word rides the start only (no argument, path or value); same drop rule.
-    cmd = clean.get("cmd")
+    cmd = clean.get("cmd_word", clean.get("cmd"))  # card 1523: cmd_word on the wire; cmd for a direct caller
     if cmd is not None and kind == "start":
         from agent_coord.server.records import doing_errors
 

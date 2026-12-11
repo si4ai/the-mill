@@ -33,6 +33,8 @@ def _workflows() -> list[Path]:
 def test_workflows_exist() -> None:
     names = {p.name for p in _workflows()}
     assert {"ci.yml", "release.yml", "codeql.yml"} <= names, names
+    # Card 1485: no signal workflow, no separate Validator or rco workflow.
+    assert not {"ci_gate.yml", "validator.yml", "rco.yml"} & names, names
 
 def test_actions_pinned_to_full_sha() -> None:
     bad = []
@@ -281,19 +283,18 @@ def _perm_block(text: str) -> dict[str, str]:
 
 def test_permissions_are_minimal() -> None:
     """Top level read-only (release: none); id-token: write only in publish_pypi."""
-    allowed_write = {("release.yml", "ci"): {"contents": "read", "actions": "read", "checks": "write", "pull-requests": "read"},
+    allowed_write = {("release.yml", "ci"): {"contents": "read", "actions": "read", "checks": "read",
+                                             "security-events": "write", "issues": "read",
+                                             "pull-requests": "read", "statuses": "read"},
                      ("ci.yml", "reuse"): {"contents": "read", "actions": "read", "checks": "read", "pull-requests": "read"},
+                     ("ci.yml", "ci_gate"): {"contents": "read", "actions": "read", "checks": "read", "pull-requests": "read"},
                      ("release.yml", "publish_pypi"): {"id-token": "write"},
+                     ("ci.yml", "analyze"): {"contents": "read", "security-events": "write"},
+                     ("ci.yml", "pr_text"): {"contents": "read", "issues": "read", "pull-requests": "read"},
+                     ("ci.yml", "validator_pass"): {"contents": "read", "pull-requests": "read", "statuses": "read"},
+                     ("ci.yml", "rco"): {"contents": "read", "pull-requests": "read"},
                      ("codeql.yml", "analyze"): {"contents": "read", "security-events": "write"},
-                     ("pr_text.yml", "pr_text"): {"contents": "read", "issues": "read", "pull-requests": "read"},
-                     ("validator.yml", "validator_pass"): {"contents": "read", "pull-requests": "read", "statuses": "read"},
-                     ("rco.yml", "rco"): {"contents": "read", "pull-requests": "read"},
-                     ("ci_gate.yml", "ci_gate"): {"contents": "read", "actions": "read", "checks": "write"},
-                     ("ci.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"},
-                     ("pr_text.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"},
-                     ("codeql.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"},
-                     ("rco.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"},
-                     ("validator.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"}}
+                     ("pr_text.yml", "pr_text"): {"contents": "read", "issues": "read", "pull-requests": "read"}}
     for p in _workflows():
         text = _code(p)
         top = _perm_block(text.split("\njobs:\n", 1)[0])
@@ -396,21 +397,19 @@ def test_reusable_caller_permissions_detect_a_shortfall() -> None:
         "permissions": {"contents": "read"},
         "jobs": {
             "build_pack": {"runs-on": "ubuntu-24.04"},
-            "ci_gate_signal": {
+            "analyze": {
                 "permissions": {
                     "contents": "read",
-                    "actions": "read",
-                    "checks": "write",
+                    "security-events": "write",
                 }
             },
         },
     }
     miss = _reusable_permission_shortfalls(caller, called, caller["jobs"]["ci"])
-    assert miss and any("ci_gate_signal" in line and "checks: write" in line for line in miss), miss
+    assert miss and any("analyze" in line and "security-events: write" in line for line in miss), miss
     caller["jobs"]["ci"]["permissions"] = {
         "contents": "read",
-        "actions": "read",
-        "checks": "write",
+        "security-events": "write",
     }
     assert _reusable_permission_shortfalls(caller, called, caller["jobs"]["ci"]) == []
 
@@ -450,15 +449,18 @@ def test_pr_text_scans_every_posted_text_read_only() -> None:
     """F94: PR and issue title, body and comments are scanned when posted and daily."""
     text = (WF / "pr_text.yml").read_text(encoding="utf-8")
     on = _on(text)
-    assert "pull_request:\n    types: [opened, edited, synchronize, reopened]" in on, on
+    assert "pull_request" not in on, on
+    ci_on = _on((WF / "ci.yml").read_text(encoding="utf-8"))
+    assert "pull_request:\n    # edited:" in ci_on and "types: [opened, edited, synchronize, reopened]" in ci_on, ci_on
     for ev in ("issues:", "issue_comment:", "schedule:", "workflow_dispatch:"):
-        assert f"\n  {ev}" in on, ev
+        assert f"\n  {ev}" in "\n" + on, ev
     code = _code(WF / "pr_text.yml")
     assert "secrets." not in code
     assert "write" not in _job(code, "pr_text")
     assert re.search(r"github\.event\.[\w.]*(title|body)", code) is None
     # Card 1336: the event and sweep jobs live in si4ai/.github at the pin.
     assert f"uses: si4ai/.github/.github/workflows/pr_text.yml@{SHARED_PIN}" in _job(code, "pr_text")
+    assert f"uses: si4ai/.github/.github/workflows/pr_text.yml@{SHARED_PIN}" in _job(_code(WF / "ci.yml"), "pr_text")
     assert "pip" not in code
 
 def test_pr_text_never_runs_on_a_review_event() -> None:
@@ -475,10 +477,10 @@ def _on_block(text: str) -> str:
     return text.split("\non:\n", 1)[1].split("\n\n", 1)[0]
 
 def test_required_workflows_run_in_the_merge_queue() -> None:
-    """#810 (F109): ci and codeql hold the required checks on main, so both
-    must run on merge_group or a merge queue waits on them forever."""
-    for name in ("ci.yml", "codeql.yml"):
-        assert re.search(r"^  merge_group:", _on_block(_code(WF / name)), re.M), name
+    """#810 (F109): ci holds the required checks on main (analyze runs in it
+    since card 1485), so it must run on merge_group or a merge queue waits on
+    them forever."""
+    assert re.search(r"^  merge_group:", _on_block(_code(WF / "ci.yml")), re.M)
 
 def test_check_pack_scans_the_queued_squash_message() -> None:
     """#810 (F109): in the merge queue HEAD is the squash commit GitHub will
@@ -499,26 +501,28 @@ def test_check_pack_scans_every_commit_on_pull_request() -> None:
     )
     assert m, "check_pack job lacks the pull_request --commits origin/main..HEAD step"
 
-def test_validator_pass_runs_in_the_queue_outside_ci() -> None:
-    """#810 (F110): validator_pass runs on merge_group and pull_request, in its
-    own workflow, not in ci.yml."""
-    code = _code(WF / "validator.yml")
+def test_validator_pass_runs_in_the_queue_as_a_ci_job() -> None:
+    """#810 (F110), card 1485: validator_pass is a job in ci.yml, which runs on
+    merge_group and pull_request, so ci_gate waits on it."""
+    code = _code(WF / "ci.yml")
     on = _on_block(code)
     assert re.search(r"^  merge_group:", on, re.M) and re.search(r"^  pull_request:", on, re.M), on
     assert f"uses: si4ai/.github/.github/workflows/validator.yml@{SHARED_PIN}" in _job(code, "validator_pass")
-    assert "secrets." not in code and "pip" not in code
-    assert "validator_pass" not in _code(WF / "ci.yml")
+    assert "secrets." not in _job(code, "validator_pass")
+    assert not (WF / "validator.yml").exists()
 
-def test_validator_pass_skips_unless_the_base_is_main() -> None:
-    """Card PRs onto a release branch have no Validator Pass. The job still
-    triggers on pull_request and merge_group so the main queue keeps the
-    check, but a job-level if skips it unless the base is main, so ci_gate
-    does not fail the release queue."""
-    job = _job(_code(WF / "validator.yml"), "validator_pass")
-    assert "github.base_ref == 'main'" in job
-    assert "github.event.merge_group.base_ref == 'refs/heads/main'" in job
-    assert "github.event_name == 'pull_request'" in job
-    assert "github.event_name == 'merge_group'" in job
+def test_validator_pass_is_planned_only_when_the_base_is_main() -> None:
+    """Card PRs onto a release branch have no Validator Pass. The job runs on
+    pull_request and merge_group, but the plan leaves it out unless the base is
+    main, so ci_gate does not fail the release queue."""
+    job = _job(_code(WF / "ci.yml"), "validator_pass")
+    assert "contains(fromJSON(needs.select.outputs.plan || '[]'), 'validator_pass')" in job
+    from tests import shared_gate as gp
+    pr = {"EVENT_NAME": "pull_request", "PR_BASE_REF": "release/0.8.21", "PR_HEAD_REF": "card/x"}
+    assert "validator_pass" not in gp.plan({}, pr)
+    assert "validator_pass" in gp.plan({}, dict(pr, PR_BASE_REF="main"))
+    assert "validator_pass" not in gp.plan({}, {"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/release/0.8.21"})
+    assert "validator_pass" in gp.plan({}, {"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/main"})
 
 
 def test_precheck_diff_base_is_the_pr_or_queue_target() -> None:
@@ -550,6 +554,92 @@ def test_release_verify_requires_tag_on_main() -> None:
     i_anc = verify.index('git merge-base --is-ancestor "$TAG_SHA" origin/main')
     i_dist = verify.index("Tag matches the built version")
     assert i_step < i_fetch < i_anc < i_dist, (i_step, i_fetch, i_anc, i_dist)
+
+
+def _tag_rule_script() -> str:
+    verify = _job((WF / "release.yml").read_text(encoding="utf-8"), "verify")
+    step = verify.split("      - name: Tagged commit is on main\n", 1)[1]
+    body = step.split("        run: |\n", 1)[1].split("\n      - ", 1)[0]
+    return textwrap.dedent(body)
+
+def _git(cwd: Path, *args: str) -> str:
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+    return subprocess.run(["git", *args], cwd=cwd, env=env, check=True,
+                          capture_output=True, text=True).stdout.strip()
+
+def _rule_bash(which=shutil.which, windows: bool = os.name == "nt") -> str:
+    """The bash that runs the tag rule. On Windows a bare "bash" is found by CreateProcess in System32 first,
+    which is the WSL launcher (rc 1 with no distro installed); the rule needs Git Bash, so take the bash PATH
+    finds (the way test_required_gate_exit_status does) and refuse the launcher, falling back to the
+    bin\\bash.exe next to the Git install."""
+    found = which("bash") or ""
+    if not windows:
+        return found or "bash"
+    low = found.lower().replace("/", "\\")
+    if found and "\\windows\\" not in low:
+        return found
+    git = which("git")
+    if git:
+        for up in (1, 2):
+            parents = Path(git).parents
+            if len(parents) > up:
+                cand = parents[up] / "bin" / "bash.exe"
+                if cand.is_file():
+                    return str(cand)
+    raise AssertionError("no Git Bash found (bash on PATH: %r, git: %r)" % (found, git))
+
+
+def test_release_verify_lets_a_prerelease_tag_publish_from_its_release_branch(tmp_path: Path) -> None:
+    """A vX.Y.ZrcN tag may publish from a commit on release/X.Y.Z before the
+    fold; a final tag still needs main, and an rc tag off its release branch
+    or any other tag shape is refused."""
+    remote = tmp_path / "remote.git"
+    _git(tmp_path, "init", "-q", "--bare", str(remote))
+    work = tmp_path / "work"
+    _git(tmp_path, "init", "-q", "-b", "main", str(work))
+    (work / "f").write_text("1\n")
+    _git(work, "add", "f")
+    _git(work, "commit", "-q", "-m", "base")
+    _git(work, "checkout", "-q", "-b", "release/0.8.22")
+    (work / "f").write_text("2\n")
+    _git(work, "commit", "-q", "-am", "release work")
+    on_release = _git(work, "rev-parse", "HEAD")
+    _git(work, "checkout", "-q", "-b", "card/x")
+    (work / "f").write_text("3\n")
+    _git(work, "commit", "-q", "-am", "card work")
+    on_card = _git(work, "rev-parse", "HEAD")
+    _git(work, "checkout", "-q", "main")
+    on_main = _git(work, "rev-parse", "HEAD")
+    _git(work, "push", "-q", str(remote), "main", "release/0.8.22", "card/x")
+    clone = tmp_path / "clone"
+    _git(tmp_path, "clone", "-q", str(remote), str(clone))
+    script = tmp_path / "rule.sh"
+    # Bytes with LF endings: write_text turns \n into CRLF on Windows, and bash fails on the CR.
+    script.write_bytes(_tag_rule_script().encode("utf-8"))
+
+    bash = _rule_bash()
+
+    def run(tag: str, sha: str) -> tuple[int, str]:
+        done = subprocess.run([bash, script.as_posix()], cwd=clone, capture_output=True, text=True,
+                              env={**os.environ, "REF_NAME": tag, "TAG_SHA": sha})
+        # bash output rides in the assertion message, so a failure shows its cause.
+        return done.returncode, "%s at %s via %s: rc %d\nstdout:\n%s\nstderr:\n%s" % (
+            tag, sha[:12], bash, done.returncode, done.stdout, done.stderr)
+
+    def code(tag: str, sha: str) -> int:
+        rc, why = run(tag, sha)
+        seen.append(why)
+        return rc
+
+    seen: list[str] = []
+    assert code("v0.8.21", on_main) == 0, seen[-1]
+    assert code("v0.8.22", on_release) != 0, seen[-1]
+    assert code("v0.8.22rc1", on_release) == 0, seen[-1]
+    assert code("v0.8.22rc2", on_card) != 0, seen[-1]
+    assert code("v0.8.23rc1", on_release) != 0, seen[-1]
+    assert code("v0.8.22.dev1", on_release) != 0, seen[-1]
+    assert code("vrc", on_main) != 0, seen[-1]
 def test_ci_service_images_are_digest_pinned() -> None:
     """#763: every `services:` image in a workflow carries @sha256:<64 hex>."""
     pin = re.compile(r"^[^\s@]+@sha256:[0-9a-f]{64}$")
@@ -709,3 +799,21 @@ def test_shared_org_workflows_use_one_pin() -> None:
     assert set(pins) == {SHARED_PIN}, pins
     for name in ("check_pr_text.py", "check_validator_pass.py"):
         assert not (ROOT / "tools" / name).exists(), name
+
+
+def test_the_tag_rule_bash_is_git_bash_not_the_wsl_launcher_on_windows(tmp_path: Path) -> None:
+    """Card 1556: pytest_windows failed the tag rule test with rc 1 because the bare name "bash" reached
+    System32's WSL launcher. The pick is checked here on any platform with a stand-in PATH."""
+    launcher = r"C:\Windows\System32\bash.exe"
+    git_bash = r"C:\Program Files\Git\bin\bash.exe"
+    assert _rule_bash(lambda n: {"bash": git_bash}.get(n), windows=True) == git_bash
+    assert _rule_bash(lambda n: "/usr/bin/bash", windows=False) == "/usr/bin/bash"
+    root = tmp_path / "Git"
+    (root / "bin").mkdir(parents=True)
+    (root / "cmd").mkdir()
+    (root / "bin" / "bash.exe").write_text("")
+    git = str(root / "cmd" / "git.exe")
+    got = _rule_bash(lambda n: {"bash": launcher, "git": git}.get(n), windows=True)
+    assert Path(got) == root / "bin" / "bash.exe"
+    with pytest.raises(AssertionError, match="no Git Bash"):
+        _rule_bash(lambda n: {"bash": launcher}.get(n), windows=True)

@@ -311,6 +311,10 @@ def dead_connect_for_parent(parent_pid: int | None = None) -> bool:
     return bool(dead_paths)
 
 
+# Card 1523: keys the bridge request envelope owns. A hop body must not use one for its own field: the
+# bridge strips it, and the office never sees it (the tw command word rode "cmd" and was lost this way).
+ENVELOPE_KEYS = ("verb", "cmd", "owner", "token")
+
 # #121 GO A: sync can print before the localhost bridge file exists; one short
 # wait then fail closed. 0.5s is longer than the usual port-bind poll (0.02s
 # steps) and far shorter than reconnect backoff (3s).
@@ -1046,7 +1050,7 @@ def own_bridge_call(desk: str, body: dict[str, Any], *, timeout_s: float = 35.0)
     if not ep or int(ep.get("pid") or 0) != os.getpid():
         raise CoordError("socket not ready")
     command = str(body.get("verb") or "")
-    args = {k: v for k, v in dict(body).items() if k not in ("verb", "cmd", "owner", "token")}
+    args = {k: v for k, v in dict(body).items() if k not in ENVELOPE_KEYS}
     req_id = str(uuid.uuid4())
     from agent_coord.install.packver import package_version
 

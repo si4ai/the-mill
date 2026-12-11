@@ -12,7 +12,7 @@ Every command takes `--office ALIAS` (before or after the command) and `-h`.
 | `local` | `mill local` | List the offices on this machine and their aliases. |
 | `status` | `mill status` | Inside a tw run, print one JSON line with the desk and watch id and exit 0. Outside a run, print the bridge hint and exit nonzero. The lock list stays `mill hold --peek` (#254). |
 | `update` | `mill update [--dry-run]` | Upgrade the mill package (pip), check its SQL (never applies it), restart the wall. Exit 1 with `schema: stale` and the apply command when the book's SQL is not the new pack's. After it: back up the book, A/B, `mill install sql --apply`; recopy skill.md, reload, connect. |
-| `install sql` | `mill install sql [--apply]` | Host: does the book hold this pack's SQL (stamp vs pack). `--apply` runs ensure (the one migration entry), then checks; it is the only command that applies SQL to a live book. Exit 1 when it does not match (F66). |
+| `install sql` | `mill install sql [--apply\|--dry-run]` | Host: does the book hold this pack's SQL (stamp vs pack). `--apply` runs ensure (the one migration entry), then checks; it is the only command that applies SQL to a live book. On a book that already matches it changes nothing and says so (`applied false`, `changed false`, `steps 0`). `--dry-run` changes nothing and lists the steps `--apply` would run, in order (`would_run`; empty when the book matches). Exit 1 when the book does not match (F66). |
 
 ## This machine
 

@@ -1,9 +1,10 @@
 """Card 1228: the rco report job stays a report, and its metrics stay readable.
 
-rco.yml runs rco diff, tests and merge-check on pull
-requests and rco map --preload on a push to main. It must never become a gate:
-no merge_group trigger, not called by release.yml, not in the
-test-selection map, nothing in pre-commit. rco is the exact PyPI release
+The rco job in ci.yml (card 1485 moved it there from rco.yml) runs rco diff,
+tests and merge-check on pull requests and rco map --preload on a push to
+main. It must never become a required check on main: the plan leaves it out
+of a merge queue run and a v* tag run, it is not in the test-selection map,
+nothing in pre-commit. rco is the exact PyPI release
 in the hash lock. Each pull request uploads rco-report with
 rco-metrics.json, and the job fails if that file is missing.
 """
@@ -19,7 +20,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 WF = ROOT / ".github" / "workflows"
-RCO = WF / "rco.yml"
+CI = WF / "ci.yml"
 LOCK = ROOT / "tools" / "ci-lock"
 PINS = ROOT / "pins"
 PIN_FILES = ("core.json", "server.json", "client.json")
@@ -32,6 +33,12 @@ from tools import rco_metrics  # noqa: E402  # imported after sys.path insert so
 def _code(p: Path) -> str:
     return "\n".join(ln for ln in p.read_text(encoding="utf-8").splitlines()
                      if not ln.lstrip().startswith("#"))
+
+
+def _rco_job() -> str:
+    """The rco job of ci.yml, without comment lines."""
+    body = _code(CI).split("\n  rco:\n", 1)[1]
+    return body.split("\n  ci_gate:\n", 1)[0]
 
 
 def _on(text: str) -> str:
@@ -83,7 +90,7 @@ def _budget_line(used: int, budget: int = 8000) -> str:
 
 def _warning_script() -> str:
     """The Token metrics step's python3 -c script, as shipped."""
-    step = _step(_code(RCO), "Token metrics")
+    step = _step(_rco_job(), "Token metrics")
     m = re.search(r"python3 -c '([^']+)'", step)
     assert m is not None, step
     return m.group(1)
@@ -97,18 +104,26 @@ def _warning_for(line: str) -> str:
 
 
 
-def test_triggers_are_pull_request_and_push_to_main_only() -> None:
-    on = _on(_code(RCO))
-    assert re.search(r"^  pull_request:", on, re.M), on
-    assert "  push:\n    branches: [main]" in on, on
-    for ev in ("merge_group", "workflow_call", "pull_request_target", "schedule"):
-        assert ev not in on, ev
+def test_report_runs_on_pull_request_and_push_to_main_only() -> None:
+    """The plan (ci/gate.toml with the shared planner) puts rco on
+    pull_request and on every push, never on merge_group or workflow_dispatch."""
+    from tests import shared_gate as gate_plan
+
+    assert "contains(fromJSON(needs.select.outputs.plan || '[]'), 'rco')" in _rco_job()
+    assert "rco" in gate_plan.plan({}, {"EVENT_NAME": "pull_request", "PR_BASE_REF": "main"})
+    assert "rco" in gate_plan.plan({}, {"EVENT_NAME": "push", "PUSH_REF": "refs/heads/main"})
+    for env in ({"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/main"},
+                {"EVENT_NAME": "workflow_dispatch", "GITHUB_REF": "refs/heads/main"}):
+        assert "rco" not in gate_plan.plan({}, env), env
+    assert not (WF / "rco.yml").exists()
+    on = _on(_code(CI))
+    assert "pull_request_target" not in on and "schedule" not in on
 
 
-def test_release_and_ci_never_run_the_report() -> None:
-    for name in ("release.yml", "ci.yml", "validator.yml", "codeql.yml"):
+def test_release_never_runs_the_report_as_its_own_workflow() -> None:
+    for name in ("release.yml", "codeql.yml", "pr_text.yml"):
         text = _code(WF / name)
-        assert "rco.yml" not in text and "rco diff" not in text, name
+        assert "rco diff" not in text and "rco map" not in text, name
 
 
 def test_report_job_is_not_selected_or_in_precommit() -> None:
@@ -125,24 +140,23 @@ def test_rco_is_the_exact_release_from_the_hash_lock() -> None:
     assert "repo-context-optimizer==0.2.2" in (LOCK / "rco.in").read_text(encoding="utf-8")
     lock = (LOCK / "rco.txt").read_text(encoding="utf-8")
     assert re.search(r"(?m)^repo-context-optimizer==0\.2\.2 \\\n\s+--hash=sha256:[0-9a-f]{64}", lock)
-    code = _code(RCO)
+    code = _rco_job()
     assert "python -m pip install --require-hashes -r tools/ci-lock/rco.txt" in code
     assert len(re.findall(r"pip install", code)) == 2, "only the pip bootstrap and the lock"
 
 
 def test_permissions_are_read_only() -> None:
-    code = _code(RCO)
-    top = code.split("\njobs:\n", 1)[0]
+    code = _rco_job()
+    top = _code(CI).split("\njobs:\n", 1)[0]
     assert "permissions:\n  contents: read\n" in top
-    job = code.split("\njobs:\n", 1)[1]
-    rco_job, _, _signal = job.partition("\n  ci_gate_signal:")
+    rco_job = code
     assert "    permissions:\n      contents: read\n      pull-requests: read\n" in rco_job
     assert "write" not in rco_job and "secrets." not in code
     assert "persist-credentials: false" in rco_job and "fetch-depth: 0" in rco_job
 
 
 def test_pull_request_report_is_advisory() -> None:
-    step = _step(_code(RCO), "Contract report")
+    step = _step(_rco_job(), "Contract report")
     assert "if: github.event_name == 'pull_request'" in step
     for cmd in ('rco diff "$base" "$PR_HEAD" --format markdown',
                 'rco tests "$base" "$PR_HEAD" --format markdown',
@@ -156,7 +170,7 @@ def test_pull_request_report_is_advisory() -> None:
 def test_advisory_run_mapping_mutant_is_killed() -> None:
     """card 1291: removing the run() mapping must fail, even if the same
     line still appears later in the step."""
-    step = _step_with(_code(RCO), "run() {")
+    step = _step_with(_rco_job(), "run() {")
     run_fn = _run_fn(step)
     assert _RUN_MAPPING in run_fn
     mutant_fn = run_fn.replace(_RUN_MAPPING, "", 1)
@@ -167,14 +181,14 @@ def test_advisory_run_mapping_mutant_is_killed() -> None:
 
 
 def test_push_updates_the_store_and_passes_on_findings() -> None:
-    step = _step(_code(RCO), "Update the store")
+    step = _step(_rco_job(), "Update the store")
     assert "if: github.event_name == 'push'" in step
     assert 'rco map --preload --name "$REF_NAME"' in step
     assert "0|1) exit 0 ;;" in step
 
 
 def test_metrics_are_measured_checked_and_uploaded() -> None:
-    code = _code(RCO)
+    code = _rco_job()
     step = _step(code, "Token metrics")
     assert "python tools/rco_metrics.py measure" in step
     # exit 1 (findings) must not fail the step; 2 and up still do
@@ -237,7 +251,7 @@ def test_pack_footer_records_overrun_and_check_requires_pack_overrun() -> None:
 def test_token_metrics_over_equal_and_under_budget() -> None:
     """card 1305: run the step's warning script and measure's overrun
     against pack footers over, equal to and under the budget."""
-    step = _step(_code(RCO), "Token metrics")
+    step = _step(_rco_job(), "Token metrics")
     assert 'printf \'%s\\n\' "$line" >> "$GITHUB_STEP_SUMMARY"' in step
     cases = ((8064, 64, True), (8000, 0, False), (100, 0, False))
     for used, overrun, warns in cases:

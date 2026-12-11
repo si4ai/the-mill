@@ -41,7 +41,7 @@ Writes `glance-report/TAG.json` and `glance-report/shots/`.
 
 ## check_pr_text.py and check_validator_pass.py (in si4ai/.github)
 
-Since card 1336 these live in the shared si4ai/.github repo, not here. `.github/workflows/pr_text.yml` and `.github/workflows/validator.yml` call its reusable workflows at a full commit sha, and the tests in `tests/tools/test_check_pr_text.py` and `tests/install/test_validator_*.py` load the scripts from that same sha (see `tests/shared_github.py`). To scan a body before you post it, from a checkout of si4ai/.github placed as `.si4ai-tools/`:
+Since card 1336 these live in the shared si4ai/.github repo, not here. the `pr_text` and `validator_pass` jobs of `.github/workflows/ci.yml` (and `.github/workflows/pr_text.yml`) call its reusable workflows at a full commit sha, and the tests in `tests/tools/test_check_pr_text.py` and `tests/install/test_validator_*.py` load the scripts from that same sha (see `tests/shared_github.py`). To scan a body before you post it, from a checkout of si4ai/.github placed as `.si4ai-tools/`:
 
 ```bash
 python .si4ai-tools/check_pr_text.py file body.md

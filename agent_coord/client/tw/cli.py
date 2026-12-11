@@ -6,6 +6,7 @@ import json
 import os
 import shlex
 import subprocess
+import shutil
 import sys
 
 from agent_coord.client.tw.proc import running_runs, run_argv
@@ -13,6 +14,7 @@ from agent_coord.client.tw.proc import running_runs, run_argv
 _HELP = """\
 usage: tw CMD ARGS
        tw --card N --pr N CMD ARGS
+       tw --card N -- CMD ARGS
        tw
        tw --help
        tw -h
@@ -30,6 +32,7 @@ with no arguments, print this help.
 --list and -l list this desk's running runs.
 --list-json prints that list as one JSON object per run.
 --card N and --pr N are leading flags. N is a positive integer.
+-- after them ends tw's flags; everything after it is the command.
 a flag is tw's own only when it is the whole command.
 """
 
@@ -70,6 +73,8 @@ def _peel_links(args: list[str]) -> tuple[str, int | None, int | None, list[str]
             index += 2
             continue
         break
+    if index < len(args) and args[index] == "--":
+        index += 1  # card 1531: one -- ends tw's own flags; what follows is the command
     return "ok", card, pr, args[index:]
 
 
@@ -131,6 +136,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if not command:
         print(_HELP, end="")
+        return 2
+    # Card 1552: a bare card number in front of the command is a misplaced --card.
+    if command[0].isdigit() and shutil.which(command[0]) is None:
+        print("tw: %s looks like a card number, not a command; use tw --card %s -- %s"
+              % (command[0], command[0], " ".join(command[1:]) or "CMD"), file=sys.stderr)
         return 2
     args = command
     from agent_coord.client.tokens import resolve_desk_owner

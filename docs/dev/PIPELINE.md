@@ -12,24 +12,21 @@ is [CHECKS-AND-TOOLS.md](CHECKS-AND-TOOLS.md).
 
 Read from the code on `main` at `080a871` (12 Nov 2026, Pacific Time).
 `.github/`, `ci/` and `tools/` were the same on `release/0.8.15` at
-`5bb96ef`. The `ci_gate` workflow and the no-hold-a-runner and rate-limit
-rules were added to this page on 2026-12-04. Where this page and a
+`5bb96ef`. The single-workflow `ci_gate` (card 1485) was written into this
+page on 2026-12-05. Where this page and a
 workflow file disagree, the workflow file wins: fix this page.
 
 ## Workflows
 
-Eight files live under `.github/workflows/`:
+Five files live under `.github/workflows/`:
 
 | File | Starts on | Jobs |
 | :--- | :--- | :--- |
-| `ci.yml` | pull request, merge queue (`merge_group`), push to `main`, manual run, and called by `release.yml` | `select`, `build_pack`, `check_pack`, `hidden_code_report`, `mill_cli_smoke`, `pytest_no_sql_run`, `pytest_sql_run`, `pytest_no_sql`, `pytest_sql`, `precheck` |
-| `ci_gate.yml` | pull request, merge queue, push to `main` | `ci_gate` (always-running merge gate; must not hold a runner while it waits) |
-| `codeql.yml` | pull request, merge queue, push to `main`, weekly (Monday 06:17 UTC), manual run | `analyze` (calls si4ai/.github `codeql.yml`): `analyze / analyze (python)`, `analyze / analyze (actions)` |
-| `validator.yml` | pull request (opened, synchronize, reopened), merge queue | `validator_pass` (calls si4ai/.github `validator.yml`): `validator_pass / validator_pass` |
-| `pr_text.yml` | pull request (opened, edited, synchronize, reopened), issue opened or edited, issue comment, daily (06:17 UTC), manual run | `pr_text` (calls si4ai/.github `pr_text.yml`): `pr_text / event`, `pr_text / sweep` |
+| `ci.yml` | pull request (opened, edited, synchronize, reopened), merge queue (`merge_group`), push to `main`, manual run, and called by `release.yml` | `select`, `build_pack`, `check_pack`, `hidden_code_report`, `mill_cli_smoke`, `pytest_no_sql_run`, `pytest_sql_run`, `pytest_no_sql`, `pytest_sql`, `precheck`, `pytest_full_no_sql`, `pytest_full_sql`, `pytest_windows`, `pr_text`, `analyze`, `validator_pass`, `rco`, `ci_gate` |
+| `codeql.yml` | weekly (Monday 06:17 UTC), manual run | `analyze` (calls si4ai/.github `codeql.yml`); the pull request, queue and push runs are the `analyze` job in `ci.yml` |
+| `pr_text.yml` | issue opened or edited, issue comment, daily (06:17 UTC), manual run | `pr_text` (calls si4ai/.github `pr_text.yml`): the `pr_text / sweep` job; the pull request run is the `pr_text` job in `ci.yml` |
 | `release.yml` | push of a `v*` tag, manual run (dry run) | `ci` (calls `ci.yml`), `verify`, `publish_pypi` |
 | `copilot-setup-steps.yml` | push or pull request that changes this file, manual run | `copilot-setup-steps` |
-| `rco.yml` | pull request, push to `main` | `rco` (report only) |
 
 Rules every workflow keeps, and why:
 
@@ -70,10 +67,14 @@ queue lands entries as merge commits.
 | `pytest_no_sql_run`, `pytest_sql_run` | yes, unless no changed file selects them | never | never | never | no |
 | `pytest_no_sql`, `pytest_sql` (wrappers) | yes | yes | yes | yes | yes |
 | `precheck` | yes | yes | yes | yes | no |
-| `ci_gate` | yes | yes | yes | no | yes on `release/**`; not a `main` required check |
-| `analyze / analyze (python)`, `analyze / analyze (actions)` | yes | yes | yes | no | yes |
-| `validator_pass / validator_pass` | yes (reports only) | yes (the gate) | no | no | no |
+| `ci_gate` | yes | yes | yes | yes (the tag run waits on it through `release.yml`) | yes on `release/**`; not a `main` required check |
+| `analyze / analyze (python)`, `analyze / analyze (actions)` (job `analyze`) | yes | yes | yes | no | yes |
+| `validator_pass / validator_pass` | yes, only when the base is `main` (reports only) | yes, only when the base is `main` (the gate) | no | no | no |
 | `pr_text / event` | yes | no | no | no | no |
+| `pytest_windows` | only when the base is `main` | only when the base is `main` | yes | no | yes on `main` |
+| `pytest_macos` (no-SQL suite) | only when the base is `main` | only when the base is `main` | yes | no | no (judged by `ci_gate`) |
+| `actionlint` | yes | yes | yes | yes | no (judged by `ci_gate`) |
+| `rco` (report) | yes | no | yes | no | no |
 
 The split, as the code does it today:
 
@@ -182,8 +183,7 @@ to stop it.
 
 ### `hidden_code_report`
 
-Runs `tools/check_hidden_code.py --base B --head H` from si4ai/.github,
-checked out at the shared pin (card 1487), with the range
+Runs `tools/check_hidden_code.py --base B --head H`, with the range
 picked per event: the PR diff from its merge base, the queued squash
 against its base, or the push range. It lists code a mapped test job
 may never see: executable files no `ci/test-select.toml` rule matches,
@@ -277,31 +277,39 @@ pass on the PR (card 959, F-precheck).
 
 ## The other workflows
 
-### `ci_gate.yml`
+### `ci_gate` (a job in `ci.yml`)
 
-Always-running merge gate. It lives in its own workflow so a skip or
-failure in `ci.yml` cannot hide it. The required check name on a
-release branch is `ci_gate`.
+One workflow, one gate (card 1485). `select` runs `ci/test_select.py`,
+then the shared `tools/gate_plan.py plan` from `si4ai/.github` (checked
+out at the workflow pin) with this repo's `ci/gate.toml`. It writes the
+list of jobs that must run for this commit: the path-selected suites, the
+fixed event rules (`pr_text` and `rco` on a pull request, `analyze` on a
+pull request, a queue run and a push, `validator_pass` and
+`pytest_windows` and `pytest_macos` on every merge into `main`, the full suites on a fold of
+a `release/*` branch into `main`, a `v*` tag or a manual run), and the
+jobs every event runs.
+The final `ci_gate` job has `needs:` on every job and `if: always()`. It
+runs the shared `tools/gate_plan.py judge` and is red unless `select` succeeded, every
+planned job is success, and every job not in the plan is skipped. A
+crashed `select`, a cancelled run, a failed job or a job that ran
+without being planned is red, never green with skips. A planned
+path-selected suite that the `reuse` job skipped counts only with its
+evidence (the passing run's link and keys), which the judge checks again.
 
-`ci_gate` must not poll while it holds a runner. A gate that waits in a
-loop takes a runner for the whole wait. On 2026-12-04, 18 polling gates
-filled the org's concurrent-job limit, so the test jobs they were
-waiting on never got runners: a deadlock, with 80 runs queued.
+The check named `ci_gate` is that job's own result. Nothing reads other
+workflows or the jobs API, so there is no early signal, no last-signal
+race and no API rate limit to hit. `pr_text`, `analyze`, `validator_pass`
+and `rco` are jobs of `ci.yml` (the shared workflows are called with
+`uses:`), so `ci_gate` waits for them. A pull request body edit starts a
+new run of the whole plan for the same commit, so the check follows the
+latest text. `release.yml` grants the scopes those called jobs ask for;
+a missing one fails the tag run at startup.
 
-The gate should be a final job with `needs:` on the test jobs and
-`if: always()`, or a separate workflow that starts on `workflow_run`
-completion. It must not start until the jobs it checks have finished.
-If gates need a rerun, rerun a few at a time, after the tests have
-finished.
-
-A GitHub API rate limit fails the gate red. The message must say it is
-a rate limit and give the reset time. Do not wait the limit out in the
-job. The fix is fewer API calls: slower polls if any remain, cached
-results for a finished run, and no one `gh run watch` process per open
-PR at the same time.
-
-Why: a required check that never reports, or that holds a runner until
-the jobs it is waiting on can start, blocks every merge in the org.
+The older design, a one-shot signal job per workflow, is removed. Its
+lessons stand: a gate must not poll while it holds a runner (18 polling
+gates filled the org's concurrent-job limit on 2026-12-04), and a rate
+limit must fail red with a message that names it. If gates need a
+rerun, rerun a few at a time, after the tests have finished.
 
 ### `codeql.yml`
 
@@ -309,13 +317,15 @@ CodeQL for Python and for the workflow files themselves, with
 `build-mode: none` and `.github/codeql/codeql-config.yml`. The config
 drops one query (`py/clear-text-storage-sensitive-data`) on
 `agent_coord/server/log_rotate.py`, which copies a log that was
-redacted when written. It runs in the merge queue because its jobs are
-required checks on `main` (#810).
+redacted when written. The pull request, merge queue and push runs are
+the `analyze` job in `ci.yml` (required checks on `main`, #810; the job id
+keeps the names `analyze / analyze (python)` and
+`analyze / analyze (actions)`). This file keeps the weekly and manual runs.
 
 Why: trust-boundary bugs (injection, unsafe paths, ReDoS, workflow
 injection) that tests rarely aim at.
 
-### `validator.yml`
+### `validator_pass` (a job in `ci.yml`)
 
 Calls the shared si4ai/.github `validator.yml` at a full commit sha (card
 1336), which runs its `tools/check_validator_pass.py` at that same sha.
@@ -353,10 +363,19 @@ posted.
 
 The ship path; details in [BUILD.md](BUILD.md#ci-ship-path).
 
-- `ci` calls `ci.yml` with the private-name secret. Inside a called
-  workflow the event is the caller's (a tag push), so `select` picks no
-  suite and the PR-only and queue-only `check_pack` steps are skipped.
-- `verify` requires the tagged sha to be on `main` (F207), requires
+- `ci` calls `ci.yml` with the private-name secret and the scopes that
+  the shared `pr_text`, `codeql` and `validator` jobs ask for. Inside a
+  called workflow the event is the caller's (a tag push), so `select`
+  picks no suite, the plan leaves out `pr_text`, `analyze`,
+  `validator_pass` and `rco`, and the PR-only and queue-only
+  `check_pack` steps are skipped.
+- `verify` requires the tagged sha to be on `main` (F207), or for a
+  pre-release tag `vX.Y.ZrcN` (or `aN`, `bN`) on `origin/release/X.Y.Z`,
+  and refuses any other tag shape. The workflow does not check for a
+  validator Pass. The release desk tags an rc only after validator's Pass
+  at that sha, or at an earlier sha when the diff touches only the
+  changelog, docs and the version line (the rc sequence is in
+  [RELEASE-FLOW.md](RELEASE-FLOW.md#pre-release-check-before-the-fold-the-mill-from-0823)). It also requires
   `dist/` to hold exactly the wheel and sdist for the tag's version, and
   re-runs `check_pack.py dist`, `precommit_hygiene.py tree`,
   `twine check --strict` and `check_repro.py dist`. When the
@@ -370,7 +389,7 @@ The ship path; details in [BUILD.md](BUILD.md#ci-ship-path).
 Why: PyPI never takes the same version twice, so a bad upload costs a
 new version. Every gate runs again on the exact tagged commit first.
 
-### `rco.yml`
+### `rco` (a job in `ci.yml`)
 
 The rco report (card 1228). rco is the PyPI release pinned in
 `tools/ci-lock/rco.txt` (`repo-context-optimizer==0.2.2`, hash-checked).
@@ -387,9 +406,9 @@ The rco report (card 1228). rco is the PyPI release pinned in
 - Exit 1 from rco (findings) passes. Exit 2 or 3 (usage error, crash)
   fails this job only.
 
-It is not a required check, has no `merge_group` trigger, is not called
-by `release.yml` and is not in `ci/test-select.toml`, so it never holds a
-merge. Re-pin with `rco pin --for FILES --format json --out pins/AREA.json`
+It is not a required check on `main`, is not planned for a merge queue run or a
+tag run and is not in `ci/test-select.toml`. A crash fails the job, and so
+`ci_gate`; findings (exit 1) do not. Re-pin with `rco pin --for FILES --format json --out pins/AREA.json`
 when a contract change is intended. Bot desks read the artifact
 (`gh run download RUN -n rco-report`); the job summary needs a browser.
 
@@ -448,7 +467,7 @@ and accepts an ordinary word at any position.
 | ordinary words | `ordinary_words()`: lower-case words in the tree, plus `tools/hygiene_words.txt` | Words that pass at a line or sentence start (and anywhere in comment prose). |
 | `NAME_TOKEN_SCAN_SINCE` (`f3aeff8`) | `tools/check_pack.py` | The history-scrub cut (12 Oct 2026). The history scan reads only commits after it. |
 | `NAME_TOKEN_REVIEWED` | `tools/check_pack.py` | 22 commits after the cut that were read by hand on 18 Oct 2026 and kept. The code comment says a new commit is never added; reword it before it is pushed. |
-| Dependabot and Copilot exceptions | `tools/check_pack.py` | A commit by Dependabot's exact identity with its sign-off skips the rule. A PR whose platform-reported author is Dependabot (exact id, exact login, type Bot) skips it in `--pr-message`, because a PR squash message has no sign-off line; the other message rules still run. Text in the body never grants the skip. For the Copilot agent's exact identity, a first line of `Initial plan` is not read. |
+| Dependabot and Copilot exceptions | `tools/check_pack.py` | A commit by Dependabot's exact identity with its sign-off skips the rule. For the Copilot agent's exact identity, a first line of `Initial plan` is not read. |
 
 ### What it scans
 

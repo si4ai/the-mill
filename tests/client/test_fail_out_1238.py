@@ -99,3 +99,21 @@ def test_failed_rpc_logs_id_command_and_class(caplog):
     text = caplog.text
     assert "failed rpc" in text and "abc-1238" in text and "CoordError" in text
     assert "bad id" not in text
+
+
+@pytest.mark.parametrize(
+    "typed, want",
+    [
+        (["todo", "--card", "5", "--json"], "todo --card --json"),
+        (["--office", "main", "--desk", "builder", "todo"], "todo --office --desk"),
+        (["--desk=builder", "mail", "--to", "x"], "mail --desk --to"),
+        (["--office", "main"], "--office"),
+    ],
+)
+def test_the_failure_names_the_verb_not_the_leading_flags(monkeypatch, capsys, typed, want):
+    """Card 1530: a refusal of `mill --office X --desk Y verb` used to print "--office --desk"."""
+    from agent_coord.client import session_errors
+
+    monkeypatch.setattr(session_errors, "_typed", typed)
+    assert emit_failure(CoordError("seat busy")) == 1
+    assert json.loads(capsys.readouterr().out)["command"] == want

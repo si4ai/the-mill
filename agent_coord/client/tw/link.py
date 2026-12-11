@@ -929,16 +929,38 @@ class Link:
         self._transport.cleanup()
 
 
+def _session_link(who: str) -> tuple[Path, int] | None:
+    """Card 1525: the pointer and connect pid the inherited session (MILL_SOCK, MILL_SESSION) names for this desk.
+
+    None without a live session for this desk, or when the connect did not name its link (an older connect).
+    """
+    try:
+        from agent_coord.client.seat.sock import env_endpoint
+
+        ep = env_endpoint()
+    except Exception:
+        return None
+    if not ep or ep.get("ended") or not ep.get("link") or slug_desk(str(ep.get("desk") or "")) != who:
+        return None
+    return Path(str(ep["link"])), int(ep.get("pid") or 0)
+
+
 def open_session(desk: str) -> Session:
-    """Connect to the sitting link named by the desk pointer file.
+    """Connect to the sitting link named by the session, else by the desk pointer file in this mill home.
 
     The server pid is checked before any mill bytes are written.
     """
     who = _desk(desk)
-    pointer = pointer_path(who)
+    named = _session_link(who)
+    if named is not None:
+        pointer, expect = named
+    else:
+        pointer = pointer_path(who)
+        expect = 0
     text = pointer.read_text(encoding="utf-8").strip()
     kind_name, _, _address = text.partition(" ")
-    expect = _expected_connect_pid(who, pointer)
+    if expect <= 0:
+        expect = _expected_connect_pid(who, pointer)
     if kind_name == "pipe":
         from agent_coord.client.tw.win_pipe import Pipe
 

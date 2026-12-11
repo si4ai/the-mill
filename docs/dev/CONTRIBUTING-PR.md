@@ -118,12 +118,6 @@ person or host leaks:
    review) nothing waits on it, and no workflow runs on a review event, so a
    bot review cannot start a run that needs a maintainer's approval (F122).
 
-   A card can also go to the Copilot coding agent (desk `github-pilot`):
-   Builder files it as an issue and assigns Copilot, which opens the PR.
-   Its rules are in `.github/copilot-instructions.md` and its environment
-   in `.github/workflows/copilot-setup-steps.yml`. The same checks and the
-   same review apply; tags, versions and PyPI stay with Builder.
-
    Merges must keep noreply identities. A web merge (squash or rebase)
    stamps the merging account's commit email on the result, so every
    account that merges keeps GitHub email privacy on ("Keep my email
@@ -220,7 +214,7 @@ satisfy (F110, F111, F112):
 - It fails safe: it never posts `failure`, and on a missing verdict, a
   stale head or an API error it posts nothing. No post means the entry
   waits and the queue times it out (60 minutes).
-- The old `validator_pass` check (`.github/workflows/validator.yml`)
+- The old `validator_pass` check (the `validator_pass` job in `.github/workflows/ci.yml`)
   still runs and is still required. It runs the queued commit's own
   workflow and script, so a PR could edit its own gate; the app-pinned
   check closes that. It counts only a `validator` status whose creator is

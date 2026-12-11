@@ -322,7 +322,15 @@ def handle_op(keys: Keys, desk: str, req: dict[str, Any]) -> dict[str, Any]:
     if who is None:
         return {"ok": False, "error": keys.ended(req.get("secret")) or ERR_AUTH}
     if op == "status":
-        return {"ok": True, "desk": desk, "as": who}
+        # Card 1525: where this connect's tw link answers, so tw finds it from the session and not from its
+        # own mill home. The pid is the connect's, which tw checks the link's server against.
+        from agent_coord.client.tw.link import pointer_path
+
+        try:
+            link = str(pointer_path(desk))
+        except (OSError, ValueError):
+            link = ""
+        return {"ok": True, "desk": desk, "as": who, "link": link, "pid": os.getpid()}
     if who != ROOT:
         return {"ok": False, "error": ERR_ROOT_ONLY}
     try:
@@ -432,6 +440,9 @@ def env_endpoint() -> dict[str, Any] | None:
         return out
     ep["desk"] = str(msg.get("desk") or "")
     ep["as"] = str(msg.get("as") or "")
+    ep["link"] = str(msg.get("link") or "")
+    pid = msg.get("pid")
+    ep["pid"] = pid if isinstance(pid, int) and not isinstance(pid, bool) and pid > 0 else 0
     _ENV_CACHE[key] = ep
     # Card 1502: the bridge's answer names the session (root or s-xxxx). It is passed through the mill
     # redactor, a CodeQL sanitizer, so the name tw prints in its record line is not read as the secret

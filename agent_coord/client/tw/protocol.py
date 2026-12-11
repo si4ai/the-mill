@@ -185,7 +185,7 @@ def relay_errors(got: Any) -> dict[str, Any] | None:
     kept = command_text(raw.get("cmd"))
     if kept is not None:
         out["cmd"] = kept
-    for key in ("count", "n", "span_s"):
+    for key in ("count", "n", "span_s", "card"):
         val = raw.get(key)
         if isinstance(val, int) and not isinstance(val, bool) and 0 <= val <= _OFFICE_INT_MAX:
             out[key] = val
@@ -227,9 +227,12 @@ def error_lines(errors: Any) -> list[str]:
         unit = "d"
     kept = command_text(errors.get("cmd"))
     head = (kept + " " + label) if kept is not None else label
+    # Card 1526: the office counts the runs of one card; say which (an older office sends no card).
+    card = errors.get("card")
+    scope = " on card %s" % card if isinstance(card, int) and not isinstance(card, bool) and card > 0 else ""
     lines = [
-        "%s: %s of your last %s runs, over the past %s%s"
-        % (head, count, total, shown, unit)
+        "%s: %s of your last %s runs%s, over the past %s%s"
+        % (head, count, total, scope, shown, unit)
     ]
     nxt = errors.get("next")
     if isinstance(nxt, str) and nxt:

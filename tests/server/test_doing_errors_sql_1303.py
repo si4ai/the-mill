@@ -48,9 +48,10 @@ def _event(cn, desk, wid, kind, **kw):
     return rpc._h_tw_event(SimpleNamespace(_cn=cn), {"watch_id": wid, "kind": kind, **kw}, "Office", desk)
 
 
-def _run(cn, desk, end, cmd=None, **extra):
+def _run(cn, desk, end, cmd=None, card=7, **extra):
+    # Card 1526: the repeat count is per card, so a run without one gets none; these runs share card 7.
     wid = "w" + uuid4().hex[:8]
-    _event(cn, desk, wid, "start", **({"cmd": cmd} if cmd else {}))
+    _event(cn, desk, wid, "start", card=card, **({"cmd": cmd} if cmd else {}))
     reply = _event(cn, desk, wid, end, **extra) if end else None
     return wid, reply
 

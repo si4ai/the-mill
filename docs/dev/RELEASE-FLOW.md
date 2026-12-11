@@ -57,6 +57,63 @@ skips the release PR itself and dedupes by PR number. See [BUILD.md](BUILD.md).
    merge is not a review (card 1069).
 4. Say "release" in the merge message so it stays a merge commit.
 
+## Pre-release check before the fold (the mill, from 0.8.23)
+
+the mill needs a complete install to test, so some bugs show only after
+the ship (0.8.21: a score that was never written, a nested tw parent lost
+in storage). Starting with 0.8.23, each mill release is published as a
+pre-release and measured on the normal hosts before the fold:
+
+1. The release desk bumps `pyproject.toml` on `release/X.Y.Z` to the next
+   pre-release, `X.Y.Zrc1` (a PR onto the release branch). The changelog
+   waits for the final bump: `changelog_generate.py` takes only `X.Y.Z`
+   or `X.Y.Z.N`.
+2. validator gives a Pass at that release-branch head. A Pass is tied to
+   the code at a sha, not to the step: whichever comes first, an rc
+   publish or the fold into `main`, needs it. Every build that goes to
+   PyPI has a Pass at its sha or at an earlier sha it may reuse (see
+   "when a Pass carries over" below). The release desk tags nothing
+   before it.
+3. The release desk pushes an annotated tag `vX.Y.ZrcN` on the passed
+   head. `release.yml` reruns CI, and `verify` accepts the rc tag only
+   when its commit is on `origin/release/X.Y.Z`. It publishes to real
+   PyPI through the same trusted publishing path and `pypi` environment.
+   PyPI never lists a pre-release as the latest version, and pip skips
+   pre-releases unless the version is pinned or `--pre` is passed, so a
+   plain `pip install the-mill` stays on the last final release.
+4. The release desk installs the pinned rc, `the-mill==X.Y.ZrcN`, on the
+   normal hosts: the shared aws office, which everyone uses,
+   and the dev wall host. SQL changes go through the usual throwaway A/B
+   before the ensure. There is no separate staging office.
+5. gardener dogfoods and measures the rc on those hosts, as a full
+   install.
+6. A bug found there is fixed on the release branch, then `rc2`, `rc3`
+   and so on go through the same sequence: bump, validator Pass at that
+   head, tag, publish, install, measure. PyPI
+   never takes a version twice, so an rc number is never reused. Using up
+   version numbers is fine.
+7. Only after gardener confirms the rc post-PyPI does the release desk
+   bump `pyproject.toml` to `X.Y.Z` and run the changelog generator. That
+   diff touches only the changelog and the version line, so the rc Pass
+   carries over: validator folds the release into `main` with no second
+   Pass, and the final `vX.Y.Z` tag reuses it. Publish and install follow
+   as below.
+
+No TestPyPI step: TestPyPI is dropped everywhere. Other products keep
+their current flow, with no rc.
+
+### when a Pass carries over
+
+A later fold, or a final non-rc tag, reuses an earlier Pass when the diff
+from the passed sha touches only these files:
+
+- `CHANGELOG.md`
+- docs (files under `docs/` and other markdown prose)
+- the version line in `pyproject.toml`
+
+Any other file change needs a fresh Pass at the new head. validator
+checks the diff against this list before the fold or the tag.
+
 ## Ship GO
 
 Merge and ship are different acts. The Pass is on a PR head; the tag is
@@ -124,12 +181,9 @@ page is the mill path on top of those rules.
   requires the always-running checks. On a release branch, arm with
   `gh pr merge N --auto` and no method flag, so the ruleset chooses the
   merge method.
-- `ci_gate` must not poll while it holds a runner. A gate that waits in
-  a loop can fill the org's concurrent-job limit, so the test jobs it
-  waits on never get runners. The gate should be a final job with
-  `needs:` and `if: always()`, or start on `workflow_run` completion.
-  Rerun gates a few at a time, after the tests have finished. See
-  [PIPELINE.md](PIPELINE.md).
+- `ci_gate` is the last job of `ci.yml` (`needs:` every job, `if: always()`), so it
+  never polls and never holds a runner while it waits. Rerun gates a few
+  at a time, after the tests have finished. See [PIPELINE.md](PIPELINE.md).
 - A GitHub API rate limit fails the gate red, with a message that names
   the rate limit and the reset time. Do not wait the limit out in the
   job. The fix is fewer API calls.

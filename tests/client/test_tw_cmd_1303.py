@@ -75,6 +75,10 @@ def test_error_lines_use_the_office_count() -> None:
         "exit 4: check the args and paths",
     ]
     assert error_lines({"kind": "usage", "cmd": "pytest", "count": 1, "n": 41, "span_s": 172800}) == []
+    # Card 1526: the office counts one card's runs and names the card.
+    assert error_lines({"kind": "usage", "cmd": "pytest", "card": 1500, "count": 3, "n": 12, "span_s": 7200}) == [
+        "pytest usage error: 3 of your last 12 runs on card 1500, over the past 2h",
+    ]
     assert error_lines({"kind": "git_fatal", "count": 3, "n": 41, "span_s": 172800}) == [
         "fatal error: 3 of your last 41 runs, over the past 2d",
     ]
@@ -102,8 +106,8 @@ def test_start_hop_keeps_a_command_word_and_drops_a_bad_one(tmp_path, monkeypatc
         }))
         assert link.drain() == "empty"
         events = [item for item in hops if item.get("verb") == "tw.event"]
-        assert events[0]["cmd"] == "git push"
-        assert "cmd" not in events[1]
+        assert events[0]["cmd_word"] == "git push"  # card 1523: not "cmd", the bridge strips that key
+        assert "cmd" not in events[0] and "cmd_word" not in events[1]
     finally:
         session.close()
         link.close()
@@ -191,7 +195,7 @@ def test_run_prints_the_count_on_a_nonzero_exit(tmp_path, monkeypatch, capsys) -
         assert "exit 4: check the args and paths" in err
         events = [item for item in hops if item.get("verb") == "tw.event"]
         assert events[0]["kind"] == "start"
-        assert events[0]["cmd"] == command_word(argv)
-        assert "cmd" not in events[1]
+        assert events[0]["cmd_word"] == command_word(argv)
+        assert "cmd_word" not in events[1]
     finally:
         link.close()

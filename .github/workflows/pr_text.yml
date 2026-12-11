@@ -11,11 +11,11 @@
 # Card 1336: the jobs live in the shared si4ai/.github pr_text workflow,
 # called at a full commit sha; it checks its scripts out at that same sha,
 # so a PR cannot change the checker that scans it.
+# Card 1485: the pull request run is the pr_text job in ci.yml, part of the
+# ci_gate plan. This file keeps the issue, comment and daily sweeps.
 name: pr_text
 
 on:
-  pull_request:
-    types: [opened, edited, synchronize, reopened]
   issues:
     types: [opened, edited]
   issue_comment:
@@ -28,7 +28,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pr-text-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.issue.number || github.run_id }}
+  group: pr-text-${{ github.event_name }}-${{ github.event.issue.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -37,38 +37,4 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: si4ai/.github/.github/workflows/pr_text.yml@16246e11ff26ce0f6232b8368f1c39110124b6a4
-
-  # Publishes the required check named ci_gate in one pass and exits.
-  # Does not hold a runner while other jobs on this sha are still running.
-  ci_gate_signal:
-    needs:
-      - pr_text
-    if: always() && github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
-      checks: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # Card 1520: how a job's attempts decide it lives in si4ai/.github
-      # (tools/ci_gate_jobs.py); ci_gate.py loads it from .si4ai-tools/.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: si4ai/.github
-          ref: 16246e11ff26ce0f6232b8368f1c39110124b6a4
-          path: .si4ai-github
-          persist-credentials: false
-          sparse-checkout: tools
-      - run: mv .si4ai-github/tools .si4ai-tools
-      - name: Publish ci_gate without waiting
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
-          EVENT_NAME: ${{ github.event_name }}
-        run: python3 ci/ci_gate.py --once --publish-check
+    uses: si4ai/.github/.github/workflows/pr_text.yml@a26fb6e0ff9a635b20062301830a7d3814fc25d5

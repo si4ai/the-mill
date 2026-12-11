@@ -19,11 +19,18 @@ concurrency:
 
 jobs:
   ci:
+    # A called workflow cannot ask for more than this. ci.yml runs the shared
+    # pr_text, codeql and validator workflows as jobs (card 1485), and GitHub
+    # fails the whole run at startup, before any job, when a nested job asks
+    # for a scope that is not granted here, even for a job the plan skips.
     permissions:
       contents: read
       actions: read
-      checks: write
+      checks: read
+      security-events: write
+      issues: read
       pull-requests: read
+      statuses: read
     uses: ./.github/workflows/ci.yml
     # The private-name list for check_pack (#339); not a credential.
     secrets:
@@ -49,14 +56,26 @@ jobs:
           path: dist/
       # F207 (#762): a v* tag off main must not publish. fetch-depth 0 is set;
       # fetch origin/main and require the tagged SHA is an ancestor of it.
+      # A pre-release tag vX.Y.ZrcN (or aN, bN) is the one exception: it is
+      # pushed on the release branch head before the fold, so its commit must
+      # be on origin/release/X.Y.Z instead. Any other tag shape is refused.
       - name: Tagged commit is on main
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           TAG_SHA: ${{ github.sha }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           set -eu
-          git fetch --no-tags origin main
-          git merge-base --is-ancestor "$TAG_SHA" origin/main
+          if printf '%s\n' "$REF_NAME" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
+            git fetch --no-tags origin main
+            git merge-base --is-ancestor "$TAG_SHA" origin/main
+          elif base=$(printf '%s\n' "$REF_NAME" | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)(a|b|rc)[0-9]+$/\1/p'); [ -n "$base" ]; then
+            git fetch --no-tags origin "refs/heads/release/${base}:refs/remotes/origin/release/${base}"
+            git merge-base --is-ancestor "$TAG_SHA" "refs/remotes/origin/release/${base}"
+          else
+            echo "release: tag $REF_NAME is neither vX.Y.Z nor a pre-release vX.Y.ZrcN"
+            exit 1
+          fi
       - name: Tag matches the built version
         if: startsWith(github.ref, 'refs/tags/v')
         env:
