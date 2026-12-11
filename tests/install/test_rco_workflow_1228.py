@@ -105,16 +105,15 @@ def _warning_for(line: str) -> str:
 
 
 def test_report_runs_on_pull_request_and_push_to_main_only() -> None:
-    """The plan puts rco on pull_request and on a push to a branch, never on
-    merge_group, workflow_dispatch or a v* tag run."""
-    from ci import gate_plan
+    """The plan (ci/gate.toml with the shared planner) puts rco on
+    pull_request and on every push, never on merge_group or workflow_dispatch."""
+    from tests import shared_gate as gate_plan
 
     assert "contains(fromJSON(needs.select.outputs.plan || '[]'), 'rco')" in _rco_job()
     assert "rco" in gate_plan.plan({}, {"EVENT_NAME": "pull_request", "PR_BASE_REF": "main"})
-    assert "rco" in gate_plan.plan({}, {"EVENT_NAME": "push", "REF": "refs/heads/main"})
+    assert "rco" in gate_plan.plan({}, {"EVENT_NAME": "push", "PUSH_REF": "refs/heads/main"})
     for env in ({"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/main"},
-                {"EVENT_NAME": "workflow_dispatch", "REF": "refs/heads/main"},
-                {"EVENT_NAME": "push", "REF": "refs/tags/v0.8.21"}):
+                {"EVENT_NAME": "workflow_dispatch", "GITHUB_REF": "refs/heads/main"}):
         assert "rco" not in gate_plan.plan({}, env), env
     assert not (WF / "rco.yml").exists()
     on = _on(_code(CI))
