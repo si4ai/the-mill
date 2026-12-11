@@ -1166,6 +1166,10 @@ def mill_here_over_http(args: Any) -> int:
     mill join writes the seat, token hash, memberships, and lan_ip.
     This process only presents that token on the socket. Hub PING is keep-alive.
     """
+    if getattr(args, "run", None) and not getattr(args, "foreground", False):
+        from agent_coord.client.seat.session import keep_stdout_for_run
+
+        keep_stdout_for_run()
     try:
         from agent_coord.client import ws as _ws
 

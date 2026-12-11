@@ -65,10 +65,18 @@ def other_holder(desk: str) -> int:
     return 0
 
 
+# Card 1516: a second session of the same desk shares the sitting connect instead of
+# waiting for its seat.
+PAIR_HINT = (
+    "; or share it: in that connect's shell run `mill pair LABEL`, "
+    "then in this shell `eval \"$(mill pair --redeem PASS)\"`"
+)
+
+
 def held_message(pid: int = 0) -> str:
     if pid:
         return (
             "this desk's seat is held by another connect (pid %s); "
             "retry when it exits" % pid
-        )
-    return "this desk's seat is held by another connect; retry when it exits"
+        ) + PAIR_HINT
+    return "this desk's seat is held by another connect; retry when it exits" + PAIR_HINT

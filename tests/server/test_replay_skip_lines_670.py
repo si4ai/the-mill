@@ -55,7 +55,7 @@ def test_a_connect_sync_backlog_prints_no_skip_lines(tmp_path, monkeypatch, caps
     stop.set()
     t.join(2)
     out = capsys.readouterr().out
-    assert "'watch': 'skip'" not in out
+    assert '"watch": "skip"' not in out
     assert out.count("\n") == 0
 
 
@@ -69,4 +69,4 @@ def test_a_replayed_skip_does_not_print(tmp_path, monkeypatch, capsys):
     # a live skip still answers the HINT line it follows
     hint_buf._drain_one(buf, {"type": "hold", "id": 78, "hint": "HOLD", "route": "hold:HOLD"}, "HOLD",
                         time.perf_counter(), replay=False)
-    assert "'watch': 'skip'" in capsys.readouterr().out
+    assert '"watch": "skip"' in capsys.readouterr().out
