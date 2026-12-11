@@ -59,6 +59,9 @@ def runtime_dir() -> Path:
     base = (os.environ.get("XDG_RUNTIME_DIR") or "").strip()
     if base and Path(base).is_dir():
         path = Path(base) / "mill"
+    elif os.name == "nt":
+        # Windows has no uid; the user's own temp folder is already private to that user.
+        path = Path(tempfile.gettempdir()) / "mill"
     else:
         path = Path(tempfile.gettempdir()) / ("mill-%d" % os.getuid())
     old = os.umask(0o077)
@@ -67,6 +70,11 @@ def runtime_dir() -> Path:
     finally:
         os.umask(old)
     st = os.lstat(path)
+    if os.name == "nt":
+        # Windows has no uid or POSIX mode bits; access is set by the folder's ACL.
+        if not stat.S_ISDIR(st.st_mode):
+            raise OSError("mill runtime folder %s is not a folder" % path)
+        return path
     if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
         raise OSError("mill runtime folder %s is not this user's folder" % path)
     if stat.S_IMODE(st.st_mode) & 0o077:

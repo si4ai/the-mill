@@ -104,7 +104,9 @@ def test_a_zero_exit_is_finished_and_still_prints_one_record(tmp_path, monkeypat
     finally:
         link.close()
     seen = capfdbinary.readouterr()
-    assert code == 0 and seen.out == b"hi\n"
+    # print() ends its line with the platform newline (CRLF on Windows); tw passes the child's bytes through unchanged.
+    bare = subprocess.run([sys.executable, "-c", "print('hi')"], capture_output=True, check=False)
+    assert code == 0 and bare.stdout.startswith(b"hi") and seen.out == bare.stdout
     (line,) = _record_lines(seen.err)
     rec = tw_record.parse(line.decode("ascii"))
     assert rec["exit"] == 0 and rec["ended_by"] == "finished" and rec["card"] is None

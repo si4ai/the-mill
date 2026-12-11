@@ -2,6 +2,7 @@
 """Card 1507: a long command line must run, and a refused run must say why."""
 from __future__ import annotations
 
+import os
 import sys
 
 from agent_coord.client.route_chain import load_routes
@@ -46,7 +47,8 @@ def test_run_with_hundreds_of_arguments_runs_and_is_listed(tmp_path, monkeypatch
     link = serve("tw-long")
     try:
         code = run_argv("tw-long", [sys.executable, "-c", "import sys; sys.exit(len(sys.argv) - 1)"] + NODE_IDS)
-        assert code == 300 % 256
+        # The child exits 300. POSIX keeps only the low 8 bits of an exit status; Windows keeps the full 32-bit code.
+        assert code == (300 if os.name == "nt" else 300 % 256)
         rows = load_routes("tw-long")
         assert len(rows) == 1
         assert "more args" in rows[0][1]
