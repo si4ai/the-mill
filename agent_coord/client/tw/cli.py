@@ -13,6 +13,7 @@ from agent_coord.client.tw.proc import running_runs, run_argv
 _HELP = """\
 usage: tw CMD ARGS
        tw --card N --pr N CMD ARGS
+       tw --card N -- CMD ARGS
        tw
        tw --help
        tw -h
@@ -30,6 +31,7 @@ with no arguments, print this help.
 --list and -l list this desk's running runs.
 --list-json prints that list as one JSON object per run.
 --card N and --pr N are leading flags. N is a positive integer.
+-- after them ends tw's flags; everything after it is the command.
 a flag is tw's own only when it is the whole command.
 """
 
@@ -70,6 +72,8 @@ def _peel_links(args: list[str]) -> tuple[str, int | None, int | None, list[str]
             index += 2
             continue
         break
+    if index < len(args) and args[index] == "--":
+        index += 1  # card 1531: one -- ends tw's own flags; what follows is the command
     return "ok", card, pr, args[index:]
 
 
