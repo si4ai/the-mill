@@ -849,6 +849,79 @@ jobs:
           path: pytest-sql-windows-junit.xml
           if-no-files-found: warn
 
+  # Every merge into main: the no-SQL suite on macOS (Apple silicon).
+  # The SQL suites stay on Linux and Windows; there is no MySQL here.
+  pytest_macos:
+    needs: [select, build_pack]
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pytest_macos')
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      # Official node-v24.21.0-darwin-arm64.tar.gz SHA256 from nodejs.org.
+      NODE_VERSION: v24.21.0
+      NODE_SHA256: bed7eea5325e1108f32ce5228ddd6a5f0f08a499ee42aa7442aea583702f6057
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 15581bb33faaaa37553fa90d2879e9b94cbe5e25
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
+      - run: mv .si4ai-github/tools .si4ai-tools
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: Install Node (official tarball, sha256 checked)
+        run: |
+          set -eu
+          test "$(uname -m)" = "arm64"
+          tarball="$RUNNER_TEMP/node.tar.gz"
+          curl -fsSL --retry 5 --retry-all-errors -o "$tarball" \
+            "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-darwin-arm64.tar.gz"
+          echo "${NODE_SHA256}  ${tarball}" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/node"
+          tar -xzf "$tarball" -C "$RUNNER_TEMP/node" --strip-components=1
+          echo "$RUNNER_TEMP/node/bin" >> "$GITHUB_PATH"
+      - run: test "$(node -v)" = "$NODE_VERSION"
+      - run: npm ci --prefix tools/wall-validators
+      - run: |
+          python -m pip install "pip @ https://files.pythonhosted.org/packages/3f/06/3e4420302363fbb71be3c7f35ce042f54bfca330e3e66b3a2e3c4cca579f/pip-26.2.2-py3-none-any.whl#sha256=fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70"
+          python -m pip install --require-hashes -r tools/ci-lock/ci-macos.txt
+      - run: python -m pip install --no-deps --no-build-isolation dist/the_mill-*.tar.gz
+      - run: python -m pip check
+      - run: python -m pytest tests -m "not sql"
+
+  # Lints every workflow (pinned version and checksum, as in RCO and
+  # md2xarticle).
+  actionlint:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'actionlint')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      ACTIONLINT_VERSION: "1.7.12"
+      ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install actionlint (pinned version and checksum)
+        run: |
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
+          echo "${ACTIONLINT_SHA256}  ${archive}" | sha256sum -c -
+          tar -xzf "$archive" actionlint
+      - run: ./actionlint -color
+
   # PR and issue text hygiene on pull requests (opened, edited, synchronize,
   # reopened). The shared workflow runs its event job here; the issue,
   # comment and daily sweeps stay in pr_text.yml. Card 1336: the job lives
@@ -1055,6 +1128,8 @@ jobs:
       - pytest_full_no_sql
       - pytest_full_sql
       - pytest_windows
+      - pytest_macos
+      - actionlint
       - pr_text
       - analyze
       - validator_pass
