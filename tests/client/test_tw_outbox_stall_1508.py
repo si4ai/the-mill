@@ -35,6 +35,12 @@ def _drained(monkeypatch, tmp_path, desk: str) -> list[dict]:
         "agent_coord.client.http.mill_http_call",
         lambda body: sent.append(dict(body)) or {"ok": True, "result": {"ok": True}},
     )
+    # Card 1575: a connect posts over its own bridge, not by its launcher's pid.
+    monkeypatch.setattr(
+        ws,
+        "own_bridge_call",
+        lambda desk, body, timeout_s=35.0: sent.append(dict(body)) or {"ok": True, "result": {"ok": True}},
+    )
     # connect has opened the link and is sitting: the before-sit flag stays set for the whole sit.
     monkeypatch.setattr("agent_coord.client.http.link_before_sit", lambda: True)
     box = Outbox(outbox_path(desk))
