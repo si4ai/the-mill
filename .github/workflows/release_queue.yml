@@ -30,7 +30,7 @@ jobs:
         && startsWith(github.event.pull_request.head.ref, 'release/'))
     permissions:
       contents: read
-    uses: si4ai/.github/.github/workflows/release_queue.yml@a26fb6e0ff9a635b20062301830a7d3814fc25d5
+    uses: si4ai/.github/.github/workflows/release_queue.yml@92291b00d9532fd0103084151b1715ae77e0f0ca
     secrets:
       RELEASE_RULESET_CLIENT_ID: ${{ secrets.RELEASE_RULESET_CLIENT_ID }}
       RELEASE_RULESET_APP_KEY: ${{ secrets.RELEASE_RULESET_APP_KEY }}
