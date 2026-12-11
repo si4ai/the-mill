@@ -81,15 +81,18 @@ def test_connect_stop_ends_the_child(tmp_path, monkeypatch) -> None:
     thread = threading.Thread(target=go, daemon=True)
     thread.start()
     try:
-        rows: list = []
+        # The run file is written before the start event goes out, so the run
+        # can be listed while the link has not yet heard of it, and stop()
+        # then returns False. Retry until the link knows the watch id.
+        sent = False
         deadline = time.time() + 5
         while time.time() < deadline:
             rows = list_runs("tw-stop")
-            if rows:
+            if rows and link.stop(rows[0]["watch_id"], "desk"):
+                sent = True
                 break
             time.sleep(0.05)
-        assert rows, box
-        assert link.stop(rows[0]["watch_id"], "desk") is True
+        assert sent, box
         thread.join(5)
         assert not thread.is_alive(), box
         assert "error" not in box
