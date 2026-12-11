@@ -182,7 +182,8 @@ to stop it.
 
 ### `hidden_code_report`
 
-Runs `tools/check_hidden_code.py --base B --head H`, with the range
+Runs `tools/check_hidden_code.py --base B --head H` from si4ai/.github,
+checked out at the shared pin (card 1487), with the range
 picked per event: the PR diff from its merge base, the queued squash
 against its base, or the push range. It lists code a mapped test job
 may never see: executable files no `ci/test-select.toml` rule matches,
