@@ -37,7 +37,7 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: si4ai/.github/.github/workflows/pr_text.yml@16246e11ff26ce0f6232b8368f1c39110124b6a4
+    uses: si4ai/.github/.github/workflows/pr_text.yml@7bbe827b54336c71bd941ce228a0e8aaa02260fe
 
   # Publishes the required check named ci_gate in one pass and exits.
   # Does not hold a runner while other jobs on this sha are still running.
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 16246e11ff26ce0f6232b8368f1c39110124b6a4
+          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools

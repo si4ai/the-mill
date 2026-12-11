@@ -76,7 +76,7 @@ jobs:
       passed: ${{ steps.reuse.outputs.passed }}
     steps:
       - id: reuse
-        uses: si4ai/.github/.github/actions/reuse-pass@16246e11ff26ce0f6232b8368f1c39110124b6a4
+        uses: si4ai/.github/.github/actions/reuse-pass@7bbe827b54336c71bd941ce228a0e8aaa02260fe
         with:
           jobs: pytest_no_sql_run pytest_sql_run
           python-version: ${{ env.PYTHON_VERSION }}
@@ -212,7 +212,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 16246e11ff26ce0f6232b8368f1c39110124b6a4
+          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -312,7 +312,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 16246e11ff26ce0f6232b8368f1c39110124b6a4
+          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -325,7 +325,7 @@ jobs:
       # Card 1520: this job's fingerprint, kept in a step name the jobs API
       # shows, so a later run can prove it is the same run.
       - id: reuse_key
-        uses: si4ai/.github/.github/actions/reuse-key@16246e11ff26ce0f6232b8368f1c39110124b6a4
+        uses: si4ai/.github/.github/actions/reuse-key@7bbe827b54336c71bd941ce228a0e8aaa02260fe
         with:
           job: pytest_no_sql_run
       - name: ${{ steps.reuse_key.outputs.key }}
@@ -404,7 +404,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 16246e11ff26ce0f6232b8368f1c39110124b6a4
+          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -417,7 +417,7 @@ jobs:
       # Card 1520: this job's fingerprint, kept in a step name the jobs API
       # shows, so a later run can prove it is the same run.
       - id: reuse_key
-        uses: si4ai/.github/.github/actions/reuse-key@16246e11ff26ce0f6232b8368f1c39110124b6a4
+        uses: si4ai/.github/.github/actions/reuse-key@7bbe827b54336c71bd941ce228a0e8aaa02260fe
         with:
           job: pytest_sql_run
       - name: ${{ steps.reuse_key.outputs.key }}
@@ -525,7 +525,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 16246e11ff26ce0f6232b8368f1c39110124b6a4
+          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -591,7 +591,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 16246e11ff26ce0f6232b8368f1c39110124b6a4
+          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -659,7 +659,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 16246e11ff26ce0f6232b8368f1c39110124b6a4
+          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -741,7 +741,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 16246e11ff26ce0f6232b8368f1c39110124b6a4
+          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -858,7 +858,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 16246e11ff26ce0f6232b8368f1c39110124b6a4
+          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
