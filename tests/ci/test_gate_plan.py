@@ -42,10 +42,11 @@ def test_selected_suites_follow_the_select_flags():
 def test_fold_into_main_adds_windows_validator_and_the_full_suites():
     fold = dict(PR, PR_BASE_REF="main", PR_HEAD_REF="release/0.8.21")
     got = gp.plan({}, fold)
-    for job in ("pytest_windows", "validator_pass", "pytest_full_no_sql", "pytest_full_sql"):
+    for job in ("pytest_windows", "pytest_macos", "validator_pass", "pytest_full_no_sql", "pytest_full_sql"):
         assert job in got, job
     card_onto_main = gp.plan({}, dict(PR, PR_BASE_REF="main"))
     assert "pytest_windows" in card_onto_main and "validator_pass" in card_onto_main
+    assert "pytest_macos" in card_onto_main
     assert "pytest_full_no_sql" not in card_onto_main
 
 
@@ -53,14 +54,14 @@ def test_merge_queue_plan_has_no_pr_text_or_rco_and_validator_only_into_main():
     release = gp.plan({}, {"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/release/0.8.21"})
     assert release == sorted(ALWAYS + ["analyze"])
     main = gp.plan({}, {"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/main"})
-    assert main == sorted(ALWAYS + ["analyze", "pytest_windows", "validator_pass"])
+    assert main == sorted(ALWAYS + ["analyze", "pytest_macos", "pytest_windows", "validator_pass"])
 
 
 def test_push_to_main_and_tag_run_plans():
     # A push to main is a merge into main: Windows and the Validator pass
     # are planned there too (shared into_main rule).
     push = gp.plan({}, {"EVENT_NAME": "push", "PUSH_REF": "refs/heads/main"})
-    assert push == sorted(ALWAYS + ["analyze", "rco", "pytest_windows", "validator_pass"])
+    assert push == sorted(ALWAYS + ["analyze", "pytest_macos", "pytest_windows", "rco", "validator_pass"])
     # A v* tag (release.yml calls ci.yml) reruns both full suites before publish.
     tag = gp.plan({}, {"EVENT_NAME": "push", "PUSH_REF": "refs/tags/v0.8.22"})
     assert tag == sorted(ALWAYS + ["analyze", "rco", "pytest_full_no_sql", "pytest_full_sql"])
@@ -113,3 +114,18 @@ def test_no_workflow_publishes_ci_gate_from_the_jobs_api():
     for p in (ROOT / ".github" / "workflows").glob("*.yml"):
         text = "\n".join(ln for ln in p.read_text(encoding="utf-8").splitlines() if not ln.lstrip().startswith("#"))
         assert "ci_gate.py" not in text and "ci_gate_signal" not in text and "checks: write" not in text, p.name
+
+
+def test_macos_runs_the_no_sql_suite_only_into_main():
+    """pytest_macos: macOS on every merge into main, no SQL (no MySQL there)."""
+    job = _jobs()["pytest_macos"]
+    assert job["runs-on"] == "macos-latest"
+    assert "tools/ci-lock/ci-macos.txt" in str(job)
+    assert job["steps"][-1]["run"] == 'python -m pytest tests -m "not sql"'
+    assert "pytest_macos" not in gp.plan({}, PR)
+    assert "pytest_macos" in gp.plan({}, dict(PR, PR_BASE_REF="main"))
+
+
+def test_actionlint_runs_on_every_event():
+    assert "actionlint" in ALWAYS
+    assert "actionlint" in _jobs()["ci_gate"]["needs"]

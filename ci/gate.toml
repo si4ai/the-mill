@@ -5,12 +5,12 @@
 # pytest_sql and pytest_no_sql keep the required names on main and judge
 # select (and a proven reuse skip) themselves; reuse always runs.
 always = ["reuse", "build_pack", "check_pack", "hidden_code_report", "mill_cli_smoke",
-          "precheck", "pytest_sql", "pytest_no_sql"]
+          "precheck", "pytest_sql", "pytest_no_sql", "actionlint"]
 # path-selected: planned when ci/test_select.py sets the flag
 flagged = ["pytest_no_sql_run", "pytest_sql_run"]
-# every merge into main: the Validator pass and Windows (a fixed rule,
-# so a wrong select flag turns the gate red)
-into_main = ["validator_pass", "pytest_windows"]
+# every merge into main: the Validator pass, Windows and macOS (no-SQL
+# suite); a fixed rule, so a wrong select flag turns the gate red
+into_main = ["validator_pass", "pytest_windows", "pytest_macos"]
 event_jobs.pull_request = ["pr_text", "rco", "analyze"]
 event_jobs.merge_group = ["analyze"]
 event_jobs.push = ["analyze", "rco"]
