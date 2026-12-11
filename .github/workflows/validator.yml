@@ -32,7 +32,7 @@ jobs:
       contents: read
       pull-requests: read
       statuses: read
-    uses: si4ai/.github/.github/workflows/validator.yml@ba6be94ccf3d9e58debedc7e110ef497bdfba381
+    uses: si4ai/.github/.github/workflows/validator.yml@0fa63dbb0a0daf2b0df60035596dba0d8a097c22
 
   # Publishes the required check named ci_gate in one pass and exits.
   # Does not hold a runner while other jobs on this sha are still running.

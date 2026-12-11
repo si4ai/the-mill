@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Must equal every `uses: si4ai/.github/...@<sha>` pin and the CI checkout ref
 # (tests/install/test_github_workflows.py checks this).
-SHARED_PIN = "ba6be94ccf3d9e58debedc7e110ef497bdfba381"
+SHARED_PIN = "0fa63dbb0a0daf2b0df60035596dba0d8a097c22"
 
 
 def shared_tools() -> Path:
