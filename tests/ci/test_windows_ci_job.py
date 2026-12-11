@@ -10,7 +10,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from ci.ci_gate import MAIN_EXPECTED_JOBS  # noqa: E402  # import after sys.path insert
+from tests import shared_gate as gate_plan  # noqa: E402  # import after sys.path insert
 
 CI = ROOT / ".github" / "workflows" / "ci.yml"
 
@@ -19,7 +19,8 @@ def test_pytest_windows_job_shape():
     data = yaml.safe_load(CI.read_text(encoding="utf-8"))
     job = data["jobs"]["pytest_windows"]
     assert job["runs-on"] == "windows-latest"
-    assert job["if"] == "needs.select.outputs.pytest_windows == 'true'"
+    # planned by the shared into_main rule (ci/gate.toml), not by a select flag
+    assert job["if"] == "contains(fromJSON(needs.select.outputs.plan || '[]'), 'pytest_windows')"
     assert "continue-on-error" not in job
     assert job["timeout-minutes"] == 60
     assert job["defaults"]["run"]["shell"] == "bash"
@@ -39,9 +40,16 @@ def test_select_and_gate_wire_windows():
     assert "pytest_windows: ${{ steps.select.outputs.pytest_windows }}" in text
     assert "PR_BASE_REF:" in text
     assert "MQ_BASE_REF:" in text
-    assert "pytest_windows" in MAIN_EXPECTED_JOBS
     data = yaml.safe_load(text)
-    assert "pytest_windows" in data["jobs"]["ci_gate_signal"]["needs"]
+    assert "pytest_windows" in data["jobs"]["ci_gate"]["needs"]
+    # planned (so ci_gate needs it green) exactly when select says main-bound
+    # planned on every merge into main whatever select says, so a wrong flag is red
+    assert "pytest_windows" in gate_plan.plan({}, {"EVENT_NAME": "pull_request", "PR_BASE_REF": "main"})
+    assert "pytest_windows" in gate_plan.plan({}, {"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/main"})
+    assert "pytest_windows" not in gate_plan.plan({}, {"EVENT_NAME": "pull_request", "PR_BASE_REF": "release/0.8.21"})
+    # a push to main is a merge into main too (shared into_main rule)
+    assert "pytest_windows" in gate_plan.plan({}, {"EVENT_NAME": "push", "PUSH_REF": "refs/heads/main"})
+    assert "pytest_windows" not in gate_plan.plan({}, {"EVENT_NAME": "push", "PUSH_REF": "refs/heads/release/0.8.22"})
 
 
 def test_windows_workflow_has_no_forbidden_address():

@@ -33,6 +33,8 @@ def _workflows() -> list[Path]:
 def test_workflows_exist() -> None:
     names = {p.name for p in _workflows()}
     assert {"ci.yml", "release.yml", "codeql.yml"} <= names, names
+    # Card 1485: no signal workflow, no separate Validator or rco workflow.
+    assert not {"ci_gate.yml", "validator.yml", "rco.yml"} & names, names
 
 def test_actions_pinned_to_full_sha() -> None:
     bad = []
@@ -281,19 +283,18 @@ def _perm_block(text: str) -> dict[str, str]:
 
 def test_permissions_are_minimal() -> None:
     """Top level read-only (release: none); id-token: write only in publish_pypi."""
-    allowed_write = {("release.yml", "ci"): {"contents": "read", "actions": "read", "checks": "write", "pull-requests": "read"},
+    allowed_write = {("release.yml", "ci"): {"contents": "read", "actions": "read", "checks": "read",
+                                             "security-events": "write", "issues": "read",
+                                             "pull-requests": "read", "statuses": "read"},
                      ("ci.yml", "reuse"): {"contents": "read", "actions": "read", "checks": "read", "pull-requests": "read"},
+                     ("ci.yml", "ci_gate"): {"contents": "read", "actions": "read", "checks": "read", "pull-requests": "read"},
                      ("release.yml", "publish_pypi"): {"id-token": "write"},
+                     ("ci.yml", "analyze"): {"contents": "read", "security-events": "write"},
+                     ("ci.yml", "pr_text"): {"contents": "read", "issues": "read", "pull-requests": "read"},
+                     ("ci.yml", "validator_pass"): {"contents": "read", "pull-requests": "read", "statuses": "read"},
+                     ("ci.yml", "rco"): {"contents": "read", "pull-requests": "read"},
                      ("codeql.yml", "analyze"): {"contents": "read", "security-events": "write"},
-                     ("pr_text.yml", "pr_text"): {"contents": "read", "issues": "read", "pull-requests": "read"},
-                     ("validator.yml", "validator_pass"): {"contents": "read", "pull-requests": "read", "statuses": "read"},
-                     ("rco.yml", "rco"): {"contents": "read", "pull-requests": "read"},
-                     ("ci_gate.yml", "ci_gate"): {"contents": "read", "actions": "read", "checks": "write"},
-                     ("ci.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"},
-                     ("pr_text.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"},
-                     ("codeql.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"},
-                     ("rco.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"},
-                     ("validator.yml", "ci_gate_signal"): {"contents": "read", "actions": "read", "checks": "write"}}
+                     ("pr_text.yml", "pr_text"): {"contents": "read", "issues": "read", "pull-requests": "read"}}
     for p in _workflows():
         text = _code(p)
         top = _perm_block(text.split("\njobs:\n", 1)[0])
@@ -396,21 +397,19 @@ def test_reusable_caller_permissions_detect_a_shortfall() -> None:
         "permissions": {"contents": "read"},
         "jobs": {
             "build_pack": {"runs-on": "ubuntu-24.04"},
-            "ci_gate_signal": {
+            "analyze": {
                 "permissions": {
                     "contents": "read",
-                    "actions": "read",
-                    "checks": "write",
+                    "security-events": "write",
                 }
             },
         },
     }
     miss = _reusable_permission_shortfalls(caller, called, caller["jobs"]["ci"])
-    assert miss and any("ci_gate_signal" in line and "checks: write" in line for line in miss), miss
+    assert miss and any("analyze" in line and "security-events: write" in line for line in miss), miss
     caller["jobs"]["ci"]["permissions"] = {
         "contents": "read",
-        "actions": "read",
-        "checks": "write",
+        "security-events": "write",
     }
     assert _reusable_permission_shortfalls(caller, called, caller["jobs"]["ci"]) == []
 
@@ -450,15 +449,18 @@ def test_pr_text_scans_every_posted_text_read_only() -> None:
     """F94: PR and issue title, body and comments are scanned when posted and daily."""
     text = (WF / "pr_text.yml").read_text(encoding="utf-8")
     on = _on(text)
-    assert "pull_request:\n    types: [opened, edited, synchronize, reopened]" in on, on
+    assert "pull_request" not in on, on
+    ci_on = _on((WF / "ci.yml").read_text(encoding="utf-8"))
+    assert "pull_request:\n    # edited:" in ci_on and "types: [opened, edited, synchronize, reopened]" in ci_on, ci_on
     for ev in ("issues:", "issue_comment:", "schedule:", "workflow_dispatch:"):
-        assert f"\n  {ev}" in on, ev
+        assert f"\n  {ev}" in "\n" + on, ev
     code = _code(WF / "pr_text.yml")
     assert "secrets." not in code
     assert "write" not in _job(code, "pr_text")
     assert re.search(r"github\.event\.[\w.]*(title|body)", code) is None
     # Card 1336: the event and sweep jobs live in si4ai/.github at the pin.
     assert f"uses: si4ai/.github/.github/workflows/pr_text.yml@{SHARED_PIN}" in _job(code, "pr_text")
+    assert f"uses: si4ai/.github/.github/workflows/pr_text.yml@{SHARED_PIN}" in _job(_code(WF / "ci.yml"), "pr_text")
     assert "pip" not in code
 
 def test_pr_text_never_runs_on_a_review_event() -> None:
@@ -475,10 +477,10 @@ def _on_block(text: str) -> str:
     return text.split("\non:\n", 1)[1].split("\n\n", 1)[0]
 
 def test_required_workflows_run_in_the_merge_queue() -> None:
-    """#810 (F109): ci and codeql hold the required checks on main, so both
-    must run on merge_group or a merge queue waits on them forever."""
-    for name in ("ci.yml", "codeql.yml"):
-        assert re.search(r"^  merge_group:", _on_block(_code(WF / name)), re.M), name
+    """#810 (F109): ci holds the required checks on main (analyze runs in it
+    since card 1485), so it must run on merge_group or a merge queue waits on
+    them forever."""
+    assert re.search(r"^  merge_group:", _on_block(_code(WF / "ci.yml")), re.M)
 
 def test_check_pack_scans_the_queued_squash_message() -> None:
     """#810 (F109): in the merge queue HEAD is the squash commit GitHub will
@@ -499,26 +501,28 @@ def test_check_pack_scans_every_commit_on_pull_request() -> None:
     )
     assert m, "check_pack job lacks the pull_request --commits origin/main..HEAD step"
 
-def test_validator_pass_runs_in_the_queue_outside_ci() -> None:
-    """#810 (F110): validator_pass runs on merge_group and pull_request, in its
-    own workflow, not in ci.yml."""
-    code = _code(WF / "validator.yml")
+def test_validator_pass_runs_in_the_queue_as_a_ci_job() -> None:
+    """#810 (F110), card 1485: validator_pass is a job in ci.yml, which runs on
+    merge_group and pull_request, so ci_gate waits on it."""
+    code = _code(WF / "ci.yml")
     on = _on_block(code)
     assert re.search(r"^  merge_group:", on, re.M) and re.search(r"^  pull_request:", on, re.M), on
     assert f"uses: si4ai/.github/.github/workflows/validator.yml@{SHARED_PIN}" in _job(code, "validator_pass")
-    assert "secrets." not in code and "pip" not in code
-    assert "validator_pass" not in _code(WF / "ci.yml")
+    assert "secrets." not in _job(code, "validator_pass")
+    assert not (WF / "validator.yml").exists()
 
-def test_validator_pass_skips_unless_the_base_is_main() -> None:
-    """Card PRs onto a release branch have no Validator Pass. The job still
-    triggers on pull_request and merge_group so the main queue keeps the
-    check, but a job-level if skips it unless the base is main, so ci_gate
-    does not fail the release queue."""
-    job = _job(_code(WF / "validator.yml"), "validator_pass")
-    assert "github.base_ref == 'main'" in job
-    assert "github.event.merge_group.base_ref == 'refs/heads/main'" in job
-    assert "github.event_name == 'pull_request'" in job
-    assert "github.event_name == 'merge_group'" in job
+def test_validator_pass_is_planned_only_when_the_base_is_main() -> None:
+    """Card PRs onto a release branch have no Validator Pass. The job runs on
+    pull_request and merge_group, but the plan leaves it out unless the base is
+    main, so ci_gate does not fail the release queue."""
+    job = _job(_code(WF / "ci.yml"), "validator_pass")
+    assert "contains(fromJSON(needs.select.outputs.plan || '[]'), 'validator_pass')" in job
+    from tests import shared_gate as gp
+    pr = {"EVENT_NAME": "pull_request", "PR_BASE_REF": "release/0.8.21", "PR_HEAD_REF": "card/x"}
+    assert "validator_pass" not in gp.plan({}, pr)
+    assert "validator_pass" in gp.plan({}, dict(pr, PR_BASE_REF="main"))
+    assert "validator_pass" not in gp.plan({}, {"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/release/0.8.21"})
+    assert "validator_pass" in gp.plan({}, {"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/main"})
 
 
 def test_precheck_diff_base_is_the_pr_or_queue_target() -> None:
