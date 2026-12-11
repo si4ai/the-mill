@@ -2,6 +2,7 @@
 """Local unix socket. One transport for Linux, macOS, and WSL."""
 from __future__ import annotations
 
+import hashlib
 import os
 import socket
 import threading
@@ -9,8 +10,20 @@ from pathlib import Path
 from typing import Any, Callable
 
 
+# macOS holds 104 bytes in a unix socket path (Linux 108), the NUL included.
+UNIX_PATH_LIMIT = 104
+
+
 def socket_path(directory: Path, desk: str) -> Path:
-    return directory / f"{desk}.tw.sock"
+    """<directory>/<desk>.tw.sock, or when that is too long for a unix socket, a private runtime-folder
+    path named by a hash of it. The link and the client both call this, so they agree on the fallback."""
+    path = directory / f"{desk}.tw.sock"
+    if len(os.fsencode(str(path))) < UNIX_PATH_LIMIT:
+        return path
+    from agent_coord.client.seat.sock import runtime_dir
+
+    tag = hashlib.sha256(os.fsencode(str(path))).hexdigest()[:16]
+    return runtime_dir() / f"{tag}.tw.sock"
 
 
 def bind_private(path: Path, backlog: int = 64) -> socket.socket:
