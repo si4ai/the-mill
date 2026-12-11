@@ -28,7 +28,6 @@ Eight files live under `.github/workflows/`:
 | `validator.yml` | pull request (opened, synchronize, reopened), merge queue | `validator_pass` (calls si4ai/.github `validator.yml`): `validator_pass / validator_pass` |
 | `pr_text.yml` | pull request (opened, edited, synchronize, reopened), issue opened or edited, issue comment, daily (06:17 UTC), manual run | `pr_text` (calls si4ai/.github `pr_text.yml`): `pr_text / event`, `pr_text / sweep` |
 | `release.yml` | push of a `v*` tag, manual run (dry run) | `ci` (calls `ci.yml`), `verify`, `publish_pypi` |
-| `copilot-setup-steps.yml` | push or pull request that changes this file, manual run | `copilot-setup-steps` |
 | `rco.yml` | pull request, push to `main` | `rco` (report only) |
 
 Rules every workflow keeps, and why:
@@ -395,15 +394,6 @@ when a contract change is intended. Bot desks read the artifact
 
 Why: contract changes, drift and cross-PR overlap show up on every PR as
 hints, and the metrics measure whether rco saves an agent tokens.
-
-### `copilot-setup-steps.yml`
-
-The environment the Copilot coding agent starts in when a card is
-assigned to it as an issue. It installs Node, the wall validators, the
-locked test tools and a pinned released mill, then joins the office as
-`github-pilot` when the seat secret is set. It keeps the repo hooks off,
-because the agent's first commit is generated text the name-token rule
-refuses. CI `check_pack` stays the gate.
 
 ## The name-token check
 
