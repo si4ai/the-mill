@@ -76,7 +76,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 92291b00d9532fd0103084151b1715ae77e0f0ca
+          ref: 15c4e4625a5f407dcf45c9a2ed8cfde9e7a35498
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -109,7 +109,7 @@ jobs:
       keys: ${{ steps.reuse.outputs.keys }}
     steps:
       - id: reuse
-        uses: si4ai/.github/.github/actions/reuse-pass@92291b00d9532fd0103084151b1715ae77e0f0ca
+        uses: si4ai/.github/.github/actions/reuse-pass@15c4e4625a5f407dcf45c9a2ed8cfde9e7a35498
         with:
           jobs: pytest_no_sql_run pytest_sql_run
           python-version: ${{ env.PYTHON_VERSION }}
@@ -245,7 +245,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 92291b00d9532fd0103084151b1715ae77e0f0ca
+          ref: 15c4e4625a5f407dcf45c9a2ed8cfde9e7a35498
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -345,7 +345,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 92291b00d9532fd0103084151b1715ae77e0f0ca
+          ref: 15c4e4625a5f407dcf45c9a2ed8cfde9e7a35498
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -358,7 +358,7 @@ jobs:
       # Card 1520: this job's fingerprint, kept in a step name the jobs API
       # shows, so a later run can prove it is the same run.
       - id: reuse_key
-        uses: si4ai/.github/.github/actions/reuse-key@92291b00d9532fd0103084151b1715ae77e0f0ca
+        uses: si4ai/.github/.github/actions/reuse-key@15c4e4625a5f407dcf45c9a2ed8cfde9e7a35498
         with:
           job: pytest_no_sql_run
       - name: ${{ steps.reuse_key.outputs.key }}
@@ -437,7 +437,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 92291b00d9532fd0103084151b1715ae77e0f0ca
+          ref: 15c4e4625a5f407dcf45c9a2ed8cfde9e7a35498
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -450,7 +450,7 @@ jobs:
       # Card 1520: this job's fingerprint, kept in a step name the jobs API
       # shows, so a later run can prove it is the same run.
       - id: reuse_key
-        uses: si4ai/.github/.github/actions/reuse-key@92291b00d9532fd0103084151b1715ae77e0f0ca
+        uses: si4ai/.github/.github/actions/reuse-key@15c4e4625a5f407dcf45c9a2ed8cfde9e7a35498
         with:
           job: pytest_sql_run
       - name: ${{ steps.reuse_key.outputs.key }}
@@ -558,7 +558,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 92291b00d9532fd0103084151b1715ae77e0f0ca
+          ref: 15c4e4625a5f407dcf45c9a2ed8cfde9e7a35498
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -620,7 +620,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 92291b00d9532fd0103084151b1715ae77e0f0ca
+          ref: 15c4e4625a5f407dcf45c9a2ed8cfde9e7a35498
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -684,7 +684,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 92291b00d9532fd0103084151b1715ae77e0f0ca
+          ref: 15c4e4625a5f407dcf45c9a2ed8cfde9e7a35498
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -766,7 +766,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 92291b00d9532fd0103084151b1715ae77e0f0ca
+          ref: 15c4e4625a5f407dcf45c9a2ed8cfde9e7a35498
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -868,7 +868,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 92291b00d9532fd0103084151b1715ae77e0f0ca
+          ref: 15c4e4625a5f407dcf45c9a2ed8cfde9e7a35498
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -915,7 +915,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 92291b00d9532fd0103084151b1715ae77e0f0ca
+          ref: 15c4e4625a5f407dcf45c9a2ed8cfde9e7a35498
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -990,7 +990,7 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: si4ai/.github/.github/workflows/pr_text.yml@92291b00d9532fd0103084151b1715ae77e0f0ca
+    uses: si4ai/.github/.github/workflows/pr_text.yml@15c4e4625a5f407dcf45c9a2ed8cfde9e7a35498
 
   # CodeQL code scanning (free on public repos): Python sources and the
   # workflow files themselves. Card 1336: the job lives in the shared
@@ -1005,7 +1005,7 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: si4ai/.github/.github/workflows/codeql.yml@92291b00d9532fd0103084151b1715ae77e0f0ca
+    uses: si4ai/.github/.github/workflows/codeql.yml@15c4e4625a5f407dcf45c9a2ed8cfde9e7a35498
     with:
       languages: '["python", "actions"]'
       config-file: ./.github/codeql/codeql-config.yml
@@ -1024,7 +1024,7 @@ jobs:
       contents: read
       pull-requests: read
       statuses: read
-    uses: si4ai/.github/.github/workflows/validator.yml@92291b00d9532fd0103084151b1715ae77e0f0ca
+    uses: si4ai/.github/.github/workflows/validator.yml@15c4e4625a5f407dcf45c9a2ed8cfde9e7a35498
 
   # rco report job (card 1228): contract diff, selected tests, merge-check
   # of other open PRs, and token-efficiency metrics on every pull
@@ -1208,7 +1208,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 92291b00d9532fd0103084151b1715ae77e0f0ca
+          ref: 15c4e4625a5f407dcf45c9a2ed8cfde9e7a35498
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
