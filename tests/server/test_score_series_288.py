@@ -211,7 +211,7 @@ def test_handler_reads_one_score(rec) -> None:
 
 def test_handler_unknown_score_says_how_to_record(rec) -> None:
     rpc, _ = rec
-    with pytest.raises(CoordError, match=r"no score nope on unit; use mill score unit nope"):
+    with pytest.raises(CoordError, match=r"no score nope on unit; list its scores with mill score unit$"):
         rpc._h_score(_Book(), {"name": "nope"}, "unit", "d1")
 
 
