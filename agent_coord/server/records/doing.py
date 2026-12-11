@@ -756,7 +756,8 @@ def history_fields(cn, ids: list[int]) -> dict[int, dict[str, Any]]:
     return out
 
 
-# Card 1502: tw time per command word. The word is the start hop's cmd (card 1303); the time is tw's own clock,
+# Card 1502: tw time per command word. The word is the start hop's cmd (card 1303), else the end record's
+# command (card 1523: runs from before the start carried it still score); the time is tw's own clock,
 # the first terminal hop's ts_ms minus the start's. A run with no stamp on either side counts in neither column.
 SCORE_VALUE_MAX = 64  # mill_score_upsert p_value is VARCHAR(64)
 
@@ -767,8 +768,10 @@ def command_rollup(cn, desk_id: int | None = None, card: int | None = None, days
 
     desk_id keeps one desk; card keeps the runs started with that card. Read-only.
     """
+    from agent_coord.server.records.doing_errors import CMD_SQL
+
     where = ["s.activity_type = 'doing'", "s.to_state = 'active'", "s.reason = 'tw_start'",
-             "JSON_TYPE(JSON_EXTRACT(s.meta, '$.cmd')) = 'STRING'",
+             CMD_SQL + " IS NOT NULL",
              "JSON_TYPE(JSON_EXTRACT(s.meta, '$.ts_ms')) IN ('INTEGER', 'UNSIGNED INTEGER')",
              "JSON_TYPE(JSON_EXTRACT(e.meta, '$.ts_ms')) IN ('INTEGER', 'UNSIGNED INTEGER')",
              "s.at >= UTC_TIMESTAMP(6) - INTERVAL %s DAY"]
@@ -783,7 +786,7 @@ def command_rollup(cn, desk_id: int | None = None, card: int | None = None, days
     cur = cn.cursor(dictionary=True)
     try:
         cur.execute(
-            "SELECT JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.cmd')) AS command, COUNT(*) AS runs,"
+            "SELECT " + CMD_SQL + " AS command, COUNT(*) AS runs,"
             " SUM(GREATEST(0, CAST(JSON_EXTRACT(e.meta, '$.ts_ms') AS SIGNED)"
             "  - CAST(JSON_EXTRACT(s.meta, '$.ts_ms') AS SIGNED))) AS ms"
             " FROM transition s JOIN transition e ON e.activity_type = 'doing' AND e.activity_id = s.activity_id"

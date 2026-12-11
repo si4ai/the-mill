@@ -76,10 +76,10 @@ def test_kind_of(reason, code, cause, want):
 T0 = datetime(2026, 11, 24, 12, 0, 0)
 
 
-def _run(i, start_s, end_s, reason, ec=None, cause=None, cmd=None):
+def _run(i, start_s, end_s, reason, ec=None, cause=None, cmd=None, card=None):
     start = T0 + timedelta(seconds=start_s)
     return {"id": i, "start_at": start, "end_at": None if end_s is None else T0 + timedelta(seconds=end_s),
-            "end_reason": reason, "ec": ec, "cause": cause, "cmd": cmd}
+            "end_reason": reason, "ec": ec, "cause": cause, "cmd": cmd, "card": card}
 
 
 def _fake_rows(monkeypatch, runs):
@@ -148,26 +148,43 @@ def test_last_n_caps_at_100_and_items_at_5(monkeypatch):
     assert last["span_s"] == 3600 - 30 * 20
 
 
-def test_exit_count_matches_kind_and_cmd(monkeypatch):
+def test_exit_count_matches_kind_and_cmd_on_the_card(monkeypatch):
     _fake_rows(monkeypatch, [
-        _run(1, 0, 5, "tw_failed", 4, cmd="pytest"),
-        _run(2, 10, 15, "tw_failed", 4, cmd="gh pr"),
-        _run(3, 20, 25, "tw_failed", 128, cmd="pytest"),
-        _run(4, 30, 35, "tw_finished", 0, cmd="pytest"),
-        _run(5, 40, 45, "tw_failed", 4, cmd="pytest"),
+        _run(1, 0, 5, "tw_failed", 4, cmd="pytest", card=9),
+        _run(2, 10, 15, "tw_failed", 4, cmd="gh pr", card=9),
+        _run(3, 20, 25, "tw_failed", 128, cmd="pytest", card=9),
+        _run(4, 30, 35, "tw_finished", 0, cmd="pytest", card=9),
+        _run(5, 40, 45, "tw_failed", 4, cmd="pytest", card=9),
     ])
     got = de.exit_count(None, 1, 5)
-    assert (got["kind"], got["cmd"], got["count"], got["n"], got["span_s"]) == ("usage", "pytest", 2, 5, 3600)
+    assert (got["kind"], got["cmd"], got["card"], got["count"], got["n"], got["span_s"]) == (
+        "usage", "pytest", 9, 2, 5, 3600)
     assert de.exit_count(None, 1, 4) is None          # a clean exit carries nothing
     assert de.exit_count(None, 1, 99) is None         # not in the last N
 
 
-def test_exit_count_without_cmd_counts_the_kind(monkeypatch):
-    _fake_rows(monkeypatch, [_run(1, 0, 5, "tw_failed", 4, cmd="pytest"), _run(2, 10, 15, "tw_failed", 4)])
+def test_exit_count_does_not_carry_over_from_another_card(monkeypatch):
+    _fake_rows(monkeypatch, [
+        _run(1, 0, 5, "tw_failed", 4, cmd="pytest", card=8),
+        _run(2, 10, 15, "tw_failed", 4, cmd="pytest", card=8),
+        _run(3, 20, 25, "tw_failed", 4, cmd="pytest", card=9),
+        _run(4, 30, 35, "tw_finished", 0, cmd="git", card=9),
+    ])
+    got = de.exit_count(None, 1, 3)
+    assert (got["card"], got["count"], got["n"]) == (9, 1, 2)   # the two failures on card 8 are not this run's
+
+
+def test_exit_count_for_a_run_with_no_card_is_none(monkeypatch):
+    _fake_rows(monkeypatch, [_run(1, 0, 5, "tw_failed", 4, cmd="pytest"), _run(2, 10, 15, "tw_failed", 4, cmd="pytest")])
+    assert de.exit_count(None, 1, 2) is None
+
+
+def test_exit_count_without_cmd_counts_the_kind_on_the_card(monkeypatch):
+    _fake_rows(monkeypatch, [_run(1, 0, 5, "tw_failed", 4, cmd="pytest", card=3), _run(2, 10, 15, "tw_failed", 4, card=3)])
     got = de.exit_count(None, 1, 2)
     assert (got["cmd"], got["count"], got["n"]) == (None, 2, 2)
 
 
 def test_exit_count_skips_a_run_left_open(monkeypatch):
-    _fake_rows(monkeypatch, [_run(1, 0, 5, "tw_failed", None, "reconcile")])
+    _fake_rows(monkeypatch, [_run(1, 0, 5, "tw_failed", None, "reconcile", card=3)])
     assert de.exit_count(None, 1, 1) is None

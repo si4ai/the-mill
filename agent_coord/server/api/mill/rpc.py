@@ -4572,7 +4572,7 @@ def _h_tw_event(c: Book, body: dict[str, Any], project: str, owner: str | None) 
     # tw's hop queue. The dropped key names go in meta "dropped" so the loss stays visible.
     dropped = []
     # Card 1303: the command word rides the start only (no argument, path or value); same drop rule.
-    cmd = clean.get("cmd")
+    cmd = clean.get("cmd_word", clean.get("cmd"))  # card 1523: cmd_word on the wire; cmd for a direct caller
     if cmd is not None and kind == "start":
         from agent_coord.server.records import doing_errors
 
