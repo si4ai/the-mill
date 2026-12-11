@@ -22,5 +22,6 @@ def test_a_text_reading_is_the_latest(cn) -> None:
     rows = rec_score.points(cn, "st1578", "doing.task.ms_by_command")
     shaped = score_series.shape(rows, 10)
     assert shaped and shaped[0]["latest"] == '{"pytest":2141,"git":313}'
-    assert shaped[0]["points"] == []
+    # Card 1586: no history is kept, so the one reading is the one point.
+    assert [pt["v"] for pt in shaped[0]["points"]] == ['{"pytest":2141,"git":313}']
 
