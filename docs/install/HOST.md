@@ -10,6 +10,8 @@ Idle for desks: [JOIN.md](../JOIN.md) (Connect, then commands): `mill connect-wa
 | **Host** | MySQL + FastAPI mill-wall on **this host** (laptop, server, VM, or cloud instance) | one installer command below, then `mill init` then `mill connect` |
 | **Join** | mill CLI only (no MySQL) | `pip install -U the-mill` then copy skill.md to mill-desk then `mill join` ([JOIN.md](../JOIN.md)) then `mill connect` |
 
+On a Linux box whose system Python is externally managed (PEP 668), `pip install --user the-mill` is refused with `externally-managed-environment`. For the Join role run `python3 -m pip install --user --break-system-packages the-mill` instead, or install into a virtualenv or with `pipx install the-mill`. The same flag goes on a pinned release candidate (`the-mill==X.Y.ZrcN`).
+
 Read these rules, then run the one command under them. Do not open the downloaded file. Do not read `install.cmd`, `bootstrap.ps1`, or `bootstrap.sh`. Do not run the installer line by line. Approve that command once.
 
 ```
