@@ -351,6 +351,18 @@ def _refusal(got: Any) -> str:
     return text if text.startswith(OFFICE_REFUSAL_PREFIX) else ""
 
 
+def _post(call, item: dict[str, Any]) -> Any:
+    """One hop through call. A sender that raises the office's own refusal (mill_http_call does) answers as
+    the reply dict the link's own sender returns, so it counts as a refusal and not as a transport error."""
+    try:
+        return call(_post_body(item))
+    except Exception as exc:
+        text = " ".join(str(exc).split())
+        if text.startswith(OFFICE_REFUSAL_PREFIX):
+            return {"ok": False, "error": text}
+        raise
+
+
 def _settle_refusal(box: Outbox, item: dict[str, Any], got: Any, note) -> bool:
     """True when the refused row was quarantined, so the caller may go on to the next row."""
     why = _refusal(got)
@@ -380,7 +392,7 @@ def send_pending(box: Outbox, call, note=None) -> str:
         if item is None:
             return "cap" if skipped else "empty"
         try:
-            got = call(_post_body(item))
+            got = _post(call, item)
         except Exception as exc:
             box.last_error = " ".join(str(exc).split())[:300] or type(exc).__name__
             return "down"
@@ -411,7 +423,7 @@ def post_through(box: Outbox, call, row_id: int, note=None) -> tuple[str, Any]:
         if item is None:
             return ("cap" if skipped else "empty"), None
         try:
-            got = call(_post_body(item))
+            got = _post(call, item)
         except Exception as exc:
             box.last_error = " ".join(str(exc).split())[:300] or type(exc).__name__
             return "down", None
