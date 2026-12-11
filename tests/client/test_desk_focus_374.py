@@ -222,7 +222,7 @@ def test_block_reads_focus_cards_on_any_roster_of_the_desk():
     wall = Wall([_fx(i) for i in (41, 42, 43, 44, 45, 46)], [(43, 0), (41, 5), (46, 10), (42, 15), (44, 20), (45, 25)])
     block = focus.connect_block(wall, "desk-a")
     assert [c["id"] for c in block["cards"]] == [43, 41, 46, 42, 44]
-    assert block["cards"][0] == {"id": 43, "project_id": "fx-r9", "need_id": "need-43", "status": "open",
+    assert block["cards"][0] == {"id": 43, "roster": "fx-r9", "need_id": "need-43", "status": "open",
                                  "volunteer": "", "rank": 0}
     assert wall.commands == ["member", "todo", "trail"]
 
