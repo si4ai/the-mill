@@ -447,8 +447,11 @@ BEGIN
      ORDER BY s.updated DESC
      LIMIT 1;
     SELECT s.id, s.kpi,
-           (SELECT CAST(sp.value AS CHAR) FROM score_point sp WHERE sp.score_id = s.id
-             ORDER BY sp.created DESC, sp.id DESC LIMIT 1) AS latest,
+           -- card 1578: a text-valued score (doing.task.last_run, ms_by_command) has no points;
+           -- its upserted reading is the latest.
+           COALESCE((SELECT CAST(sp.value AS CHAR) FROM score_point sp WHERE sp.score_id = s.id
+             ORDER BY sp.created DESC, sp.id DESC LIMIT 1),
+             NULLIF(JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.reading')), '')) AS latest,
            JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.target')) AS target,
            JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.better')) AS better,
            JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.unit')) AS unit,
@@ -467,8 +470,11 @@ BEGIN
      ORDER BY p.created DESC, p.id DESC;
   ELSE
     SELECT s.id, s.kpi,
-           (SELECT CAST(sp.value AS CHAR) FROM score_point sp WHERE sp.score_id = s.id
-             ORDER BY sp.created DESC, sp.id DESC LIMIT 1) AS latest,
+           -- card 1578: a text-valued score (doing.task.last_run, ms_by_command) has no points;
+           -- its upserted reading is the latest.
+           COALESCE((SELECT CAST(sp.value AS CHAR) FROM score_point sp WHERE sp.score_id = s.id
+             ORDER BY sp.created DESC, sp.id DESC LIMIT 1),
+             NULLIF(JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.reading')), '')) AS latest,
            JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.target')) AS target,
            JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.better')) AS better,
            JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.unit')) AS unit,
