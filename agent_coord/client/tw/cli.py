@@ -82,8 +82,17 @@ def _sitting() -> str:
 
 
 def _recipe() -> None:
+    """Why tw found no connect: the connect's own exit or busy note when it left one, else the recipe."""
+    from agent_coord.client.seat.status import look
     from agent_coord.client.session_errors import tw_bridge_hint
 
+    try:
+        state = look()
+    except (OSError, ValueError):
+        state = None
+    if state is not None and state.kind in ("dead", "fail", "busy") and state.detail:
+        print("tw: runs nothing: %s" % state.detail, file=sys.stderr)
+        return
     print(tw_bridge_hint(), file=sys.stderr)
 
 

@@ -1,0 +1,74 @@
+# -*- coding: utf-8 -*-
+"""Card 1514: tw passes a command's last bytes through; a missing pytest totals line is pytest's own -qq."""
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from agent_coord.client.tw.cli import main
+from agent_coord.client.tw.link import serve
+
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="unix socket transport")
+
+
+def _home(monkeypatch, tmp_path):
+    monkeypatch.setattr("agent_coord.config.mill_home", lambda: tmp_path)
+    monkeypatch.setattr("agent_coord.client.offices.desk_local_file", lambda *a, **k: None)
+    monkeypatch.setattr("agent_coord.client.http.mill_http_call", lambda body: {"ok": True})
+
+
+def _under_tw(monkeypatch, tmp_path, desk, argv):
+    _home(monkeypatch, tmp_path)
+    monkeypatch.setattr("agent_coord.client.tokens.resolve_desk_owner", lambda *_a, **_k: desk)
+    link = serve(desk)
+    try:
+        return main(argv)
+    finally:
+        link.close()
+
+
+def test_a_big_burst_then_an_unterminated_last_line_arrives_whole(tmp_path, monkeypatch, capsysbinary) -> None:
+    child = (
+        "import sys\n"
+        "sys.stdout.write(('x' * 79 + '\\n') * 1500)\n"
+        "sys.stderr.write('err tail')\n"
+        "sys.stdout.write('last line, no newline')\n"
+    )
+    code = _under_tw(monkeypatch, tmp_path, "tw-last", [sys.executable, "-c", child])
+    got = capsysbinary.readouterr()
+    assert code == 0
+    assert got.out == (b"x" * 79 + b"\n") * 1500 + b"last line, no newline"
+    # Card 1502: tw ends the unterminated stderr line, then prints its one record line.
+    assert got.err.split(b"tw-record ")[0].endswith(b"err tail\n")
+
+
+def _tiny_suite(tmp_path: Path) -> Path:
+    suite = tmp_path / "suite"
+    suite.mkdir()
+    (suite / "test_tiny.py").write_text("def test_a():\n    pass\n\n\ndef test_b():\n    assert 0\n", encoding="utf-8")
+    (suite / "pytest.ini").write_text("[pytest]\naddopts = -q\n", encoding="utf-8")
+    return suite
+
+
+def _last_stdout_line(text: str) -> str:
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    return re.sub(r"in \d+\.\d+s", "in Ns", lines[-1]) if lines else ""
+
+
+@pytest.mark.parametrize("extra, has_totals", [([], True), (["-q"], False)])
+def test_tw_shows_the_same_last_line_as_pytest_run_directly(tmp_path, monkeypatch, capsysbinary, extra, has_totals) -> None:
+    suite = _tiny_suite(tmp_path)
+    argv = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", *extra, "test_tiny.py"]
+    monkeypatch.chdir(suite)
+    direct = subprocess.run(argv, capture_output=True, text=True, cwd=str(suite), timeout=120)
+    code = _under_tw(monkeypatch, tmp_path, "tw-pytest", argv)
+    got = capsysbinary.readouterr().out.decode("utf-8", "replace")
+    assert code == direct.returncode == 1
+    assert _last_stdout_line(got) == _last_stdout_line(direct.stdout)
+    # addopts -q plus an explicit -q is -qq: pytest leaves out the totals, with or without tw.
+    assert ("1 failed, 1 passed" in _last_stdout_line(got)) is has_totals

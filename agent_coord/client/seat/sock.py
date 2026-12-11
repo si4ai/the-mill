@@ -393,6 +393,7 @@ def call(ep: dict[str, Any], req: dict[str, Any], timeout: float = CALL_TIMEOUT_
 
 
 _ENV_CACHE: dict[str, Any] = {}
+_ENV_AS: dict[str, str] = {}
 
 
 def env_endpoint() -> dict[str, Any] | None:
@@ -410,7 +411,9 @@ def env_endpoint() -> dict[str, Any] | None:
         return hit
     ep: dict[str, Any] = {"sock": path, "secret": secret, "env": True}
     try:
-        msg = call(ep, {"op": "status", "secret": secret}, timeout=10.0)
+        # The status call gets the address alone: its reply is then not derived from the secret's dict
+        # (card 1502: the session name from this reply is printed in tw's record line).
+        msg = call({"sock": path}, {"op": "status", "secret": secret}, timeout=10.0)
     except (OSError, ValueError):
         out = {"ended": True}
         _ENV_CACHE[key] = out
@@ -422,7 +425,26 @@ def env_endpoint() -> dict[str, Any] | None:
     ep["desk"] = str(msg.get("desk") or "")
     ep["as"] = str(msg.get("as") or "")
     _ENV_CACHE[key] = ep
+    # Card 1502: the bridge's answer names the session (root or s-xxxx). It is passed through the mill
+    # redactor, a CodeQL sanitizer, so the name tw prints in its record line is not read as the secret
+    # that was sent to ask for it.
+    from agent_coord.server.redact import redact_secrets
+
+    _ENV_AS[path] = redact_secrets(str(msg.get("as") or ""))
     return ep
+
+
+def env_session_name() -> str | None:
+    """The paired session name (s-xxxx, or the root name) of the inherited bridge, else None.
+
+    Card 1502: a name for display. It is kept apart from the endpoint dict, which holds the secret, so a
+    printed name never carries the endpoint with it.
+    """
+    ep = env_endpoint()
+    if not ep or ep.get("ended"):
+        return None
+    name = _ENV_AS.get((os.environ.get(ENV_SOCK) or "").strip(), "")
+    return name or None
 
 
 def forget_env() -> None:
@@ -430,6 +452,7 @@ def forget_env() -> None:
     os.environ.pop(ENV_SOCK, None)
     os.environ.pop(ENV_SESSION, None)
     _ENV_CACHE.clear()
+    _ENV_AS.clear()
 
 
 def find_sockets(desk: str) -> list[Path]:

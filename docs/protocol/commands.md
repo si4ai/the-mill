@@ -427,7 +427,7 @@ The object is `ok` false, then:
 
 | field | what |
 |---|---|
-| `code` | `refused`, `tw_refused`, `transport`, `busy`, or `internal`. One registry. An uncaught error is `internal`. |
+| `code` | `refused`, `tw_refused`, `transport`, `connect_exited`, `busy`, or `internal`. One registry. An uncaught error is `internal`. |
 | `refusal` | The office refusal text when `code` is `refused`. The same taint filter as the other fields, cut at 200 characters. `truncated` and `original_length` mark the cut. An internal error does not copy the server exception here. |
 | `class` | `refusal`, `transport`, `busy`, or `internal`. `transport` and `busy` are retryable. |
 | `applied` | false when nothing changed for sure (refused, transport, busy, or a connect the command does not share). Omitted when a commit may have happened (`internal`). |
@@ -443,7 +443,7 @@ The object is `ok` false, then:
 | `label_warnings` | Present when the server sent any. |
 | `truncated` | true when a field was cut, with `original_length` of the longest cut. |
 
-stderr is `code id` with no color. A command that does not share the connect is `tw_refused`. A dropped connect is `transport`. Neither carries `sync` or a server `mill`.
+stderr is `code id` with no color. A command that does not share the connect is `tw_refused`. A dropped connect is `transport`. A connect in this shell that exited before its session (an unknown office, websockets missing) is `connect_exited`, class `transport`, with its reason in `refusal`. Neither carries `sync` or a server `mill`.
 
 Stdout and stderr never carry a secret, a home path, a host, an address, an email, a pipe name, a process id, a file path, or the raw argument values. The server log line for the failure is `failed rpc` with the id, the command, and the exception class. The exception text stays off that line.
 

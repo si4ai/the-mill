@@ -219,6 +219,24 @@ def _rpc_bridge_files() -> list[Path]:
     return found
 
 
+def own_bridge(pid: int | None = None) -> dict[str, Any] | None:
+    """The live bridge file this process itself published (its pid), or None.
+
+    Card 1508: a connect knows its own bridge without asking who launched it. bridge_for_parent
+    matches the launcher's pid, which is stale once the launching shell exits (the connect is
+    reparented) and ambiguous when several connects share one launcher.
+    """
+    me = int(os.getpid() if pid is None else pid)
+    for path in _rpc_bridge_files():
+        peeked = _peek_json(path)
+        if not isinstance(peeked, dict) or int(peeked.get("pid") or 0) != me:
+            continue
+        row = _load_rpc_bridge(path)
+        if row:
+            return row
+    return None
+
+
 def bridge_for_parent(parent_pid: int | None = None) -> dict[str, Any] | None:
     """The one live bridge launched by this parent. None if not exactly one.
 
@@ -1576,10 +1594,19 @@ def run_ws_loop(
     try:
         import websockets
     except ImportError:
-        print(
-            "connect: websockets not installed; backchannel off (wake catch-up still works)",
-            flush=True,
-        )
+        # Every desk command and tw ride this socket; a connect without it is no
+        # connect. Fail loudly and nonzero, and leave the reason for sibling commands.
+        from agent_coord.client.session_errors import CONNECT_NO_WEBSOCKETS
+
+        print(_json_line({"ok": False, "error": CONNECT_NO_WEBSOCKETS, "desk": desk}), flush=True)
+        try:
+            write_connect_fail(desk, CONNECT_NO_WEBSOCKETS)
+        except (OSError, ValueError):
+            pass
+        if outcome is not None:
+            outcome["exit"] = 1
+            outcome["error"] = CONNECT_NO_WEBSOCKETS
+        stop.set()
         return
     import asyncio
 

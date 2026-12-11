@@ -19,6 +19,17 @@ def _git_bash_dir() -> str | None:
     return None
 
 
+# Card 1511: tests run under tw or `mill connect -- CMD` inherit the live desk's
+# session variables, so about 100 client and server tests reached the live desk.
+_LIVE_DESK_ENV = ("MILL_SOCK", "MILL_SESSION", "MILL_TW_WATCH")
+
+
+@pytest.fixture(autouse=True)
+def _no_live_desk_env(monkeypatch):
+    for name in _LIVE_DESK_ENV:
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture(autouse=True)
 def _isolate_mill_home(tmp_path_factory, monkeypatch):
     d = tmp_path_factory.mktemp("mill-home")

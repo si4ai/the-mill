@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import signal
+import sys
 import threading
 import time
 from typing import Any, Callable
@@ -71,7 +72,7 @@ def wait_ready(running: Running, timeout_s: float = _READY_WAIT_S) -> None:
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
         if _closed(running):
-            raise CoordError(busy_for_parent() or held_message())
+            raise CoordError(running.outcome.get("error") or busy_for_parent() or held_message())
         ep = bridge_for_parent()
         if ep and slug_desk(str(ep.get("desk") or "")) == who:
             return
@@ -81,7 +82,7 @@ def wait_ready(running: Running, timeout_s: float = _READY_WAIT_S) -> None:
     if _closed(running):
         from agent_coord.client.ws import busy_for_parent
 
-        raise CoordError(busy_for_parent() or held_message())
+        raise CoordError(running.outcome.get("error") or busy_for_parent() or held_message())
     raise CoordError("socket did not come up")
 
 
@@ -180,6 +181,12 @@ def _start_run(running: Running, run: list[str]) -> Any:
     if ep is None:
         print(json.dumps({"ok": False, "error": "connect: the session did not come up; CMD not started"}), flush=True)
         return None
+    # Card 1515: the seat can be ours while the leaving connect's tw link still holds the
+    # desk; CMD starts once this connect's own link serves, so a tw in CMD never finds a gap.
+    from agent_coord.client.tw.link import wait_open
+
+    if not wait_open(running.desk, max(0.0, deadline - time.monotonic())):
+        print("connect: the tw link is not serving yet; tw in CMD may refuse", file=sys.stderr, flush=True)
     env = os.environ.copy()
     env[ENV_SOCK] = str(ep["sock"])
     env[ENV_SESSION] = str(ep["secret"])
