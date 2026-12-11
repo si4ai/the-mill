@@ -43,7 +43,7 @@ def test_a_tw_run_then_history_and_run_show_its_record(cn, tmp_path, monkeypatch
     assert code == 4
     err = capfd.readouterr().err.splitlines()
     printed = tw_record.parse(err[-1])
-    assert printed is not None and printed["exit"] == 4
+    assert printed is not None and printed["exit_code"] == 4  # card 1579: exit_code, as history
 
     session = lambda **body: rpc._h_session(SimpleNamespace(_cn=cn), body, "Office", desk)  # noqa: E731  (a one-line stand-in for the rpc session handler in this test)
     (row,) = [e for e in session(history=True, desk=desk)["history"] if e["src"] == "doing"]

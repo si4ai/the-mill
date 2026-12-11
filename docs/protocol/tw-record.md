@@ -24,7 +24,7 @@ a line, tw writes one newline first, so the record always starts its own line.
 | `command` | the card 1303 command word (`git push`, `pytest`, `rg`), or `other` |
 | `start`, `end` | tw's own clock, ISO UTC with milliseconds |
 | `duration_ms` | `end` minus `start` |
-| `exit` | the exit code tw returns (128 plus the signal for a killed run) |
+| `exit_code` | the exit code tw returns (128 plus the signal for a killed run) |
 | `ended_by` | `finished` (exit 0, not killed) or `failed`, the office's own rule |
 | `cause` | `stopped`, `killed`, or null |
 | `card`, `pr` | the `--card` and `--pr` links, or null |
@@ -33,6 +33,8 @@ a line, tw writes one newline first, so the record always starts its own line.
 | `session` | the paired session name (`s-xxxx`) the run rides, `root` for the connect's own shell, or null |
 | `parent_watch_id` | the run this one is nested under, or null |
 | `version` | the pack version of the tw that ran it |
+
+Card 1579: tw up to 0.8.23rc1 named this field `exit`. The office still takes that older record and stores it as `exit_code`.
 
 ## In the office
 
