@@ -118,12 +118,6 @@ person or host leaks:
    review) nothing waits on it, and no workflow runs on a review event, so a
    bot review cannot start a run that needs a maintainer's approval (F122).
 
-   A card can also go to the Copilot coding agent (desk `github-pilot`):
-   Builder files it as an issue and assigns Copilot, which opens the PR.
-   Its rules are in `.github/copilot-instructions.md` and its environment
-   in `.github/workflows/copilot-setup-steps.yml`. The same checks and the
-   same review apply; tags, versions and PyPI stay with Builder.
-
    Merges must keep noreply identities. A web merge (squash or rebase)
    stamps the merging account's commit email on the result, so every
    account that merges keeps GitHub email privacy on ("Keep my email
