@@ -593,7 +593,7 @@ def test_release_verify_lets_a_prerelease_tag_publish_from_its_release_branch(tm
     clone = tmp_path / "clone"
     _git(tmp_path, "clone", "-q", str(remote), str(clone))
     script = tmp_path / "rule.sh"
-    script.write_text(_tag_rule_script())
+    script.write_bytes(_tag_rule_script().encode("utf-8"))
 
     def run(tag: str, sha: str) -> int:
         return subprocess.run(["bash", str(script)], cwd=clone, capture_output=True, text=True,
