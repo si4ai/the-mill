@@ -801,6 +801,20 @@ _WATCH_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _PYTHONS = frozenset({"python", "python3", "py"})
 
 
+def _link_failed(exc: OSError) -> None:
+    """Card 1525: the link did not open. With a live session the connect is there, so do not say it is not."""
+    from agent_coord.client.seat.sock import env_endpoint
+
+    ep = env_endpoint()
+    if ep and not ep.get("ended"):
+        why = "its link file is missing" if isinstance(exc, FileNotFoundError) else (
+            "its link refused" if isinstance(exc, ConnectionRefusedError) else "its link did not match the connect")
+        print("tw: this session's connect is up, but tw could not use it: %s. Restart the connect." % why,
+              file=sys.stderr)
+        return
+    _recipe()
+
+
 def _launch_argv(argv: list[str]) -> list[str]:
     """Card 1532: a bare python, python3 or py that PATH does not find runs under the interpreter tw runs under."""
     head = argv[0]
@@ -865,8 +879,8 @@ def run_argv(
         if linked is None:
             try:
                 session = open_session(who)
-            except OSError:
-                _recipe()
+            except OSError as exc:
+                _link_failed(exc)
                 return 1
             try:
                 registered = session.request(
@@ -941,7 +955,7 @@ def run_argv(
             )
         except FileNotFoundError:
             print(_not_found(argv), file=sys.stderr)
-            return 127
+            return 1
         except OSError as exc:
             print(str(exc), file=sys.stderr)
             return 1

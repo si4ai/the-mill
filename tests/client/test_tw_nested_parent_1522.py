@@ -63,6 +63,6 @@ def test_python_off_path_runs_under_the_interpreter_tw_runs_under(hops, monkeypa
 
 
 def test_a_program_that_is_not_there_names_the_fix(hops, capfd):
-    assert run_argv("nest", ["no-such-program-1532"], arm_forward=False) == 127
+    assert run_argv("nest", ["no-such-program-1532"], arm_forward=False) == 1
     err = capfd.readouterr().err
     assert "tw: no-such-program-1532 not found on PATH" in err and "Errno" not in err
