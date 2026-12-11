@@ -3532,7 +3532,7 @@ def _h_score(c: Book, body: dict[str, Any], project: str, owner: str | None) -> 
 
                 did = ca.desk_id_for(c._cn, owner)
                 return ca.score_view_for_name(c._cn, name, desk_id=did)
-            raise CoordError(f"score: no score {name} on {project}; list its scores with mill score {project}")
+            raise CoordError(f"score: no score {name} on {project}; see mill help score for its names (mill score {project} lists every series and is long)")
         one = got[0]
         if name == "cards":
             one = _cards_score_view(c, one, project, owner)

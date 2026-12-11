@@ -969,7 +969,7 @@ def run_argv(
         target = Path(log_path) if log_path else log_file(who, watch_id)
         target.parent.mkdir(parents=True, exist_ok=True)
         sink = open(target, "ab")
-        print("%s %s %s" % (watch_id, os.getpid(), target), file=sys.stderr, flush=True)
+        print("%s pid=%s log=%s" % (watch_id, os.getpid(), target), file=sys.stderr, flush=True)
         lock = threading.Lock()
         counters = {"stdout": 0, "stderr": 0, "stdin": 0}
         argv_bytes = _argv_bytes(argv)
