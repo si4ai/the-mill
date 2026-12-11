@@ -208,7 +208,8 @@ def _post_body(item: dict[str, Any]) -> dict[str, Any]:
         if item.get(key) is not None:
             body[key] = item[key]
     if isinstance(item.get("cmd"), str) and item["cmd"]:
-        body["cmd"] = item["cmd"]
+        # Card 1523: not "cmd": that key is the verb alias in the bridge envelope and is stripped on the way.
+        body["cmd_word"] = item["cmd"]
     if isinstance(item.get("wake_lease"), str) and item["wake_lease"]:
         body["wake_lease"] = item["wake_lease"]
     if item.get("parent_watch_id"):

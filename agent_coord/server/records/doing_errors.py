@@ -31,10 +31,21 @@ NEXT = {
 # The command word tw sends on a start (card 1303): a program, plus one subcommand word.
 CMD_RE = re.compile(r"[a-z0-9][a-z0-9._+-]{0,31}( [a-z][a-z0-9-]{0,31})?")
 
+# Card 1523: a run's command word is the start hop's cmd, else the end hop's record (meta.rec.command; "other"
+# is the record's word for a command it could not name). The first 0.8.21 starts carry no cmd: the wire
+# stripped it. s and e are the start and end transitions.
+CMD_SQL = (
+    "COALESCE("
+    "IF(JSON_TYPE(JSON_EXTRACT(s.meta, '$.cmd')) = 'STRING', JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.cmd')), NULL),"
+    " IF(JSON_TYPE(JSON_EXTRACT(e.meta, '$.rec.command')) = 'STRING'"
+    " AND JSON_UNQUOTE(JSON_EXTRACT(e.meta, '$.rec.command')) <> 'other',"
+    " JSON_UNQUOTE(JSON_EXTRACT(e.meta, '$.rec.command')), NULL))"
+)
+
 _RUNS_SQL = (
     "SELECT s.activity_id AS id, s.at AS start_at, e.at AS end_at, e.reason AS end_reason,"
     " JSON_EXTRACT(e.meta, '$.exit_code') AS ec, JSON_UNQUOTE(JSON_EXTRACT(e.meta, '$.cause')) AS cause,"
-    " JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.cmd')) AS cmd"
+    " " + CMD_SQL + " AS cmd, JSON_EXTRACT(s.meta, '$.card') AS card"
     " FROM transition s"
     " LEFT JOIN transition e ON e.activity_type = 'doing' AND e.activity_id = s.activity_id"
     "  AND e.reason IN ('tw_finished', 'tw_failed', 'tw_stale')"
@@ -179,8 +190,9 @@ def desk_errors(cn, desk_id: int, now: datetime | None = None) -> dict[str, Any]
 
 
 def exit_count(cn, desk_id: int, doing_id: int) -> dict[str, Any] | None:
-    """Card 1303: for a run that just failed, how often this desk hit the same kind (and cmd) in its
-    last N runs, this run included; n is the actual total (at most LAST_N). None for a clean run.
+    """Card 1303 (scoped by card 1526): for a run that just failed, how often the same kind (and cmd) failed
+    among this desk's runs on the same card, within the desk's last N runs, this run included; n is how many
+    runs that is. None for a clean run, and for a run with no card: nothing meaningful to count it against.
     It rides the exit or crash hop reply as "errors" (grok-tui 6946); tw prints it when count > 1."""
     now = _utcnow(cn)
     last = _rows(cn, _RUNS_SQL + " ORDER BY s.at DESC, s.id DESC LIMIT %s", (desk_id, LAST_N))
@@ -190,11 +202,15 @@ def exit_count(cn, desk_id: int, doing_id: int) -> dict[str, Any] | None:
     kind = kind_of(this["end_reason"], this["ec"], this["cause"])
     if kind not in FAILED_KINDS:
         return None
+    card = _int(this.get("card"))
+    if card is None:
+        return None
     cmd = this["cmd"] if isinstance(this["cmd"], str) and CMD_RE.fullmatch(this["cmd"]) else None
-    same = [r for r in last if kind_of(r["end_reason"], r["ec"], r["cause"]) == kind
+    on_card = [r for r in last if _int(r.get("card")) == card]
+    same = [r for r in on_card if kind_of(r["end_reason"], r["ec"], r["cause"]) == kind
             and (cmd is None or r["cmd"] == cmd)]
-    oldest = min(r["start_at"] for r in last)
-    return {"kind": kind, "cmd": cmd, "count": len(same), "n": len(last),
+    oldest = min(r["start_at"] for r in on_card)
+    return {"kind": kind, "cmd": cmd, "card": card, "count": len(same), "n": len(on_card),
             "span_s": int((now - oldest).total_seconds()), "next": NEXT[kind]}
 
 
