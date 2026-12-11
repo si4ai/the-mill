@@ -57,6 +57,42 @@ skips the release PR itself and dedupes by PR number. See [BUILD.md](BUILD.md).
    merge is not a review (card 1069).
 4. Say "release" in the merge message so it stays a merge commit.
 
+## Pre-release check before the fold (the mill, from 0.8.23)
+
+the mill needs a complete install to test, so some bugs show only after
+the ship (0.8.21: a score that was never written, a nested tw parent lost
+in storage). Starting with 0.8.23, each mill release is published as a
+pre-release and measured on the normal hosts before the fold:
+
+1. The release desk bumps `pyproject.toml` on `release/X.Y.Z` to the next
+   pre-release, `X.Y.Zrc1` (a PR onto the release branch). The changelog
+   waits for the final bump: `changelog_generate.py` takes only `X.Y.Z`
+   or `X.Y.Z.N`.
+2. The release desk pushes an annotated tag `vX.Y.Zrc1` on that release
+   head. `release.yml` reruns CI, and `verify` accepts the rc tag only
+   when its commit is on `origin/release/X.Y.Z`. It publishes to real
+   PyPI through the same trusted publishing path and `pypi` environment.
+   PyPI never lists a pre-release as the latest version, and pip skips
+   pre-releases unless the version is pinned or `--pre` is passed, so a
+   plain `pip install the-mill` stays on the last final release.
+3. The release desk installs the pinned rc, `the-mill==X.Y.Zrc1`, on the
+   normal hosts: the shared aws office, which everyone uses,
+   and the dev wall host. SQL changes go through the usual throwaway A/B
+   before the ensure. There is no separate staging office.
+4. gardener dogfoods and measures the rc on those hosts, as a full
+   install.
+5. A bug found there is fixed on the release branch, then `rc2`, `rc3`
+   and so on are published, installed and measured the same way. PyPI
+   never takes a version twice, so an rc number is never reused. Using up
+   version numbers is fine.
+6. Only after gardener confirms the rc post-PyPI does the release desk
+   bump `pyproject.toml` to `X.Y.Z` and run the changelog generator. Then
+   validator gives one Pass on that release head and folds it into
+   `main`. The final `vX.Y.Z` tag, publish and install follow as below.
+
+No TestPyPI step: TestPyPI is dropped everywhere. Other products keep
+their current flow, with no rc.
+
 ## Ship GO
 
 Merge and ship are different acts. The Pass is on a PR head; the tag is
