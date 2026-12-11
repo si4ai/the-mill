@@ -4,10 +4,37 @@ from __future__ import annotations
 import pytest
 
 from agent_coord.server.records import doing_errors as de
-from tests.server.test_doing_errors_sql_1303 import _desk_id, _event, _run  # noqa: F401
-from tests.server.test_doing_errors_sql_1303 import desk  # noqa: F401
+from types import SimpleNamespace
+from uuid import uuid4
+
+from agent_coord.server.api.mill import rpc
+from agent_coord.server.records import join
+from agent_coord.server.records.db import rows_done
 
 pytestmark = [pytest.mark.sql, pytest.mark.fresh_schema]
+
+
+@pytest.fixture
+def desk(cn, monkeypatch):
+    name = "builder-" + uuid4().hex[:8]
+    join.upsert(cn, "Office", name, "", "a" * 64)
+    monkeypatch.setattr("agent_coord.server.wake.post_desk", lambda *a, **k: None)
+    return name
+
+
+def _desk_id(cn, desk):
+    return int(rows_done(cn, "SELECT id FROM name WHERE type='desk' AND name=%s", (desk,))[0]["id"])
+
+
+def _event(cn, desk, wid, kind, **kw):
+    return rpc._h_tw_event(SimpleNamespace(_cn=cn), {"watch_id": wid, "kind": kind, **kw}, "Office", desk)
+
+
+def _run(cn, desk, end, cmd=None, card=7, **extra):
+    wid = "w" + uuid4().hex[:8]
+    _event(cn, desk, wid, "start", card=card, **({"cmd": cmd} if cmd else {}))
+    reply = _event(cn, desk, wid, end, **extra) if end else None
+    return wid, reply
 
 
 @pytest.mark.parametrize("cmd", ["rg", "grep", "egrep", "fgrep"])
