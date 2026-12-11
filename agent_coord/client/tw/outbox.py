@@ -102,7 +102,24 @@ class Outbox:
         if "record" not in cols:
             # A hop file from 0.8.20 or older (card 1502).
             self._db.execute("ALTER TABLE hop ADD COLUMN record TEXT")
+        if "tries" not in cols:
+            # Card 1575: office refusals of this row, so one bad row cannot hold the queue.
+            self._db.execute("ALTER TABLE hop ADD COLUMN tries INTEGER")
+        self._db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS hop_dead (
+                id INTEGER PRIMARY KEY,
+                hop_id INTEGER,
+                watch_id TEXT,
+                kind TEXT,
+                body TEXT,
+                error TEXT,
+                dead_ms INTEGER
+            )
+            """
+        )
         self._db.commit()
+        self.last_error = ""
 
     def close(self) -> None:
         with self._lock:
@@ -188,6 +205,37 @@ class Outbox:
             return item
         return None
 
+    def count(self) -> int:
+        with self._lock:
+            return int(self._db.execute("SELECT COUNT(*) FROM hop").fetchone()[0])
+
+    def refused(self, row_id: int) -> int:
+        """Count one office refusal of this row; returns the refusals so far."""
+        with self._lock:
+            self._db.execute("UPDATE hop SET tries = COALESCE(tries, 0) + 1 WHERE id = ?", (int(row_id),))
+            self._db.commit()
+            got = self._db.execute("SELECT tries FROM hop WHERE id = ?", (int(row_id),)).fetchone()
+        return int(got[0] or 0) if got else 0
+
+    def quarantine(self, item: dict[str, Any], error: str) -> None:
+        """Move a row the office keeps refusing to hop_dead, kept for a later look (card 1575)."""
+        import time
+
+        with self._lock:
+            self._db.execute(
+                "INSERT INTO hop_dead (hop_id, watch_id, kind, body, error, dead_ms) VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    int(item["id"]),
+                    str(item.get("watch_id") or ""),
+                    str(item.get("kind") or ""),
+                    json.dumps(_post_body(item), separators=(",", ":"), default=str),
+                    error[:400],
+                    time.time_ns() // 1_000_000,
+                ),
+            )
+            self._db.execute("DELETE FROM hop WHERE id = ?", (int(item["id"]),))
+            self._db.commit()
+
     def drop(self, row_id: int) -> None:
         with self._lock:
             self._db.execute("DELETE FROM hop WHERE id = ?", (int(row_id),))
@@ -244,10 +292,43 @@ def _classify(item: dict[str, Any], got: Any) -> str:
     return "down"
 
 
-def send_pending(box: Outbox, call) -> str:
+# Card 1575: the office refused the same row this many times; it moves to hop_dead and the rest go on.
+REFUSALS_BEFORE_QUARANTINE = 3
+
+
+def _refusal(got: Any) -> str:
+    """The office's reason when it answered and refused this row; "" for busy, cap or no answer."""
+    if not isinstance(got, dict) or got.get("ok") is True:
+        return ""
+    code = str(got.get("code") or "")
+    text = str(got.get("error") or got.get("msg") or "")
+    if code in ("busy", "cap") or "busy" in text.casefold() or "slow" in text.casefold():
+        return ""
+    return text or "refused"
+
+
+def _settle_refusal(box: Outbox, item: dict[str, Any], got: Any, note) -> bool:
+    """True when the refused row was quarantined, so the caller may go on to the next row."""
+    why = _refusal(got)
+    if not why:
+        return False
+    box.last_error = "office refused hop %s: %s" % (item["id"], why)
+    if box.refused(int(item["id"])) < REFUSALS_BEFORE_QUARANTINE:
+        return False
+    box.quarantine(item, why)
+    if note is not None:
+        note(
+            "tw hop %s (%s %s) refused %d times by the office, moved to hop_dead: %s"
+            % (item["id"], item.get("watch_id"), item.get("kind"), REFUSALS_BEFORE_QUARANTINE, why[:200])
+        )
+    return True
+
+
+def send_pending(box: Outbox, call, note=None) -> str:
     """Send one row. ok deletes it. A capped start is skipped for this pass.
 
-    busy or a transport error keeps the row. The local id is not sent.
+    busy or a transport error keeps the row; box.last_error says why. A row the office
+    refuses REFUSALS_BEFORE_QUARANTINE times moves to hop_dead (card 1575). The local id is not sent.
     """
     skipped: set[str] = set()
     while True:
@@ -256,19 +337,25 @@ def send_pending(box: Outbox, call) -> str:
             return "cap" if skipped else "empty"
         try:
             got = call(_post_body(item))
-        except Exception:
+        except Exception as exc:
+            box.last_error = " ".join(str(exc).split())[:300] or type(exc).__name__
             return "down"
         status = _classify(item, got)
         if status == "ok":
             box.drop(int(item["id"]))
+            box.last_error = ""
             return "ok"
         if status == "skip":
             skipped.add(str(item.get("watch_id") or ""))
             continue
+        if _settle_refusal(box, item, got, note):
+            continue
+        if not _refusal(got):
+            box.last_error = "office answered %s" % status
         return status
 
 
-def post_through(box: Outbox, call, row_id: int) -> tuple[str, Any]:
+def post_through(box: Outbox, call, row_id: int, note=None) -> tuple[str, Any]:
     """Post queued hops until row_id is accepted. The second value is that reply.
 
     A not-ok post stops and keeps every unsent row, including row_id.
@@ -281,7 +368,8 @@ def post_through(box: Outbox, call, row_id: int) -> tuple[str, Any]:
             return ("cap" if skipped else "empty"), None
         try:
             got = call(_post_body(item))
-        except Exception:
+        except Exception as exc:
+            box.last_error = " ".join(str(exc).split())[:300] or type(exc).__name__
             return "down", None
         status = _classify(item, got)
         if status == "ok":
@@ -293,5 +381,9 @@ def post_through(box: Outbox, call, row_id: int) -> tuple[str, Any]:
             if int(item["id"]) == int(row_id):
                 return "cap", None
             skipped.add(str(item.get("watch_id") or ""))
+            continue
+        if _settle_refusal(box, item, got, note):
+            if int(item["id"]) == int(row_id):
+                return "dead", None
             continue
         return status, None
