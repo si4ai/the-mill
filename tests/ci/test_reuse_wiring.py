@@ -53,9 +53,17 @@ def test_the_required_wrappers_accept_skipped_only_with_a_link():
         assert '[ "$RUN_RESULT" = skipped ] && [ -n "$REUSED" ]' in script
 
 
-def test_the_gate_jobs_place_the_shared_tools():
-    for path, job in ((WF / "ci.yml", "ci_gate_signal"), (WF / "ci_gate.yml", "ci_gate")):
-        steps = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"][job]["steps"]
-        co = [s for s in steps if s.get("with", {}).get("repository") == "si4ai/.github"]
-        assert len(co) == 1 and co[0]["with"]["ref"] == SHARED_PIN and co[0]["with"]["sparse-checkout"] == "tools"
-        assert any(s.get("run") == "mv .si4ai-github/tools .si4ai-tools" for s in steps)
+def test_every_job_that_runs_ci_gate_places_the_shared_tools():
+    seen = 0
+    for path in sorted(WF.glob("*.yml")):
+        for name, job in (yaml.safe_load(path.read_text(encoding="utf-8")).get("jobs") or {}).items():
+            steps = job.get("steps") or []
+            if not any("ci/ci_gate.py" in str(s.get("run", "")) for s in steps):
+                continue
+            seen += 1
+            where = f"{path.name}:{name}"
+            co = [s for s in steps if s.get("with", {}).get("repository") == "si4ai/.github"]
+            assert len(co) == 1, where
+            assert co[0]["with"]["ref"] == SHARED_PIN and co[0]["with"]["sparse-checkout"] == "tools", where
+            assert any(s.get("run") == "mv .si4ai-github/tools .si4ai-tools" for s in steps), where
+    assert seen >= 6

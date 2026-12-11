@@ -50,6 +50,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Card 1520: how a job's attempts decide it lives in si4ai/.github
+      # (tools/ci_gate_jobs.py); ci_gate.py loads it from .si4ai-tools/.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 0fa63dbb0a0daf2b0df60035596dba0d8a097c22
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
+      - run: mv .si4ai-github/tools .si4ai-tools
       - name: Publish ci_gate without waiting
         env:
           GH_TOKEN: ${{ github.token }}
