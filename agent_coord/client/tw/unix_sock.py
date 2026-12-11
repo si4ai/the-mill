@@ -16,9 +16,10 @@ UNIX_PATH_LIMIT = 104
 
 def socket_path(directory: Path, desk: str) -> Path:
     """<directory>/<desk>.tw.sock, or when that is too long for a unix socket, a private runtime-folder
-    path named by a hash of it. The link and the client both call this, so they agree on the fallback."""
+    path named by a hash of it. Windows keeps the natural path (its desk link is a pipe). The link and the
+    client both call this, so they agree on the fallback."""
     path = directory / f"{desk}.tw.sock"
-    if len(os.fsencode(str(path))) < UNIX_PATH_LIMIT:
+    if os.name == "nt" or len(os.fsencode(str(path))) < UNIX_PATH_LIMIT:
         return path
     from agent_coord.client.seat.sock import runtime_dir
 
