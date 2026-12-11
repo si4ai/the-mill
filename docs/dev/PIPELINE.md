@@ -369,7 +369,9 @@ The ship path; details in [BUILD.md](BUILD.md#ci-ship-path).
   picks no suite, the plan leaves out `pr_text`, `analyze`,
   `validator_pass` and `rco`, and the PR-only and queue-only
   `check_pack` steps are skipped.
-- `verify` requires the tagged sha to be on `main` (F207), requires
+- `verify` requires the tagged sha to be on `main` (F207), or for a
+  pre-release tag `vX.Y.ZrcN` (or `aN`, `bN`) on `origin/release/X.Y.Z`,
+  and refuses any other tag shape. It also requires
   `dist/` to hold exactly the wheel and sdist for the tag's version, and
   re-runs `check_pack.py dist`, `precommit_hygiene.py tree`,
   `twine check --strict` and `check_repro.py dist`. When the
