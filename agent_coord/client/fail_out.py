@@ -108,6 +108,9 @@ def _tainted(text: str, secrets: list[str]) -> bool:
     return False
 
 
+_VALUE_FLAGS = ("--office", "--desk")
+
+
 def _public_command(args: Any) -> str:
     argv: list[str] = []
     try:
@@ -121,16 +124,22 @@ def _public_command(args: Any) -> str:
         return cmd
     if not argv:
         return ""
-    parts = [argv[0]]
-    i = 1
+    # Card 1530: the verb is the first word that is not a flag (or the value of --office / --desk, which a
+    # seat-borrow refusal names before the verb); flag names follow it, never flag values.
+    verb = ""
+    flags: list[str] = []
+    i = 0
     while i < len(argv):
         word = argv[i]
         if word.startswith("-") and not word.startswith("---"):
-            parts.append(word.split("=", 1)[0])
+            flags.append(word.split("=", 1)[0])
             if "=" not in word and i + 1 < len(argv) and not str(argv[i + 1]).startswith("-"):
-                i += 1
+                if verb or word in _VALUE_FLAGS:
+                    i += 1
+        elif not verb:
+            verb = word
         i += 1
-    return " ".join(parts)
+    return " ".join(([verb] if verb else []) + flags)
 
 
 def _activity(args: Any) -> str:
