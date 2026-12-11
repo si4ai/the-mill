@@ -6,7 +6,7 @@ cannot swap a package into a run that release.yml gates on.
 
 - `build.txt` - the build env for `python -m build --no-isolation` (build_pack).
 - `ci.txt` - runtime deps of the pack, test tools, twine, pip-audit, setuptools.
-- `desk.txt` - the released desk client for copilot-setup-steps.yml (`--no-deps`).
+- `desk.txt` - the released desk client (`--no-deps`); kept for desk installs, no workflow uses it since the Copilot setup workflow was removed.
 - `ci-windows.txt` - the same pins as `ci.txt` for the Windows job
   (Python 3.13, `x86_64-pc-windows-msvc`). uvloop is Unix-only, so
   the Windows lock omits it (`--no-emit-package uvloop`), and uvicorn
