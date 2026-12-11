@@ -373,7 +373,8 @@ The ship path; details in [BUILD.md](BUILD.md#ci-ship-path).
   pre-release tag `vX.Y.ZrcN` (or `aN`, `bN`) on `origin/release/X.Y.Z`,
   and refuses any other tag shape. The workflow does not check for a
   validator Pass. The release desk tags an rc only after validator's Pass
-  at that sha (the rc sequence is in
+  at that sha, or at an earlier sha when the diff touches only the
+  changelog, docs and the version line (the rc sequence is in
   [RELEASE-FLOW.md](RELEASE-FLOW.md#pre-release-check-before-the-fold-the-mill-from-0823)). It also requires
   `dist/` to hold exactly the wheel and sdist for the tag's version, and
   re-runs `check_pack.py dist`, `precommit_hygiene.py tree`,

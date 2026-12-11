@@ -68,10 +68,12 @@ pre-release and measured on the normal hosts before the fold:
    pre-release, `X.Y.Zrc1` (a PR onto the release branch). The changelog
    waits for the final bump: `changelog_generate.py` takes only `X.Y.Z`
    or `X.Y.Z.N`.
-2. validator gives a Pass at that release-branch head. Every build that
-   goes to PyPI needs a validator Pass at its sha, an rc included; the
-   rc is not a fold into `main`, so it is its own Pass. The release desk
-   tags nothing before it.
+2. validator gives a Pass at that release-branch head. A Pass is tied to
+   the code at a sha, not to the step: whichever comes first, an rc
+   publish or the fold into `main`, needs it. Every build that goes to
+   PyPI has a Pass at its sha or at an earlier sha it may reuse (see
+   "when a Pass carries over" below). The release desk tags nothing
+   before it.
 3. The release desk pushes an annotated tag `vX.Y.ZrcN` on the passed
    head. `release.yml` reruns CI, and `verify` accepts the rc tag only
    when its commit is on `origin/release/X.Y.Z`. It publishes to real
@@ -91,13 +93,26 @@ pre-release and measured on the normal hosts before the fold:
    never takes a version twice, so an rc number is never reused. Using up
    version numbers is fine.
 7. Only after gardener confirms the rc post-PyPI does the release desk
-   bump `pyproject.toml` to `X.Y.Z` and run the changelog generator. Then
-   validator gives one Pass on that release head and folds it into
-   `main`. The final `vX.Y.Z` tag reuses that fold Pass, so it needs no
-   second one. Publish and install follow as below.
+   bump `pyproject.toml` to `X.Y.Z` and run the changelog generator. That
+   diff touches only the changelog and the version line, so the rc Pass
+   carries over: validator folds the release into `main` with no second
+   Pass, and the final `vX.Y.Z` tag reuses it. Publish and install follow
+   as below.
 
 No TestPyPI step: TestPyPI is dropped everywhere. Other products keep
 their current flow, with no rc.
+
+### when a Pass carries over
+
+A later fold, or a final non-rc tag, reuses an earlier Pass when the diff
+from the passed sha touches only these files:
+
+- `CHANGELOG.md`
+- docs (files under `docs/` and other markdown prose)
+- the version line in `pyproject.toml`
+
+Any other file change needs a fresh Pass at the new head. validator
+checks the diff against this list before the fold or the tag.
 
 ## Ship GO
 
