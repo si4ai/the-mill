@@ -385,7 +385,7 @@ jobs:
           python -m pip install --require-hashes -r tools/ci-lock/ci.txt
       - run: python -m pip install --no-deps --no-build-isolation dist/the_mill-*.tar.gz
       - run: python -m pip check
-      - name: Install rco (hash-locked 0.2.1)
+      - name: Install rco (hash-locked 0.2.4)
         run: python -m pip install --require-hashes -r tools/ci-lock/rco.txt
       - name: Run the tests rco tests selects
         env:
@@ -477,7 +477,7 @@ jobs:
                   last = e
                   time.sleep(2)
           sys.exit("mysql not ready: %s" % last)
-      - name: Install rco (hash-locked 0.2.1)
+      - name: Install rco (hash-locked 0.2.4)
         run: python -m pip install --require-hashes -r tools/ci-lock/rco.txt
       - name: Run the tests rco tests selects
         env:

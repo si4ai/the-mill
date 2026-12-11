@@ -298,9 +298,9 @@ regex==2026.11.19 \
     --hash=sha256:f6f87e7e8278dc9b8d72471f913a7f37df12b61c0b357b9569d026d248106d16 \
     --hash=sha256:fa4a76d563c0ec6b97210ceb8a3e50e8aecc0b78164aafee9da94e50b9c6b4d5
     # via tiktoken
-repo-context-optimizer==0.2.2 \
-    --hash=sha256:137735c47ac68b9a0b1b6c5f4133002f30e426db299559f8522cd1dfb8aa35c7 \
-    --hash=sha256:c1502b8b4289b947a82b9e35378c4e1d83a023f8f8c786b8204e82bc56d8bca2
+repo-context-optimizer==0.2.4 \
+    --hash=sha256:b8b599e70f6973decda0647a8baee535b591a4b498023baa25321d0c74509094 \
+    --hash=sha256:bb49044e1bcb75b5ba1a1db575b71be36a5e8a585ceda75aaf1906262ae999ee
     # via -r tools/ci-lock/rco.in
 requests==2.34.2 \
     --hash=sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0 \
