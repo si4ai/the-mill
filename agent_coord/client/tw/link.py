@@ -292,6 +292,10 @@ class Session:
         return self
 
 
+# Card 1577: the longest a nonzero tw exit waits on the office for its error count.
+ERRORS_WAIT_S = 2.0
+
+
 class Link:
     def __init__(self, desk: str) -> None:
         self.desk = _desk(desk)
@@ -670,18 +674,51 @@ class Link:
 
         The sender lock is held across the add, so the background sender cannot
         take the row and drop the reply. A not-ok post leaves the row queued.
+        Card 1577: tw waits for one bounded office call at most. With rows queued
+        ahead, this hop goes behind them and tw does not wait for the backlog.
         """
         from agent_coord.client.tw.outbox import post_through
 
         with self._send_lock:
+            ahead = self._outbox.peek()
             row_id = self._outbox.add(body)
-            _status, got = post_through(self._outbox, self._call, row_id)
+            if ahead is not None:
+                return None
+            _status, got = post_through(
+                self._outbox,
+                lambda item: self._call(item, timeout_s=ERRORS_WAIT_S),
+                row_id,
+                self._note,
+            )
         return protocol.relay_errors(got)
 
-    def _call(self, body: dict[str, Any]) -> Any:
+    def _call(self, body: dict[str, Any], *, timeout_s: float = 35.0) -> Any:
+        """Post one hop over this connect's own sitting /ws.
+
+        Card 1575: the link runs inside the connect. mill_http_call finds the desk by the
+        launching shell's pid, so once that shell exits (connect reparented) it found no
+        desk, waited 3 s and raised, and every hop stayed queued with nothing logged.
+        """
+        from agent_coord.client import ws
+
+        try:
+            mine = ws.own_bridge()
+        except Exception:
+            mine = None
+        if mine is not None:
+            return ws.own_bridge_call(self.desk, body, timeout_s=timeout_s)
         from agent_coord.client.http import mill_http_call
 
         return mill_http_call(body)
+
+    def _note(self, text: str) -> None:
+        """One line on the connect's stderr (its log), never on a tw run's streams."""
+        import sys
+
+        try:
+            print("mill: " + text, file=sys.stderr, flush=True)
+        except (OSError, ValueError):
+            pass
 
     def _post_once(self) -> str:
         if self._outbox is None:
@@ -691,12 +728,23 @@ class Link:
         from agent_coord.client.tw.outbox import send_pending
 
         with self._send_lock:
-            result = send_pending(self._outbox, self._call)
+            result = send_pending(self._outbox, self._call, self._note)
         if result == "down":
             if not self._down_marked:
                 self.marks.append("tw.event")
                 self._down_marked = True
+                # Card 1575: a stalled outbox says so once, with the reason and the backlog.
+                try:
+                    queued = self._outbox.count()
+                except Exception:
+                    queued = -1
+                self._note(
+                    "tw hops not reaching the office (%d queued in %s): %s; they stay queued and are retried"
+                    % (queued, self._outbox.path.name, getattr(self._outbox, "last_error", "") or "no reason")
+                )
         elif result == "ok":
+            if self._down_marked:
+                self._note("tw hops reaching the office again")
             self._down_marked = False
         return result
 
