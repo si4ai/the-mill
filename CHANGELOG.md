@@ -10,6 +10,30 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 ## New changes
 
+0.8.23 (2026-12-11)
+
+- docs: a Validator Pass carries over only for changelog files and version-swap lines (card 1570).
+- ci: a release tag runs the Validator pass gate before the PyPI publish (card 1569).
+- tests: connect stop test waits until the link has the watch id (card 1572).
+- ci: repin the shared si4ai/.github workflows and actions to 15c4e46, the Validator check needs a Pass only on the merged pull request (card 1571).
+- tw: hops post over the connect's own socket; refused rows move aside; stall logged; bounded nonzero exit (cards 1575, 1577)
+- cli: clean install sql line, pair hint, small score hint, labeled tw pid, mill: prefix (cards 1579, 1580)
+- sql: a text-valued score reads its reading as latest (card 1578)
+- ci: pin repo-context-optimizer 0.2.4 in the rco hash lock
+- version bump to 0.8.23rc1, no changelog change.
+- tw: the record names the exit code exit_code (card 1579)
+- tw outbox: transport errors never move a hop to hop_dead (card 1575)
+- version bump to 0.8.23rc2, no changelog change.
+- connect: the focus line names roster; a connected --desk refusal on a desk with an address-named office alias says why and points at mill local (card 1586).
+- score: a bare name reads the asker's own series; the roster list drops the tw error blocks; a text series shows its reading as its one point (card 1586).
+- tw outbox: an office refusal a sender raises counts as a refusal and moves to hop_dead after three tries (card 1586).
+- docs: the install doc says pip install --user needs --break-system-packages on a PEP 668 box (card 1586).
+- version bump to 0.8.23rc3, no changelog change.
+- score: a named read returns the asker's own series on a score several desks record (numeric, text and doing.task.end_reason); the procedure mill_score_points returns one series per desk (card 1586).
+- docs: the named score read falls back to the newest-updated desk's series (card 1586)
+
+## Last changes
+
 0.8.22 (2026-12-11)
 
 - ci: repin the shared si4ai/.github workflows and drop the copilot setup workflow
@@ -34,27 +58,3 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 - tw: a desk socket too long for a unix socket falls back to a short private path (card 1559)
 - tw: the short-path socket fallback is unix only; Windows keeps the natural path (card 1560)
 - macOS: liveness, the start token and the tw sample come from ps where there is no /proc (card 1561)
-
-## Last changes
-
-0.8.21 (2026-12-10)
-
-- Dependabot PRs no longer fail the PR squash-message name-token check.
-- Dependabot refreshes of the CI locks keep setuptools and pip; fastapi floor is 0.165.1.
-- connect: name the exit reason when this shell's connect exited
-- card 1507: tw runs a command with hundreds of arguments and says why when the link refuses a run
-- card 1505: tw keeps its per-run socket inside the unix path limit under a deep mill home
-- tests: clear the live desk session variables in every test (card 1511)
-- Dependency bumps from the open Dependabot PRs on release/0.8.21.
-- docs, tests: tw keeps the last line; a doubled -q hides the pytest totals (card 1514)
-- connected: say what --who and --desk each mean in the help and the refusal (card 1517)
-- #1502 tw run record: history and run read each run's own fields
-- #1508 tw link: a sitting connect sends hops by its own bridge; #1509 run reads take UTC stamps as they are
-- card 1504: replace-body no longer refuses "read it first" after a read made while the connect was starting; every body:* refusal is one line naming its cause and next step
-- card 1515: tw: `connect -- CMD` waits until this connect's tw link serves the desk before it starts CMD.
-- connected: `mill connected --history` pages the runs before reading each run's card and end, so it no longer slows with the run count (card 1512).
-- connect: `mill connect DESK -- CMD` leaves CMD's stdout to CMD, HINT lines print as JSON, and the busy-seat refusal names mill pair (cards 1510, 1513, 1516).
-- send and reply: an identical retry inside 3 minutes returns the stored letter instead of making a second one; a busy seat no longer prints the backchannel line.
-- ci: run the shared hidden-code scanner from si4ai/.github; drop the local copies of check_hidden_code.py and docs_only.py.
-- changed: CI skips a selected test job that already passed on an identical fingerprint; ci_gate reads every attempt
-- Fixed: the retry folder works on Windows, and the card 1502 and 1507 tw tests expect the platform newline and the Windows exit code.
