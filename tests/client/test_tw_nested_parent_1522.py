@@ -59,7 +59,7 @@ def test_python_off_path_runs_under_the_interpreter_tw_runs_under(hops, monkeypa
     monkeypatch.setattr(proc.shutil, "which", lambda name, *a, **k: None)
     assert run_argv("nest", ["python", "-c", "print('hello from python')"], arm_forward=False) == 0
     assert "hello from python" in capfd.readouterr().out
-    assert _start(hops)["cmd"] == "python"
+    assert _start(hops)["cmd_word"] == "python"
 
 
 def test_a_program_that_is_not_there_names_the_fix(hops, capfd):
