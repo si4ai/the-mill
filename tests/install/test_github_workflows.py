@@ -554,6 +554,58 @@ def test_release_verify_requires_tag_on_main() -> None:
     i_anc = verify.index('git merge-base --is-ancestor "$TAG_SHA" origin/main')
     i_dist = verify.index("Tag matches the built version")
     assert i_step < i_fetch < i_anc < i_dist, (i_step, i_fetch, i_anc, i_dist)
+
+
+def _tag_rule_script() -> str:
+    verify = _job((WF / "release.yml").read_text(encoding="utf-8"), "verify")
+    step = verify.split("      - name: Tagged commit is on main\n", 1)[1]
+    body = step.split("        run: |\n", 1)[1].split("\n      - ", 1)[0]
+    return textwrap.dedent(body)
+
+def _git(cwd: Path, *args: str) -> str:
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+    return subprocess.run(["git", *args], cwd=cwd, env=env, check=True,
+                          capture_output=True, text=True).stdout.strip()
+
+def test_release_verify_lets_a_prerelease_tag_publish_from_its_release_branch(tmp_path: Path) -> None:
+    """A vX.Y.ZrcN tag may publish from a commit on release/X.Y.Z before the
+    fold; a final tag still needs main, and an rc tag off its release branch
+    or any other tag shape is refused."""
+    remote = tmp_path / "remote.git"
+    _git(tmp_path, "init", "-q", "--bare", str(remote))
+    work = tmp_path / "work"
+    _git(tmp_path, "init", "-q", "-b", "main", str(work))
+    (work / "f").write_text("1\n")
+    _git(work, "add", "f")
+    _git(work, "commit", "-q", "-m", "base")
+    _git(work, "checkout", "-q", "-b", "release/0.8.22")
+    (work / "f").write_text("2\n")
+    _git(work, "commit", "-q", "-am", "release work")
+    on_release = _git(work, "rev-parse", "HEAD")
+    _git(work, "checkout", "-q", "-b", "card/x")
+    (work / "f").write_text("3\n")
+    _git(work, "commit", "-q", "-am", "card work")
+    on_card = _git(work, "rev-parse", "HEAD")
+    _git(work, "checkout", "-q", "main")
+    on_main = _git(work, "rev-parse", "HEAD")
+    _git(work, "push", "-q", str(remote), "main", "release/0.8.22", "card/x")
+    clone = tmp_path / "clone"
+    _git(tmp_path, "clone", "-q", str(remote), str(clone))
+    script = tmp_path / "rule.sh"
+    script.write_text(_tag_rule_script())
+
+    def run(tag: str, sha: str) -> int:
+        return subprocess.run(["bash", str(script)], cwd=clone, capture_output=True, text=True,
+                              env={**os.environ, "REF_NAME": tag, "TAG_SHA": sha}).returncode
+
+    assert run("v0.8.21", on_main) == 0
+    assert run("v0.8.22", on_release) != 0
+    assert run("v0.8.22rc1", on_release) == 0
+    assert run("v0.8.22rc2", on_card) != 0
+    assert run("v0.8.23rc1", on_release) != 0
+    assert run("v0.8.22.dev1", on_release) != 0
+    assert run("vrc", on_main) != 0
 def test_ci_service_images_are_digest_pinned() -> None:
     """#763: every `services:` image in a workflow carries @sha256:<64 hex>."""
     pin = re.compile(r"^[^\s@]+@sha256:[0-9a-f]{64}$")
