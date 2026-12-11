@@ -32,7 +32,7 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: si4ai/.github/.github/workflows/codeql.yml@0fa63dbb0a0daf2b0df60035596dba0d8a097c22
+    uses: si4ai/.github/.github/workflows/codeql.yml@16246e11ff26ce0f6232b8368f1c39110124b6a4
     with:
       languages: '["python", "actions"]'
       config-file: ./.github/codeql/codeql-config.yml
@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 0fa63dbb0a0daf2b0df60035596dba0d8a097c22
+          ref: 16246e11ff26ce0f6232b8368f1c39110124b6a4
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
