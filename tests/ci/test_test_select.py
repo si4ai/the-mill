@@ -79,7 +79,7 @@ def test_real_map_names_only_jobs_ci_yml_gates_on_select() -> None:
     """The path map names the path-selected jobs. ci.yml also gates
     pytest_windows on a select output, but that bit is event-based."""
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    gated = set(re.findall(r"^\s+if: needs\.select\.outputs\.(\w+) == 'true'$", ci, re.M))
+    gated = set(re.findall(r"^\s+if: needs\.select\.outputs\.(\w+) == 'true'(?: && .*)?$", ci, re.M))
     assert gated == set(ts.KNOWN_JOBS) | {ts.WINDOWS_JOB}
     used = {job for _, jobs in ts.load_map() for job in jobs}
     assert used == set(ts.KNOWN_JOBS)

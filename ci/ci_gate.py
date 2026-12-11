@@ -2,7 +2,10 @@
 """ci_gate: all other jobs on this sha are success or skipped.
 
 A needed job that is failure or cancelled fails the gate. Jobs that
-never run (path or event selection) show as skipped and are ok.
+never run (path or event selection) show as skipped and are ok. A job
+rerun in a later attempt counts by its newest conclusive attempt: a later
+cancelled or skipped attempt does not hide an earlier success, a later
+failure still overrides it (si4ai/.github tools/ci_gate_jobs.py).
 The signal jobs (SIGNAL_JOBS) publish this result and are ignored so
 the gate does not wait on itself.
 
@@ -21,6 +24,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 # Workflows that must finish before the gate decides, per event. A
 # workflow that has not registered a run yet still keeps the gate
@@ -263,22 +267,38 @@ def list_runs(repo: str, sha: str, token: str) -> list[dict]:
     return list(data.get("workflow_runs") or [])
 
 
+def shared_jobs_module():
+    """tools/ci_gate_jobs.py of si4ai/.github, placed at .si4ai-tools/ by the workflow.
+
+    The rule for reading a job's attempts lives there once for every si4ai repo; the
+    gate fails closed (red) when it is missing."""
+    tools = Path(__file__).resolve().parents[1] / ".si4ai-tools"
+    if not (tools / "ci_gate_jobs.py").is_file():
+        raise RuntimeError("shared si4ai/.github tools missing at .si4ai-tools/ (failing closed)")
+    if str(tools) not in sys.path:
+        sys.path.insert(0, str(tools))
+    import ci_gate_jobs
+
+    return ci_gate_jobs
+
+
 def list_jobs(repo: str, run_id: int, token: str) -> list[dict]:
-    data = _api(
-        f"https://api.github.com/repos/{repo}/actions/runs/{run_id}/jobs?per_page=100",
-        token,
-    )
-    out = []
-    for job in data.get("jobs") or []:
-        out.append(
-            {
-                "name": job.get("name") or "",
-                "conclusion": job.get("conclusion") or "",
-                "status": job.get("status") or "",
-                "workflow": "",
-            }
+    """Every attempt of every job of a run (filter=all), one verdict per job name.
+
+    The default listing shows only the newest attempt, so a cancelled rerun would hide
+    the attempt that passed. The shared collapse() decides (card 1520)."""
+    shared = shared_jobs_module()
+    raw: list[dict] = []
+    for page in range(1, 6):
+        data = _api(
+            f"https://api.github.com/repos/{repo}/actions/runs/{run_id}/jobs?filter=all&per_page=100&page={page}",
+            token,
         )
-    return out
+        batch = list(data.get("jobs") or [])
+        raw.extend(batch)
+        if len(batch) < 100 or len(raw) >= int(data.get("total_count") or 0):
+            break
+    return shared.collapse(shared.jobs_from_api(raw))
 
 
 def latest_runs(runs: list[dict]) -> list[dict]:

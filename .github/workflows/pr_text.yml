@@ -37,7 +37,7 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: si4ai/.github/.github/workflows/pr_text.yml@ba6be94ccf3d9e58debedc7e110ef497bdfba381
+    uses: si4ai/.github/.github/workflows/pr_text.yml@16246e11ff26ce0f6232b8368f1c39110124b6a4
 
   # Publishes the required check named ci_gate in one pass and exits.
   # Does not hold a runner while other jobs on this sha are still running.
@@ -55,6 +55,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Card 1520: how a job's attempts decide it lives in si4ai/.github
+      # (tools/ci_gate_jobs.py); ci_gate.py loads it from .si4ai-tools/.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 16246e11ff26ce0f6232b8368f1c39110124b6a4
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
+      - run: mv .si4ai-github/tools .si4ai-tools
       - name: Publish ci_gate without waiting
         env:
           GH_TOKEN: ${{ github.token }}

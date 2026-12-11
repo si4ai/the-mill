@@ -281,7 +281,8 @@ def _perm_block(text: str) -> dict[str, str]:
 
 def test_permissions_are_minimal() -> None:
     """Top level read-only (release: none); id-token: write only in publish_pypi."""
-    allowed_write = {("release.yml", "ci"): {"contents": "read", "actions": "read", "checks": "write"},
+    allowed_write = {("release.yml", "ci"): {"contents": "read", "actions": "read", "checks": "write", "pull-requests": "read"},
+                     ("ci.yml", "reuse"): {"contents": "read", "actions": "read", "checks": "read", "pull-requests": "read"},
                      ("release.yml", "publish_pypi"): {"id-token": "write"},
                      ("codeql.yml", "analyze"): {"contents": "read", "security-events": "write"},
                      ("pr_text.yml", "pr_text"): {"contents": "read", "issues": "read", "pull-requests": "read"},
@@ -646,17 +647,18 @@ def test_pytest_runners_are_conditional_and_gates_keep_required_names() -> None:
     text = _code(WF / "ci.yml")
     for name in ("pytest_sql", "pytest_no_sql"):
         run = _job(text, name + "_run")
-        assert "needs: [select, build_pack]" in run
-        assert f"if: needs.select.outputs.{name}_run == 'true'" in run
+        assert "needs: [select, build_pack, reuse]" in run
+        assert f"if: needs.select.outputs.{name}_run == 'true' && " in run
         assert "python ci/run_selected_tests.py --from-env -- tests" in run
         gate = _job(text, name)
-        assert f"needs: [select, {name}_run]" in gate
+        assert f"needs: [select, reuse, {name}_run]" in gate
         assert "if: always() && !cancelled()" in gate
         assert "SELECT_RESULT: ${{ needs.select.result }}" in gate
         assert f"SELECTED: ${{{{ needs.select.outputs.{name}_run }}}}" in gate
         assert f"RUN_RESULT: ${{{{ needs.{name}_run.result }}}}" in gate
         assert 'test "$SELECT_RESULT" = success' in gate
-        assert 'test "$SELECTED" = false || test "$RUN_RESULT" = success' in gate
+        assert '[ "$SELECTED" = false ] || [ "$RUN_RESULT" = success ]' in gate
+        assert '[ "$RUN_RESULT" = skipped ] && [ -n "$REUSED" ]' in gate
         assert "services:" not in gate and "uses:" not in gate
         assert "build_pack" not in gate
     assert "services:" in _job(text, "pytest_sql_run")
