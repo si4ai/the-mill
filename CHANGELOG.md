@@ -28,6 +28,12 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 - fold blockers: rc tag rule test writes LF; missing-program line goes through the redactor (card 1535)
 - tests: skip the release-verify tag rule test on Windows; show bash output in its assertions (card 1536)
 - tw: rg and grep exit 1 is no match, not an error; a bare card number gets a usage error (cards 1551 1552)
+- changelog: regenerate the 0.8.22 block for #658, #659 and #660
+- tests: tag rule test runs on Windows with the bash from Git for Windows (card 1556)
+- tests: a short pytest basetemp so unix socket paths fit on macOS (card 1558)
+- tw: a desk socket too long for a unix socket falls back to a short private path (card 1559)
+- tw: the short-path socket fallback is unix only; Windows keeps the natural path (card 1560)
+- macOS: liveness, the start token and the tw sample come from ps where there is no /proc (card 1561)
 
 ## Last changes
 
