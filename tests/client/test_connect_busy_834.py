@@ -131,6 +131,18 @@ def test_busy_connect_exits_0_and_leaves_a_busy_note(monkeypatch, capsys) -> Non
     assert note and "another session has the seat" in note
 
 
+def test_a_refused_connect_prints_no_backchannel_line(monkeypatch, capsys) -> None:
+    """Card 1506: the backchannel line says the seat is held; a busy seat must not print it."""
+    stop = threading.Event()
+    outcome: dict = {}
+    refused = [ConnectionClosedError(ws_cli.WS_IN_USE_CLOSE, REASON) for _ in range(3)]
+    _patch_connect(monkeypatch, refused, stop, [])
+    ws_cli.run_ws_loop("alice", "seat", stop, None, outcome, True)
+    out = capsys.readouterr().out
+    assert "backchannel" not in out
+    assert '"busy": true' in out
+
+
 def test_a_holder_that_just_closed_is_not_busy(monkeypatch, capsys) -> None:
     stop = threading.Event()
     outcome: dict = {}
