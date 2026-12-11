@@ -17,6 +17,24 @@ from agent_coord.client.seat.status import held_message, look, other_holder
 
 _READY_WAIT_S = 20.0
 _POLL_S = 0.02
+_RUN_STDOUT: int | None = None
+
+
+def keep_stdout_for_run() -> None:
+    """Card 1510: under `mill connect DESK -- CMD`, fd 1 belongs to CMD.
+
+    The connect's own lines (banner, ready, sync, HINT) go to stderr from here on; CMD
+    gets a copy of the original stdout, so its output is its own.
+    """
+    global _RUN_STDOUT
+    if _RUN_STDOUT is not None:
+        return
+    try:
+        sys.stdout.flush()
+    except (OSError, ValueError):
+        pass
+    _RUN_STDOUT = os.dup(1)
+    os.dup2(2, 1)
 
 
 class Running:
@@ -191,7 +209,8 @@ def _start_run(running: Running, run: list[str]) -> Any:
     env[ENV_SOCK] = str(ep["sock"])
     env[ENV_SESSION] = str(ep["secret"])
     try:
-        return subprocess.Popen(list(run), env=env)
+        out = {} if _RUN_STDOUT is None else {"stdout": _RUN_STDOUT}
+        return subprocess.Popen(list(run), env=env, **out)
     except OSError as e:
         print(json.dumps({"ok": False, "error": "connect: CMD did not start: %s" % e}), flush=True)
         return None

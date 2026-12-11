@@ -118,6 +118,10 @@ def _from_json(obj: dict, seen: set[str], sit: set[str], desk: str) -> list[str]
         return []
     if obj.get("connector") == "error":
         return ["POKE error"]
+    if isinstance(obj.get("HINT"), dict):
+        # Card 1513: connect prints HINT lines as JSON; the dict-repr path below stays
+        # for an older connect.
+        obj = obj["HINT"]
     if obj.get("error") == "connect closed":
         return ["CONNECT_CLOSED"]
     if obj.get("mode") == "sit-exit" and isinstance(obj.get("hint"), dict):

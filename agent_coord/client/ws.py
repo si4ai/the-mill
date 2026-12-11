@@ -1160,7 +1160,7 @@ async def _sit_session(
             for old in buf.pop_drops():
                 asyncio.create_task(_notify_drop(ws, old))
         else:
-            print({"HINT": msg}, flush=True)
+            print(_json_line({"HINT": msg}), flush=True)  # card 1513: JSON, not a dict repr
 
     async def multiplex() -> None:
         ws_task: asyncio.Task | None = asyncio.create_task(ws.recv())
@@ -1188,7 +1188,7 @@ async def _sit_session(
 
                         if mill_debug():
                             print(
-                                {"DEBUG": "ws", **(msg if isinstance(msg, dict) else {"raw": raw})},
+                                _json_line({"DEBUG": "ws", **(msg if isinstance(msg, dict) else {"raw": raw})}),
                                 flush=True,
                             )
                     except Exception:
