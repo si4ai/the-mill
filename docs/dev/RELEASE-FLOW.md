@@ -68,27 +68,33 @@ pre-release and measured on the normal hosts before the fold:
    pre-release, `X.Y.Zrc1` (a PR onto the release branch). The changelog
    waits for the final bump: `changelog_generate.py` takes only `X.Y.Z`
    or `X.Y.Z.N`.
-2. The release desk pushes an annotated tag `vX.Y.Zrc1` on that release
+2. validator gives a Pass at that release-branch head. Every build that
+   goes to PyPI needs a validator Pass at its sha, an rc included; the
+   rc is not a fold into `main`, so it is its own Pass. The release desk
+   tags nothing before it.
+3. The release desk pushes an annotated tag `vX.Y.ZrcN` on the passed
    head. `release.yml` reruns CI, and `verify` accepts the rc tag only
    when its commit is on `origin/release/X.Y.Z`. It publishes to real
    PyPI through the same trusted publishing path and `pypi` environment.
    PyPI never lists a pre-release as the latest version, and pip skips
    pre-releases unless the version is pinned or `--pre` is passed, so a
    plain `pip install the-mill` stays on the last final release.
-3. The release desk installs the pinned rc, `the-mill==X.Y.Zrc1`, on the
+4. The release desk installs the pinned rc, `the-mill==X.Y.ZrcN`, on the
    normal hosts: the shared aws office, which everyone uses,
    and the dev wall host. SQL changes go through the usual throwaway A/B
    before the ensure. There is no separate staging office.
-4. gardener dogfoods and measures the rc on those hosts, as a full
+5. gardener dogfoods and measures the rc on those hosts, as a full
    install.
-5. A bug found there is fixed on the release branch, then `rc2`, `rc3`
-   and so on are published, installed and measured the same way. PyPI
+6. A bug found there is fixed on the release branch, then `rc2`, `rc3`
+   and so on go through the same sequence: bump, validator Pass at that
+   head, tag, publish, install, measure. PyPI
    never takes a version twice, so an rc number is never reused. Using up
    version numbers is fine.
-6. Only after gardener confirms the rc post-PyPI does the release desk
+7. Only after gardener confirms the rc post-PyPI does the release desk
    bump `pyproject.toml` to `X.Y.Z` and run the changelog generator. Then
    validator gives one Pass on that release head and folds it into
-   `main`. The final `vX.Y.Z` tag, publish and install follow as below.
+   `main`. The final `vX.Y.Z` tag reuses that fold Pass, so it needs no
+   second one. Publish and install follow as below.
 
 No TestPyPI step: TestPyPI is dropped everywhere. Other products keep
 their current flow, with no rc.
