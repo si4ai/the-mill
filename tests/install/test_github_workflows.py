@@ -568,7 +568,28 @@ def _git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=cwd, env=env, check=True,
                           capture_output=True, text=True).stdout.strip()
 
-@pytest.mark.skipif(os.name == "nt", reason="release workflow runs only on Linux runners")
+def _rule_bash(which=shutil.which, windows: bool = os.name == "nt") -> str:
+    """The bash that runs the tag rule. On Windows a bare "bash" is found by CreateProcess in System32 first,
+    which is the WSL launcher (rc 1 with no distro installed); the rule needs Git Bash, so take the bash PATH
+    finds (the way test_required_gate_exit_status does) and refuse the launcher, falling back to the
+    bin\\bash.exe next to the Git install."""
+    found = which("bash") or ""
+    if not windows:
+        return found or "bash"
+    low = found.lower().replace("/", "\\")
+    if found and "\\windows\\" not in low:
+        return found
+    git = which("git")
+    if git:
+        for up in (1, 2):
+            parents = Path(git).parents
+            if len(parents) > up:
+                cand = parents[up] / "bin" / "bash.exe"
+                if cand.is_file():
+                    return str(cand)
+    raise AssertionError("no Git Bash found (bash on PATH: %r, git: %r)" % (found, git))
+
+
 def test_release_verify_lets_a_prerelease_tag_publish_from_its_release_branch(tmp_path: Path) -> None:
     """A vX.Y.ZrcN tag may publish from a commit on release/X.Y.Z before the
     fold; a final tag still needs main, and an rc tag off its release branch
@@ -597,12 +618,14 @@ def test_release_verify_lets_a_prerelease_tag_publish_from_its_release_branch(tm
     # Bytes with LF endings: write_text turns \n into CRLF on Windows, and bash fails on the CR.
     script.write_bytes(_tag_rule_script().encode("utf-8"))
 
+    bash = _rule_bash()
+
     def run(tag: str, sha: str) -> tuple[int, str]:
-        done = subprocess.run(["bash", str(script)], cwd=clone, capture_output=True, text=True,
+        done = subprocess.run([bash, script.as_posix()], cwd=clone, capture_output=True, text=True,
                               env={**os.environ, "REF_NAME": tag, "TAG_SHA": sha})
         # bash output rides in the assertion message, so a failure shows its cause.
-        return done.returncode, "%s at %s: rc %d\nstdout:\n%s\nstderr:\n%s" % (
-            tag, sha[:12], done.returncode, done.stdout, done.stderr)
+        return done.returncode, "%s at %s via %s: rc %d\nstdout:\n%s\nstderr:\n%s" % (
+            tag, sha[:12], bash, done.returncode, done.stdout, done.stderr)
 
     def code(tag: str, sha: str) -> int:
         rc, why = run(tag, sha)
@@ -776,3 +799,21 @@ def test_shared_org_workflows_use_one_pin() -> None:
     assert set(pins) == {SHARED_PIN}, pins
     for name in ("check_pr_text.py", "check_validator_pass.py"):
         assert not (ROOT / "tools" / name).exists(), name
+
+
+def test_the_tag_rule_bash_is_git_bash_not_the_wsl_launcher_on_windows(tmp_path: Path) -> None:
+    """Card 1556: pytest_windows failed the tag rule test with rc 1 because the bare name "bash" reached
+    System32's WSL launcher. The pick is checked here on any platform with a stand-in PATH."""
+    launcher = r"C:\Windows\System32\bash.exe"
+    git_bash = r"C:\Program Files\Git\bin\bash.exe"
+    assert _rule_bash(lambda n: {"bash": git_bash}.get(n), windows=True) == git_bash
+    assert _rule_bash(lambda n: "/usr/bin/bash", windows=False) == "/usr/bin/bash"
+    root = tmp_path / "Git"
+    (root / "bin").mkdir(parents=True)
+    (root / "cmd").mkdir()
+    (root / "bin" / "bash.exe").write_text("")
+    git = str(root / "cmd" / "git.exe")
+    got = _rule_bash(lambda n: {"bash": launcher, "git": git}.get(n), windows=True)
+    assert Path(got) == root / "bin" / "bash.exe"
+    with pytest.raises(AssertionError, match="no Git Bash"):
+        _rule_bash(lambda n: {"bash": launcher}.get(n), windows=True)
