@@ -195,11 +195,39 @@ CREATE PROCEDURE mill_doing_history(
 BEGIN
   DECLARE v_one BIGINT UNSIGNED;
   DECLARE v_off INT;
+  DECLARE v_total BIGINT;
   SET v_one = NULL;
   IF IFNULL(p_desk, '') <> '' THEN
     SET v_one = IFNULL(MILL_NAME_GET('desk', p_desk), 0);
   END IF;
   SET v_off = (GREATEST(IFNULL(p_page, 1), 1) - 1) * GREATEST(IFNULL(p_size, 50), 1);
+  IF IFNULL(p_on_type, '') = '' THEN
+    -- Card 1512: runs only. Page the doing rows first; the card and the end hop are read
+    -- for that page alone, not for every run on the office.
+    SELECT COUNT(*) INTO v_total FROM doing g0
+     WHERE (v_one IS NULL OR g0.desk_id = v_one)
+       AND (p_since IS NULL OR g0.created >= p_since);
+    SELECT g.id, d.name AS desk, g.created, g.text,
+           IF(g.card IS NULL, NULL, 'todo') AS on_type, g.card AS on_id, 'task' AS act,
+           CAST(NULL AS CHAR) AS evidence, ro.name AS roster,
+           en.at AS ended_at, en.to_state AS ended_by, 'doing' AS src,
+           v_total AS total
+      FROM (SELECT p.*, MILL_DOING_CARD(p.id) AS card
+              FROM (SELECT g0.* FROM doing g0
+                     WHERE (v_one IS NULL OR g0.desk_id = v_one)
+                       AND (p_since IS NULL OR g0.created >= p_since)
+                     ORDER BY g0.created DESC, g0.id DESC
+                     LIMIT v_off, p_size) p) g
+      JOIN name d ON d.id = g.desk_id
+      JOIN name ro ON ro.id = g.roster_id
+      LEFT JOIN LATERAL (
+        SELECT e.at, e.to_state FROM transition e
+         WHERE e.activity_type = 'doing' AND e.activity_id = g.id
+           AND e.to_state IN ('finished', 'failed', 'stale', 'cleared')
+         ORDER BY e.id LIMIT 1
+      ) en ON TRUE
+     ORDER BY g.created DESC, g.id DESC;
+  ELSE
   SELECT x.id, x.desk, x.created, x.text, x.on_type, x.on_id, x.act, x.evidence, x.roster,
          x.ended_at, x.ended_by, x.src,
          COUNT(*) OVER () AS total
@@ -248,6 +276,7 @@ BEGIN
     ) x
    ORDER BY x.created DESC, x.src, x.id DESC
    LIMIT v_off, p_size;
+  END IF;
 END //
 
 DELIMITER ;

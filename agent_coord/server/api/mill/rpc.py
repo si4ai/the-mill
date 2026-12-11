@@ -882,6 +882,9 @@ def _doing_history(c: Book, body: dict[str, Any], desk: str, on: tuple[str, int]
     block: dict[str, Any] = {"n": page, "of": of, "size": size, "entries": total}
     if page < of:
         block["next"] = f"--page {page + 1}"
+    # Card 1502: a tw run's own fields, from its transitions (the row's text column is never written by tw).
+    own = rec_doing.history_fields(
+        c._cn, [int(r["id"]) for r in rows if str(r.get("src") or "doing") == "doing"])
     entries = []
     for r in rows:
         # Card 1207: a doing entry is a tw run (src doing); it ended at its terminal transition (finished,
@@ -903,6 +906,12 @@ def _doing_history(c: Book, body: dict[str, Any], desk: str, on: tuple[str, int]
         else:
             entry["ended"] = how is not None
             entry["ended_by"] = how
+            fields = own.get(int(r["id"]))
+            if fields:
+                entry["text"] = str(fields["command"] or entry["text"])
+                for name in ("watch_id", "command", "card", "pr", "start", "end", "duration_ms", "exit_code",
+                             "cause", "bytes_in", "bytes_out", "parent_watch_id", "version", "session"):
+                    entry[name] = fields[name]
         if r.get("evidence"):
             entry["evidence"] = str(r["evidence"])
         entries.append(entry)
@@ -4589,6 +4598,17 @@ def _h_tw_event(c: Book, body: dict[str, Any], project: str, owner: str | None) 
             dropped.append(name)
             continue
         meta[name] = val
+    # Card 1502: the run's one record rides its end hop. Same drop rule. Command word only (card 1303).
+    record = clean.get("record")
+    if record is not None and kind in ("exit", "crash"):
+        from agent_coord.helpers import tw_record
+
+        got_rec = tw_record.clean(record)
+        if got_rec is not None and got_rec["watch_id"] == wid:
+            got_rec["desk"] = desk
+            meta["rec"] = got_rec
+        else:
+            dropped.append("record")
     if dropped:
         meta["dropped"] = dropped
     cause = clean.get("cause")
@@ -4624,8 +4644,9 @@ def _h_tw_event(c: Book, body: dict[str, Any], project: str, owner: str | None) 
             return {"ok": False, "code": "cap", "msg": doing.cap_hint(c._cn, desk)}
         if (clean.get("wake") is not False and kind in ("stall", "match", "exit", "crash")
                 and done != "noop"):
-            after_commit(c._cn, lambda: wake.post_desk(c._cn, desk, dict(meta)))
-        reply = {"ok": True, **meta}
+            ring = {k: v for k, v in meta.items() if k != "rec"}
+            after_commit(c._cn, lambda: wake.post_desk(c._cn, desk, ring))
+        reply = {"ok": True, **{k: v for k, v in meta.items() if k != "rec"}}
         if kind in ("exit", "crash") and done != "noop":
             # Card 1303: how often this desk hit the same error kind in its last N runs; tw prints it
             # when count is above 1. A read; a failure here never costs the stored event.
@@ -4727,18 +4748,18 @@ def _h_replace_body(c: Book, body: dict[str, Any], project: str, owner: str | No
     office's own words. A letter replace tells desks that already opened it
     (card 1236): their opened mark is cleared and they get one mail notice.
     """
-    from agent_coord.client.body_read import map_refusal, never_read, stale_line
+    from agent_coord.client.body_read import map_refusal, never_read, refusal_line, stale_line
     from agent_coord.server.records import body as rec_body
 
     kind = str(body.get("type") or "")
     if kind not in ("mail", "todo"):
-        raise CoordError("body:type")
+        raise CoordError(refusal_line("body:type", kind, 0))
     try:
         item_id = int(body.get("id") or 0)
     except (TypeError, ValueError):
         item_id = 0
     if item_id < 1:
-        raise CoordError("body:no_such_item")
+        raise CoordError(refusal_line("body:no_such_item", kind, item_id))
     if body.get("history"):
         order = str(body.get("order") or "newest")
         try:
@@ -4752,12 +4773,12 @@ def _h_replace_body(c: Book, body: dict[str, Any], project: str, owner: str | No
             raise CoordError(msg) from exc
     text = body.get("body")
     if text is None or text == "":
-        raise CoordError("body:no_text")
+        raise CoordError(refusal_line("body:no_text", kind, item_id))
     if not owner:
-        raise CoordError("body:no_desk")
+        raise CoordError(refusal_line("body:no_desk", kind, item_id))
     expected = body.get("expected")
     if expected in (None, ""):
-        raise CoordError(never_read(kind, item_id))
+        raise CoordError(never_read(kind, item_id, str(owner), file=False))
     roster = ""
     try:
         row = rec_body.replace(c._cn, kind, item_id, owner, str(text), expected)

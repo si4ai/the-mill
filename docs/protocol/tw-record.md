@@ -1,0 +1,44 @@
+# The tw record (card 1502)
+
+When the command a `tw` run wraps ends, tw prints one record as the last line on stderr and sends the same
+record to the office on the run's end hop. The wrapped command's stdout, stderr and exit code are unchanged.
+tw never reads or merges a wrapped tool's own data, and card 1303 still holds: the record carries the command
+word only, never an argument, a path or a value.
+
+## Line form
+
+```
+tw-record {"v":1,"watch_id":"tw-0123456789abcdef","command":"pytest","start":"2026-12-10T19:30:08.120Z",...}
+```
+
+The prefix is `tw-record ` (with the space). The rest of the line is one compact ASCII JSON object. A reader
+takes lines that start with the prefix and parses the remainder. If the wrapped stderr stopped in the middle of
+a line, tw writes one newline first, so the record always starts its own line.
+
+## Fields (v 1)
+
+| field | meaning |
+|---|---|
+| `v` | record version, 1 |
+| `watch_id` | the run id tw prints on its first stderr line |
+| `command` | the card 1303 command word (`git push`, `pytest`, `rg`), or `other` |
+| `start`, `end` | tw's own clock, ISO UTC with milliseconds |
+| `duration_ms` | `end` minus `start` |
+| `exit` | the exit code tw returns (128 plus the signal for a killed run) |
+| `ended_by` | `finished` (exit 0, not killed) or `failed`, the office's own rule |
+| `cause` | `stopped`, `killed`, or null |
+| `card`, `pr` | the `--card` and `--pr` links, or null |
+| `bytes_in`, `bytes_out` | bytes sent to and read from the command |
+| `desk` | the desk the run belongs to |
+| `session` | the paired session name (`s-xxxx`) the run rides, `root` for the connect's own shell, or null |
+| `parent_watch_id` | the run this one is nested under, or null |
+| `version` | the pack version of the tw that ran it |
+
+## In the office
+
+The end hop stores the record (cleaned again, the office sets `desk`). `mill connected --history` and
+`mill connected --run` read each run's fields from its transitions, so a run from an older tw still shows its
+command word, card, stamps, exit and bytes; only `version` and `session` need the record. The score
+`doing.task.ms_by_command` (read it with `mill score Office doing.task.ms_by_command`) sums the run time by command
+word over the last 30 days for each desk, longest first. The score value holds 64 characters, so only the longest
+commands that fit are listed.

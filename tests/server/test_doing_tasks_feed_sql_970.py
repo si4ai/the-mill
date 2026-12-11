@@ -63,7 +63,7 @@ def _z(at) -> str:
 
 
 def test_state_at_converts_to_utc_with_created(cn, feed):
-    """A session clock that is not UTC must not leave state_at eight hours behind created."""
+    """A session clock that is not UTC: created (book clock) converts to UTC; transition.at is UTC already (card 1509)."""
     event, read = feed
     cur = cn.cursor()
     try:
@@ -93,11 +93,9 @@ def test_state_at_converts_to_utc_with_created(cn, feed):
         cur.close()
     assert row["watch_id"] == "z"
     assert row["created"] == _z(raw_created + timedelta(hours=8))
-    assert row["state_at"] == _z(raw_at + timedelta(hours=8))
+    assert row["state_at"] == _z(raw_at)
     assert row["created"] != _z(raw_created)
-    assert row["state_at"] != _z(raw_at)
-    assert ended == _z(raw_end + timedelta(hours=8))
-    assert ended != _z(raw_end)
+    assert ended == _z(raw_end)
 
 
 def test_list_caps_at_twenty_and_n_is_the_true_count(cn, feed):
