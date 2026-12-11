@@ -1,0 +1,4 @@
+# Settings for the shared si4ai/.github scanners (the role-trailer report).
+# roles are the desk names that may appear in a commit's Role: trailer.
+roles = ["builder", "auditor", "validator", "release", "wall-ui", "gardener", "liaison", "lead", "desk"]
+words_file = "tools/hygiene_words.txt"
