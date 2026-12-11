@@ -5,12 +5,24 @@
 # and every PyPI install is hash-checked: the pinned pip wheel, then a lock in
 # tools/ci-lock/ with --require-hashes (#634). Local dist/ installs use
 # --no-deps --no-build-isolation so they fetch nothing.
+#
+# One workflow, one gate (card 1485): select plans the jobs for this commit
+# (si4ai/.github tools/gate_plan.py plan), each planned job runs, and ci_gate (needs: every
+# job, if: always()) is red unless select succeeded, every planned job is
+# success and every other job is skipped (si4ai/.github tools/gate_plan.py judge). The old
+# ci_gate_signal jobs, which read other workflows' runs from the jobs API,
+# are gone. pr_text, codeql (analyze), the Validator check and the rco
+# report run here as jobs; the separate pr_text.yml and codeql.yml keep
+# only the issue, comment and scheduled runs, which no commit waits on.
 name: ci
 
 on:
   push:
     branches: [main]
   pull_request:
+    # edited: pr_text checks the PR body, so a body edit re-runs the whole
+    # plan for the same commit. A new run can never turn a red head green.
+    types: [opened, edited, synchronize, reopened]
   # The merge queue runs the required checks on the queued squash commit (#810).
   merge_group:
   workflow_dispatch:
@@ -51,6 +63,7 @@ jobs:
       pytest_no_sql_run: ${{ steps.select.outputs.pytest_no_sql_run }}
       pytest_sql_run: ${{ steps.select.outputs.pytest_sql_run }}
       pytest_windows: ${{ steps.select.outputs.pytest_windows }}
+      plan: ${{ steps.plan.outputs.plan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,6 +71,25 @@ jobs:
           persist-credentials: false
       - id: select
         run: python3 ci/test_select.py --github
+      # si4ai/.github at the workflow pin: the shared planner and judge
+      # (tools/gate_plan.py) read this repo's ci/gate.toml.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 1a922f6a1b3ae82644bcca293a9b940d03c151a7
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
+      - name: Plan the gate
+        id: plan
+        env:
+          SELECTED: ${{ toJSON(steps.select.outputs) }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          MQ_BASE_REF: ${{ github.event.merge_group.base_ref }}
+          PUSH_REF: ${{ github.ref }}
+        run: python3 .si4ai-github/tools/gate_plan.py plan
 
   # Card 1520: a selected test job is skipped only when an identical run
   # already passed: same tested tree, job, runner OS and image, Python,
@@ -74,9 +106,10 @@ jobs:
       pull-requests: read
     outputs:
       passed: ${{ steps.reuse.outputs.passed }}
+      keys: ${{ steps.reuse.outputs.keys }}
     steps:
       - id: reuse
-        uses: si4ai/.github/.github/actions/reuse-pass@7bbe827b54336c71bd941ce228a0e8aaa02260fe
+        uses: si4ai/.github/.github/actions/reuse-pass@1a922f6a1b3ae82644bcca293a9b940d03c151a7
         with:
           jobs: pytest_no_sql_run pytest_sql_run
           python-version: ${{ env.PYTHON_VERSION }}
@@ -212,7 +245,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
+          ref: 1a922f6a1b3ae82644bcca293a9b940d03c151a7
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -312,7 +345,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
+          ref: 1a922f6a1b3ae82644bcca293a9b940d03c151a7
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -325,7 +358,7 @@ jobs:
       # Card 1520: this job's fingerprint, kept in a step name the jobs API
       # shows, so a later run can prove it is the same run.
       - id: reuse_key
-        uses: si4ai/.github/.github/actions/reuse-key@7bbe827b54336c71bd941ce228a0e8aaa02260fe
+        uses: si4ai/.github/.github/actions/reuse-key@1a922f6a1b3ae82644bcca293a9b940d03c151a7
         with:
           job: pytest_no_sql_run
       - name: ${{ steps.reuse_key.outputs.key }}
@@ -404,7 +437,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
+          ref: 1a922f6a1b3ae82644bcca293a9b940d03c151a7
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -417,7 +450,7 @@ jobs:
       # Card 1520: this job's fingerprint, kept in a step name the jobs API
       # shows, so a later run can prove it is the same run.
       - id: reuse_key
-        uses: si4ai/.github/.github/actions/reuse-key@7bbe827b54336c71bd941ce228a0e8aaa02260fe
+        uses: si4ai/.github/.github/actions/reuse-key@1a922f6a1b3ae82644bcca293a9b940d03c151a7
         with:
           job: pytest_sql_run
       - name: ${{ steps.reuse_key.outputs.key }}
@@ -525,7 +558,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
+          ref: 1a922f6a1b3ae82644bcca293a9b940d03c151a7
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -572,12 +605,8 @@ jobs:
   # workflow_dispatch. Card pull requests onto a release branch use the
   # selected pytest jobs above instead.
   pytest_full_no_sql:
-    needs: build_pack
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' &&
-       github.base_ref == 'main' &&
-       startsWith(github.head_ref, 'release/'))
+    needs: [select, build_pack]
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pytest_full_no_sql')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -591,7 +620,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
+          ref: 1a922f6a1b3ae82644bcca293a9b940d03c151a7
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -626,12 +655,8 @@ jobs:
       - run: python -m pytest tests -m "not sql"
 
   pytest_full_sql:
-    needs: build_pack
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' &&
-       github.base_ref == 'main' &&
-       startsWith(github.head_ref, 'release/'))
+    needs: [select, build_pack]
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pytest_full_sql')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     services:
@@ -659,7 +684,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
+          ref: 1a922f6a1b3ae82644bcca293a9b940d03c151a7
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -711,7 +736,7 @@ jobs:
   # has the C extension wheel, which is what the book requires.
   pytest_windows:
     needs: [select, build_pack]
-    if: needs.select.outputs.pytest_windows == 'true'
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pytest_windows')
     runs-on: windows-latest
     timeout-minutes: 60
     defaults:
@@ -741,7 +766,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
+          ref: 1a922f6a1b3ae82644bcca293a9b940d03c151a7
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
@@ -824,9 +849,197 @@ jobs:
           path: pytest-sql-windows-junit.xml
           if-no-files-found: warn
 
-  # Publishes the required check named ci_gate in one pass and exits.
-  # Does not hold a runner while other jobs on this sha are still running.
-  ci_gate_signal:
+  # PR and issue text hygiene on pull requests (opened, edited, synchronize,
+  # reopened). The shared workflow runs its event job here; the issue,
+  # comment and daily sweeps stay in pr_text.yml. Card 1336: the job lives
+  # in the shared si4ai/.github workflow, called at a full commit sha.
+  pr_text:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'pr_text')
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    uses: si4ai/.github/.github/workflows/pr_text.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
+
+  # CodeQL code scanning (free on public repos): Python sources and the
+  # workflow files themselves. Card 1336: the job lives in the shared
+  # si4ai/.github codeql workflow, with this repo's config file. It is a
+  # required check on main under the names `analyze / analyze (python)` and
+  # `analyze / analyze (actions)`, so the job keeps the id `analyze`. It runs
+  # on pull requests, in the merge queue and on a push to a branch, never on
+  # a v* tag. The weekly run stays in codeql.yml.
+  analyze:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'analyze')
+    permissions:
+      contents: read
+      security-events: write
+    uses: si4ai/.github/.github/workflows/codeql.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
+    with:
+      languages: '["python", "actions"]'
+      config-file: ./.github/codeql/codeql-config.yml
+
+  # The Validator gate (#810, F110). On main, the merge queue requires
+  # validator_pass: on merge_group it passes only when every PR in the
+  # queue entry has a `validator` success status on its head sha. On
+  # pull_request it reports the state and passes, so a PR can wait for
+  # its PASS without a red check. Card PRs onto a release branch have no
+  # Validator Pass, so the plan leaves this job out unless the base is main.
+  # release.yml grants the permissions this job asks for.
+  validator_pass:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'validator_pass')
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+    uses: si4ai/.github/.github/workflows/validator.yml@1a922f6a1b3ae82644bcca293a9b940d03c151a7
+
+  # rco report job (card 1228): contract diff, selected tests, merge-check
+  # of other open PRs, and token-efficiency metrics on every pull
+  # request, and `rco map --preload` after a push to main. A report that
+  # is not a required check on main. Exit 1 from rco (findings) passes; a
+  # usage error or crash (2 or 3) fails this job and so ci_gate. A pack over
+  # its token budget is a warning in the job summary and in rco-metrics.json
+  # (pack_overrun), never a failed step (card 1304). rco is the PyPI release
+  # pinned in tools/ci-lock/rco.txt, installed hash-checked like every CI
+  # install. Bot desks read the reports from the rco-report artifact (the job
+  # summary needs a browser); rco-metrics.json must be in it or the job fails.
+  rco:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'rco')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: |
+          python -m pip install "pip @ https://files.pythonhosted.org/packages/3f/06/3e4420302363fbb71be3c7f35ce042f54bfca330e3e66b3a2e3c4cca579f/pip-26.2.2-py3-none-any.whl#sha256=fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70"
+          python -m pip install --require-hashes -r tools/ci-lock/rco.txt
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .rco
+          key: rco-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            rco-${{ github.ref_name }}-
+            rco-main-
+      # Each report goes to rco-report/ in full and to the job summary cut
+      # at 200000 bytes (the summary holds 1 MiB per step).
+      - name: Contract report
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -u
+          mkdir -p rco-report
+          base=$(git merge-base "$PR_BASE" "$PR_HEAD")
+          worst=0
+          run() {
+            out=rco-report/$1
+            shift
+            code=0
+            "$@" > "$out" || code=$?
+            head -c 200000 "$out" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$(wc -c < "$out")" -gt 200000 ]; then
+              printf '\n\n(cut; the full %s is in the rco-report artifact)\n' "$out" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            echo "$out: exit $code"
+            if [ "$code" -ge 2 ]; then worst=$code; fi
+          }
+          run diff.md rco diff "$base" "$PR_HEAD" --format markdown
+          run tests.md rco tests "$base" "$PR_HEAD" --format markdown
+          # other open PRs into the same base: text conflicts onto the
+          # base, and the contracts of this PR they use. A failed listing
+          # or fetch is exit 3, never a quiet miss.
+          pick='.[] | select(.base.ref == env.PR_BASE_REF) | .number'
+          pulls=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq "$pick") || {
+            echo "rco: listing open PRs failed" >&2; exit 3; }
+          refs=""
+          for n in $pulls; do
+            [ "$n" = "$PR_NUMBER" ] && continue
+            git fetch -q --no-tags origin "+refs/pull/$n/head:refs/remotes/pr/$n" || {
+              echo "rco: fetching PR $n failed" >&2; exit 3; }
+            refs="$refs pr/$n"
+          done
+          if [ -n "$refs" ]; then
+            # shellcheck disable=SC2086 # one ref per word
+            run merge-check.md rco merge-check $refs --onto "$PR_BASE" --base "$base" --head "$PR_HEAD" --format markdown
+          else
+            echo "no other open PRs into $PR_BASE_REF: no merge-check." >> "$GITHUB_STEP_SUMMARY"
+            echo "no other open PRs into $PR_BASE_REF: no merge-check." > rco-report/merge-check.md
+          fi
+          exit "$worst"
+      # Bytes and tokens an agent reads without rco (changed files plus
+      # their imports) and with the rco pack for the same files.
+      - name: Token metrics
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          mkdir -p rco-report
+          base=$(git merge-base "$PR_BASE" "$PR_HEAD")
+          git diff --name-only -z --no-renames "$base" "$PR_HEAD" --diff-filter=d > rco-report/changed.z
+          if [ -s rco-report/changed.z ]; then
+            # Exit 1 is findings (a changed module reads stale against the main store), not an error;
+            # xargs would fold it into 123, so rco runs directly. 2 and up still fail.
+            mapfile -d '' changed < rco-report/changed.z
+            code=0
+            rco map "$PR_HEAD" --format markdown --out rco-report/pack.md --for "${changed[@]}" || code=$?
+            if [ "$code" -gt 1 ]; then exit "$code"; fi
+          else
+            : > rco-report/pack.md
+          fi
+          line=$(grep -E '^# budget used:' rco-report/pack.md || true)
+          if [ -n "$line" ]; then
+            printf '%s\n' "$line" >> "$GITHUB_STEP_SUMMARY"
+            python3 -c 'import re,sys;m=re.search(r"~(\d+) / (\d+)", sys.argv[1]);print("::warning title=rco pack budget::"+sys.argv[1]) if m and int(m.group(1))>int(m.group(2)) else None' "$line"
+          fi
+          python tools/rco_metrics.py measure --base "$base" --head "$PR_HEAD" \
+            --pr "$PR_NUMBER" --pack rco-report/pack.md --out rco-report/rco-metrics.json
+      - name: Metrics file present
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: python tools/rco_metrics.py check rco-report/rco-metrics.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        with:
+          name: rco-report
+          path: rco-report/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Update the store
+        if: github.event_name == 'push'
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -u
+          code=0
+          rco map --preload --name "$REF_NAME" || code=$?
+          case "$code" in
+            0|1) exit 0 ;;
+            *) exit "$code" ;;
+          esac
+
+  # The required check on release/**. Red unless select succeeded, every
+  # planned job is success and every other job is skipped (si4ai/.github tools/gate_plan.py
+  # judge). Runs on cancel too, so a cancelled run never leaves a stale green.
+  ci_gate:
     needs:
       - select
       - reuse
@@ -842,33 +1055,40 @@ jobs:
       - pytest_full_no_sql
       - pytest_full_sql
       - pytest_windows
-    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push')
+      - pr_text
+      - analyze
+      - validator_pass
+      - rco
+    if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # The judge proves a reuse-pass skip again through the API.
     permissions:
       contents: read
       actions: read
-      checks: write
+      checks: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Card 1520: how a job's attempts decide it lives in si4ai/.github
-      # (tools/ci_gate_jobs.py); ci_gate.py loads it from .si4ai-tools/.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: si4ai/.github
-          ref: 7bbe827b54336c71bd941ce228a0e8aaa02260fe
+          ref: 1a922f6a1b3ae82644bcca293a9b940d03c151a7
           path: .si4ai-github
           persist-credentials: false
           sparse-checkout: tools
-      - run: mv .si4ai-github/tools .si4ai-tools
-      - name: Publish ci_gate without waiting
+      - name: Judge the plan
         env:
+          NEEDS: ${{ toJSON(needs) }}
+          PLAN: ${{ needs.select.outputs.plan }}
+          REUSED: ${{ needs.reuse.outputs.passed }}
+          REUSE_KEYS: ${{ needs.reuse.outputs.keys }}
           GH_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
-          MQ_BASE_REF: ${{ github.event.merge_group.base_ref }}
-        run: python3 ci/ci_gate.py --once --publish-check
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: python3 .si4ai-github/tools/gate_plan.py judge

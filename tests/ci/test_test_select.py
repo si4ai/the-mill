@@ -76,11 +76,11 @@ def test_single_star_stays_in_one_directory() -> None:
 
 
 def test_real_map_names_only_jobs_ci_yml_gates_on_select() -> None:
-    """The path map names the path-selected jobs. ci.yml also gates
-    pytest_windows on a select output, but that bit is event-based."""
+    """The path map names the path-selected jobs. pytest_windows is planned
+    by the shared into_main rule (ci/gate.toml), not by a select output."""
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     gated = set(re.findall(r"^\s+if: needs\.select\.outputs\.(\w+) == 'true'(?: && .*)?$", ci, re.M))
-    assert gated == set(ts.KNOWN_JOBS) | {ts.WINDOWS_JOB}
+    assert gated == set(ts.KNOWN_JOBS)
     used = {job for _, jobs in ts.load_map() for job in jobs}
     assert used == set(ts.KNOWN_JOBS)
     assert ts.WINDOWS_JOB not in used

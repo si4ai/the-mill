@@ -1,0 +1,25 @@
+# The jobs ci.yml plans for each event; si4ai/.github tools/gate_plan.py
+# (checked out at the workflow pin) reads this. Ported from card 1485's
+# planner rules.
+# always: jobs that scan the whole pack, the commit messages or the diff;
+# pytest_sql and pytest_no_sql keep the required names on main and judge
+# select (and a proven reuse skip) themselves; reuse always runs.
+always = ["reuse", "build_pack", "check_pack", "hidden_code_report", "mill_cli_smoke",
+          "precheck", "pytest_sql", "pytest_no_sql"]
+# path-selected: planned when ci/test_select.py sets the flag
+flagged = ["pytest_no_sql_run", "pytest_sql_run"]
+# every merge into main: the Validator pass and Windows (a fixed rule,
+# so a wrong select flag turns the gate red)
+into_main = ["validator_pass", "pytest_windows"]
+event_jobs.pull_request = ["pr_text", "rco", "analyze"]
+event_jobs.merge_group = ["analyze"]
+event_jobs.push = ["analyze", "rco"]
+event_jobs.workflow_dispatch = ["pytest_full_no_sql", "pytest_full_sql"]
+# a v* tag push (release.yml calls ci.yml): the full suites again
+tag = ["pytest_full_no_sql", "pytest_full_sql"]
+
+# the release fold into main runs both full suites
+[fold]
+jobs = ["pytest_full_no_sql", "pytest_full_sql"]
+base = "main"
+head_prefix = "release/"
