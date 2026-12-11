@@ -410,11 +410,11 @@ BEGIN
   SELECT v_id AS id, p_kpi AS kpi, 'retired' AS op;
 END //
 
--- 0.7.5 (#288 step 1): read series. p_kpi names one score: its definition plus the
--- newest p_limit points by time (--at, else when recorded; idx_score_at). The
--- roster-owned definition (desk_id NULL, beta 0.8.0) wins, then the newest desk row. An
--- empty legacy desk row (no value, no points) is never returned (#305). p_kpi '' lists the
--- roster: every live score with its newest p_limit points. One row per point; a
+-- 0.7.5 (#288 step 1): read series. p_kpi names a score: one series per desk that records
+-- it (card 1586; before, only the newest-updated one), each with its definition plus its
+-- newest p_limit points by time (--at, else when recorded; idx_score_at), the newest-updated
+-- series first. An empty legacy desk row (no value, no points) is never returned (#305).
+-- p_kpi '' lists the roster: every live score with its newest p_limit points. One row per point; a
 -- score with no points is one row with point_id NULL. Soft-deleted scores are skipped.
 -- owner is the desk of a desk row, else the roster's name (beta 0.8.0: a roster-owned row has no desk).
 CREATE PROCEDURE mill_score_points(
@@ -424,28 +424,16 @@ CREATE PROCEDURE mill_score_points(
 )
 BEGIN
   DECLARE v_proj BIGINT UNSIGNED;
-  DECLARE v_id BIGINT UNSIGNED;
   DECLARE v_n INT;
-  DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_id = NULL;
   SET v_n = LEAST(GREATEST(IFNULL(p_limit, 10), 1), 100);
   SET v_proj = MILL_NAME_GET('roster', p_project);
   IF v_proj IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'no such project (MILL_NAME_GET)';
   END IF;
   IF IFNULL(p_kpi, '') <> '' THEN
-    SELECT s.id INTO v_id FROM score s
-      JOIN member m ON m.desk_id = s.desk_id AND m.name_id = v_proj
-      LEFT JOIN activity a ON a.type = 'score' AND a.id = s.id
-     WHERE s.kpi = p_kpi AND a.deleted IS NULL
-       AND (
-         EXISTS (SELECT 1 FROM score_point sp WHERE sp.score_id = s.id)
-         OR IFNULL(JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.target')), '') <> ''
-         OR IFNULL(JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.better')), '') <> ''
-         OR IFNULL(JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.unit')), '') <> ''
-         OR IFNULL(JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.reading')), '') <> ''
-       )
-     ORDER BY s.updated DESC
-     LIMIT 1;
+    -- card 1586: every desk's series of this name, one row per point, newest-updated series first.
+    -- The read used to pick one series (ORDER BY s.updated DESC LIMIT 1), so a desk reading its own
+    -- series got whichever desk wrote last. The caller picks its own from these.
     SELECT s.id, s.kpi,
            -- card 1578: a text-valued score (doing.task.last_run, ms_by_command) has no points;
            -- its upserted reading is the latest.
@@ -459,15 +447,25 @@ BEGIN
            dn.name AS owner, p.id AS point_id, p.value AS v, p.created AS at,
            p.note, pn.name AS desk
       FROM score s
+      JOIN member m ON m.desk_id = s.desk_id AND m.name_id = v_proj
+      LEFT JOIN activity a ON a.type = 'score' AND a.id = s.id
       LEFT JOIN name dn ON dn.id = s.desk_id
-      LEFT JOIN (SELECT sp.score_id, sp.id, sp.value, sp.created, sp.note, sp.desk_id
+      LEFT JOIN (SELECT sp.score_id, sp.id, sp.value, sp.created, sp.note, sp.desk_id,
+                        ROW_NUMBER() OVER (PARTITION BY sp.score_id ORDER BY sp.created DESC, sp.id DESC) AS rn
                    FROM score_point sp
-                  WHERE sp.score_id = v_id
-                  ORDER BY sp.created DESC, sp.id DESC
-                  LIMIT v_n) p ON p.score_id = s.id
+                   JOIN score s2 ON s2.id = sp.score_id AND s2.kpi = p_kpi
+                   JOIN member m2 ON m2.desk_id = s2.desk_id AND m2.name_id = v_proj) p
+             ON p.score_id = s.id AND p.rn <= v_n
       LEFT JOIN name pn ON pn.id = p.desk_id
-     WHERE v_id IS NOT NULL AND s.id = v_id
-     ORDER BY p.created DESC, p.id DESC;
+     WHERE s.kpi = p_kpi AND a.deleted IS NULL
+       AND (
+         EXISTS (SELECT 1 FROM score_point sp WHERE sp.score_id = s.id)
+         OR IFNULL(JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.target')), '') <> ''
+         OR IFNULL(JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.better')), '') <> ''
+         OR IFNULL(JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.unit')), '') <> ''
+         OR IFNULL(JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.reading')), '') <> ''
+       )
+     ORDER BY s.updated DESC, s.id, p.created DESC, p.id DESC;
   ELSE
     SELECT s.id, s.kpi,
            -- card 1578: a text-valued score (doing.task.last_run, ms_by_command) has no points;
