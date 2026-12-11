@@ -77,7 +77,7 @@ pre-release and measured on the normal hosts before the fold:
    plain `pip install the-mill` stays on the last final release.
 3. The release desk installs the pinned rc, `the-mill==X.Y.Zrc1`, on the
    normal hosts: the shared aws office, which everyone uses,
-   and omen, the dev wall. SQL changes go through the usual throwaway A/B
+   and the dev wall host. SQL changes go through the usual throwaway A/B
    before the ensure. There is no separate staging office.
 4. gardener dogfoods and measures the rc on those hosts, as a full
    install.
