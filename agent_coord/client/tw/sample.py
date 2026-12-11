@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 
 
 def take(pid: int) -> dict[str, int]:
@@ -17,7 +18,33 @@ def take(pid: int) -> dict[str, int]:
         return {}
 
 
+def _has_procfs() -> bool:
+    return os.path.isdir("/proc/self")
+
+
+def _ps(pid: int) -> dict[str, int]:
+    """rss and cpu_ms from ps where there is no /proc (macOS). Other keys stay unknown."""
+    done = subprocess.run(
+        ["ps", "-o", "rss=,time=", "-p", str(pid)],
+        capture_output=True, text=True, timeout=5, env={**os.environ, "LC_ALL": "C"},
+    )
+    fields = done.stdout.split()
+    if done.returncode != 0 or len(fields) < 2:
+        return {}
+    out: dict[str, int] = {"rss": int(fields[0]) * 1024}
+    secs = 0.0
+    for part in fields[1].split(":"):
+        secs = secs * 60 + float(part)
+    out["cpu_ms"] = int(secs * 1000)
+    return out
+
+
 def _posix(pid: int) -> dict[str, int]:
+    if not _has_procfs():
+        try:
+            return _ps(pid)
+        except (ValueError, subprocess.SubprocessError):
+            return {}
     out: dict[str, int] = {}
     status_path = "/proc/%s/status" % pid
     try:

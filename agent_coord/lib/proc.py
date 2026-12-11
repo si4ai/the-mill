@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
+import zlib
 
 
 def this_process() -> tuple[int, int]:
@@ -50,7 +52,43 @@ def holder_dead(pid: int | None, start: int | None) -> bool:
     return False
 
 
+def _has_procfs() -> bool:
+    return os.path.isdir("/proc/self")
+
+
+def _ps_token(pid: int) -> int | None:
+    """Liveness and a start token where there is no /proc (macOS): ps stat and start time.
+
+    None when the process is gone or a zombie; 0 when it is alive but ps cannot say more.
+    """
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return None
+    except PermissionError:
+        pass
+    except OSError:
+        return None
+    try:
+        done = subprocess.run(
+            ["ps", "-o", "stat=,lstart=", "-p", str(pid)],
+            capture_output=True, text=True, timeout=5, env={**os.environ, "LC_ALL": "C"},
+        )
+    except (OSError, subprocess.SubprocessError):
+        return 0
+    text = done.stdout.strip()
+    if done.returncode != 0 or not text:
+        return None
+    stat, _, started = text.partition(" ")
+    if stat.startswith("Z"):
+        return None
+    started = " ".join(started.split())
+    return (zlib.crc32(started.encode("utf-8")) or 1) if started else 0
+
+
 def _posix_token(pid: int) -> int | None:
+    if not _has_procfs():
+        return _ps_token(pid)
     path = f"/proc/{pid}/stat"
     try:
         with open(path, encoding="utf-8") as f:
