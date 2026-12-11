@@ -96,7 +96,6 @@ paths = [
   "tests/client/test_body_stale_hint_1288.py",
   "tests/install/test_rco_workflow_1228.py",
   "pins/**",
-  "tests/tools/test_check_hidden_code.py",
   "tests/tools/test_check_failure_classes.py",
   "**/*.py",
   "tests/**",

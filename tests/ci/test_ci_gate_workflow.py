@@ -52,6 +52,7 @@ def test_each_watched_workflow_has_a_final_signal_job():
     needed = {
         "ci.yml": [
             "select",
+            "reuse",
             "build_pack",
             "check_pack",
             "hidden_code_report",

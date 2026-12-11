@@ -10,6 +10,30 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 ## New changes
 
+0.8.21 (2026-12-10)
+
+- Dependabot PRs no longer fail the PR squash-message name-token check.
+- Dependabot refreshes of the CI locks keep setuptools and pip; fastapi floor is 0.165.1.
+- connect: name the exit reason when this shell's connect exited
+- card 1507: tw runs a command with hundreds of arguments and says why when the link refuses a run
+- card 1505: tw keeps its per-run socket inside the unix path limit under a deep mill home
+- tests: clear the live desk session variables in every test (card 1511)
+- Dependency bumps from the open Dependabot PRs on release/0.8.21.
+- docs, tests: tw keeps the last line; a doubled -q hides the pytest totals (card 1514)
+- connected: say what --who and --desk each mean in the help and the refusal (card 1517)
+- #1502 tw run record: history and run read each run's own fields
+- #1508 tw link: a sitting connect sends hops by its own bridge; #1509 run reads take UTC stamps as they are
+- card 1504: replace-body no longer refuses "read it first" after a read made while the connect was starting; every body:* refusal is one line naming its cause and next step
+- card 1515: tw: `connect -- CMD` waits until this connect's tw link serves the desk before it starts CMD.
+- connected: `mill connected --history` pages the runs before reading each run's card and end, so it no longer slows with the run count (card 1512).
+- connect: `mill connect DESK -- CMD` leaves CMD's stdout to CMD, HINT lines print as JSON, and the busy-seat refusal names mill pair (cards 1510, 1513, 1516).
+- send and reply: an identical retry inside 3 minutes returns the stored letter instead of making a second one; a busy seat no longer prints the backchannel line.
+- ci: run the shared hidden-code scanner from si4ai/.github; drop the local copies of check_hidden_code.py and docs_only.py.
+- changed: CI skips a selected test job that already passed on an identical fingerprint; ci_gate reads every attempt
+- Fixed: the retry folder works on Windows, and the card 1502 and 1507 tw tests expect the platform newline and the Windows exit code.
+
+## Last changes
+
 0.8.20 (2026-12-05)
 
 - ci: run pytest on the tests rco tests selects
@@ -61,36 +85,3 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 - tests: wall and non-wall suites pass on the Windows runner, with no skips
 - ci: check_pack allows the ordinary words america, angeles and command at a mid-line start
 - ci: pin filelock 4.3.0 so pip-audit on the lock is clean
-
-## Last changes
-
-0.8.19 (2026-11-27)
-
-- card 1293: record the 0.8.18 failure-class list
-- card 1310: CI checks that skill examples with --desk are the no-connect form
-- reword the 0.8.18 failure-class note so it is not a mill --desk example
-- card 1324: exact-edge tests for the 7d and 30d doing-error windows
-- card 1311: replay wake events against the model (slice 1)
-- card 1312: scan for wake writes that skip the wake queue code (slice 1)
-- card 1329: wake bypass scan warnings from #526
-- card 1328: wake trace replay and collect warnings from #525
-- card 1312: bypass scan reads card status writes
-- card 1311: trace_conform replays todo (card status) events
-- card 1312: bypass scan skips quoted strings in a SET list
-- card 1334: pr_text name-token skip applies to dependabot only, not every bot account
-- card 1335: pr_text name-token skip needs the exact dependabot login
-- card 1336: call the shared si4ai/.github pr_text, validator and codeql workflows; drop the local copies
-- card 1321: a tw start records the wake that started the run
-- the rco report job pins repo-context-optimizer 0.1.7 (hash-locked)
-
-0.8.18 (2026-11-24)
-
-- card 1293: record the 0.8.17 failure-class list
-- 1302: rco token metrics step accepts rco pack findings exit
-- 1289: tw run bytes per card and per PR (server half)
-- A tw run records byte counts, and can name its card and pull.
-- 1303: tw command word and doing-error counts (server half)
-- 1304: warn when an rco pack is over its token budget
-- A tw run records its command word and prints a repeated error count.
-- #1303 Wall desks: paint doing errors in the desk score row
-- 1303 add the repeat-errors habit and name both doing-error score keys

@@ -219,6 +219,24 @@ def _rpc_bridge_files() -> list[Path]:
     return found
 
 
+def own_bridge(pid: int | None = None) -> dict[str, Any] | None:
+    """The live bridge file this process itself published (its pid), or None.
+
+    Card 1508: a connect knows its own bridge without asking who launched it. bridge_for_parent
+    matches the launcher's pid, which is stale once the launching shell exits (the connect is
+    reparented) and ambiguous when several connects share one launcher.
+    """
+    me = int(os.getpid() if pid is None else pid)
+    for path in _rpc_bridge_files():
+        peeked = _peek_json(path)
+        if not isinstance(peeked, dict) or int(peeked.get("pid") or 0) != me:
+            continue
+        row = _load_rpc_bridge(path)
+        if row:
+            return row
+    return None
+
+
 def bridge_for_parent(parent_pid: int | None = None) -> dict[str, Any] | None:
     """The one live bridge launched by this parent. None if not exactly one.
 
@@ -724,7 +742,11 @@ def _retry_key(command: str, args: dict[str, Any]) -> str:
 
 
 def _retry_path(key: str) -> Path:
-    root = os.environ.get("TEMP") or os.environ.get("TMP") or "."
+    root = os.environ.get("TEMP") or os.environ.get("TMP")
+    if not root:
+        from agent_coord.client.seat.sock import runtime_dir
+
+        root = str(runtime_dir())  # a private folder; "." left the id in whatever directory ran the command
     folder = Path(root) / "mill-rpc-retry"
     folder.mkdir(parents=True, exist_ok=True)
     return folder / (key + ".json")
@@ -742,7 +764,7 @@ def load_retry_id(command: str, args: dict[str, Any], *, now: float | None = Non
         age = stamp - float(row.get("at") or 0)
     except (TypeError, ValueError):
         age = 10_000
-    if age > 180 or age < 0:
+    if age > RETRY_WINDOW_S or age < 0:
         try:
             path.unlink()
         except OSError:
@@ -751,12 +773,29 @@ def load_retry_id(command: str, args: dict[str, Any], *, now: float | None = Non
     return str(row.get("id") or "")
 
 
-def save_retry_id(command: str, args: dict[str, Any], req_id: str) -> None:
+def save_retry_id(command: str, args: dict[str, Any], req_id: str, *, done: bool = False) -> None:
     path = _retry_path(_retry_key(command, args))
     path.write_text(
-        json.dumps({"id": req_id, "at": time.time()}, separators=(",", ":")),
+        json.dumps({"id": req_id, "at": time.time(), "done": bool(done)}, separators=(",", ":")),
         encoding="utf-8",
     )
+
+
+# Card 1506: a send or reply that succeeded keeps its id for RETRY_WINDOW_S. An identical call in
+# that window (a retry loop that misread the first answer) carries the same id, and the office
+# returns the stored letter instead of making another one.
+IDEMPOTENT_COMMANDS = frozenset({"send", "reply"})
+RETRY_WINDOW_S = 180
+
+
+def retry_was_done(command: str, args: dict[str, Any]) -> bool:
+    """True when the saved id for this call belongs to a send that already succeeded."""
+    path = _retry_path(_retry_key(command, args))
+    try:
+        row = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return False
+    return bool(isinstance(row, dict) and row.get("done"))
 
 
 def clear_retry_id(command: str, args: dict[str, Any]) -> None:
@@ -1142,7 +1181,7 @@ async def _sit_session(
             for old in buf.pop_drops():
                 asyncio.create_task(_notify_drop(ws, old))
         else:
-            print({"HINT": msg}, flush=True)
+            print(_json_line({"HINT": msg}), flush=True)  # card 1513: JSON, not a dict repr
 
     async def multiplex() -> None:
         ws_task: asyncio.Task | None = asyncio.create_task(ws.recv())
@@ -1170,7 +1209,7 @@ async def _sit_session(
 
                         if mill_debug():
                             print(
-                                {"DEBUG": "ws", **(msg if isinstance(msg, dict) else {"raw": raw})},
+                                _json_line({"DEBUG": "ws", **(msg if isinstance(msg, dict) else {"raw": raw})}),
                                 flush=True,
                             )
                     except Exception:
@@ -1576,10 +1615,19 @@ def run_ws_loop(
     try:
         import websockets
     except ImportError:
-        print(
-            "connect: websockets not installed; backchannel off (wake catch-up still works)",
-            flush=True,
-        )
+        # Every desk command and tw ride this socket; a connect without it is no
+        # connect. Fail loudly and nonzero, and leave the reason for sibling commands.
+        from agent_coord.client.session_errors import CONNECT_NO_WEBSOCKETS
+
+        print(_json_line({"ok": False, "error": CONNECT_NO_WEBSOCKETS, "desk": desk}), flush=True)
+        try:
+            write_connect_fail(desk, CONNECT_NO_WEBSOCKETS)
+        except (OSError, ValueError):
+            pass
+        if outcome is not None:
+            outcome["exit"] = 1
+            outcome["error"] = CONNECT_NO_WEBSOCKETS
+        stop.set()
         return
     import asyncio
 
@@ -1620,12 +1668,14 @@ def run_ws_loop(
         async with conn as ws:
             who = slug_desk(desk)
             sit_url = url.split("?")[0]
-            print(_json_line({"backchannel": "ws", "url": sit_url, "desk": who}), flush=True)
-            _bc_log(f"ws recv sit desk={who} url={sit_url}")
             # connect -r: the office sends the sync only once the seat is ours, so
             # read it before publishing a bridge; a refusal (4409) raises here and
             # never touches the holder's bridge file on this computer (#332).
+            # Card 1506: the backchannel line says the seat is held, so a refused connect
+            # must not print it (a busy seat looked like a live one to a retry loop).
             first = await ws.recv() if refuse else None
+            print(_json_line({"backchannel": "ws", "url": sit_url, "desk": who}), flush=True)
+            _bc_log(f"ws recv sit desk={who} url={sit_url}")
             try:
                 await _sit_session(
                     ws, who, stop, buf, reconnect=_reopen, outcome=outcome, first_frame=first
@@ -1920,6 +1970,7 @@ def mill_ws_call(
 
     args = {k: v for k, v in dict(body).items() if k not in ("verb", "cmd", "owner", "token")}
     req_id = load_retry_id(command, args) or str(uuid.uuid4())
+    repeat_of_done = command in IDEMPOTENT_COMMANDS and retry_was_done(command, args)
 
     def _once() -> Any:
         if via_run:
@@ -1996,7 +2047,16 @@ def mill_ws_call(
             out = dict(msg)
             if not isinstance(out.get("sync"), list):
                 out["sync"] = list(out.get("sync") or [])
-            clear_retry_id(command, args)
+            if command in IDEMPOTENT_COMMANDS and msg.get("ok") is True:
+                save_retry_id(command, args, req_id, done=True)
+                if repeat_of_done:
+                    print(
+                        "mill: this %s was already stored a moment ago; the office returned that "
+                        "letter and made no new one (change the text to send another)" % command,
+                        file=sys.stderr,
+                    )
+            else:
+                clear_retry_id(command, args)
             return out
         err = str(err_text or "ws rpc failed")
         if err.startswith("ws rpc: no reply in 30s"):

@@ -92,3 +92,49 @@ def test_reply_request_id_runs_the_handler_once(monkeypatch):
     )
     assert calls["n"] == 1
     assert second == first
+
+
+def _bridge(monkeypatch, tmp_path):
+    """A fake sitting bridge. Returns the list of request ids it saw."""
+    monkeypatch.setenv("TEMP", str(tmp_path))
+    monkeypatch.setenv("TMP", str(tmp_path))
+    monkeypatch.setattr(ws_cli, "bridge_for_parent", lambda parent_pid=None: {"desk": "alice", "secret": "s"})
+    seen: list = []
+
+    def call(ep, req, timeout=35.0):
+        seen.append(req["id"])
+        return {"id": req["id"], "ok": True, "result": {"id": 7}, "sync": []}
+
+    monkeypatch.setattr("agent_coord.client.seat.sock.call", call)
+    return seen
+
+
+def test_a_repeated_send_carries_the_same_id_so_the_office_makes_no_second_letter(
+    monkeypatch, tmp_path, capsys
+):
+    seen = _bridge(monkeypatch, tmp_path)
+    body = {"verb": "send", "to": ["release"], "body": "the report"}
+    ws_cli.mill_ws_call(dict(body), desk="alice", via_run=False)
+    assert capsys.readouterr().err == ""
+    ws_cli.mill_ws_call(dict(body), desk="alice", via_run=False)
+    assert seen[0] == seen[1]
+    assert "already stored" in capsys.readouterr().err
+    ws_cli.mill_ws_call(dict(body, body="another report"), desk="alice", via_run=False)
+    assert seen[2] != seen[0]
+
+
+def test_a_repeated_todo_is_not_held_to_its_first_id(monkeypatch, tmp_path):
+    seen = _bridge(monkeypatch, tmp_path)
+    body = {"verb": "todo", "need": "x"}
+    ws_cli.mill_ws_call(dict(body), desk="alice", via_run=False)
+    ws_cli.mill_ws_call(dict(body), desk="alice", via_run=False)
+    assert seen[0] != seen[1]
+
+
+def test_the_retry_folder_is_never_the_current_directory(monkeypatch, tmp_path):
+    monkeypatch.delenv("TEMP", raising=False)
+    monkeypatch.delenv("TMP", raising=False)
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    monkeypatch.chdir(tmp_path.parent)
+    path = ws_cli._retry_path("k")
+    assert tmp_path in path.parents

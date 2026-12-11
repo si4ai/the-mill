@@ -182,7 +182,8 @@ to stop it.
 
 ### `hidden_code_report`
 
-Runs `tools/check_hidden_code.py --base B --head H`, with the range
+Runs `tools/check_hidden_code.py --base B --head H` from si4ai/.github,
+checked out at the shared pin (card 1487), with the range
 picked per event: the PR diff from its merge base, the queued squash
 against its base, or the push range. It lists code a mapped test job
 may never see: executable files no `ci/test-select.toml` rule matches,
@@ -447,7 +448,7 @@ and accepts an ordinary word at any position.
 | ordinary words | `ordinary_words()`: lower-case words in the tree, plus `tools/hygiene_words.txt` | Words that pass at a line or sentence start (and anywhere in comment prose). |
 | `NAME_TOKEN_SCAN_SINCE` (`f3aeff8`) | `tools/check_pack.py` | The history-scrub cut (12 Oct 2026). The history scan reads only commits after it. |
 | `NAME_TOKEN_REVIEWED` | `tools/check_pack.py` | 22 commits after the cut that were read by hand on 18 Oct 2026 and kept. The code comment says a new commit is never added; reword it before it is pushed. |
-| Dependabot and Copilot exceptions | `tools/check_pack.py` | A commit by Dependabot's exact identity with its sign-off skips the rule. For the Copilot agent's exact identity, a first line of `Initial plan` is not read. |
+| Dependabot and Copilot exceptions | `tools/check_pack.py` | A commit by Dependabot's exact identity with its sign-off skips the rule. A PR whose platform-reported author is Dependabot (exact id, exact login, type Bot) skips it in `--pr-message`, because a PR squash message has no sign-off line; the other message rules still run. Text in the body never grants the skip. For the Copilot agent's exact identity, a first line of `Initial plan` is not read. |
 
 ### What it scans
 

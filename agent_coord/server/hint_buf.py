@@ -266,7 +266,7 @@ def _drain_one(
             if not replay:
                 # #670: a live skip answers the HINT line just printed. A replay is
                 # not reprinted (#618), so its skip has nothing to answer; the log keeps it.
-                print({"watch": "skip", "desk": buf.desk, "route": frame.get("route")}, flush=True)
+                print(json.dumps({"watch": "skip", "desk": buf.desk, "route": frame.get("route")}, default=str), flush=True)
             ms = (time.perf_counter() - t0) * 1000.0
             _bc_log(
                 f"hint drain desk={buf.desk} hint={hint} id={frame.get('id')} ok={ok} watch=skip q={buf.q.qsize()}"
@@ -295,17 +295,17 @@ def _drain_one(
             finish_sit_exit(buf, frame, hint, t0, stop, outcome, ok=ok)
             return
         if kind == "work":
-            print({"route": "hit", "desk": buf.desk}, flush=True)
+            print(json.dumps({"route": "hit", "desk": buf.desk}), flush=True)
         elif kind == "suppress":
-            print({"route": "suppress", "desk": buf.desk}, flush=True)
+            print(json.dumps({"route": "suppress", "desk": buf.desk}), flush=True)
     except NotImplementedError as e:
         ok = 0
         err = str(e)[:160]
-        print({"connector": "stub", "detail": err}, flush=True)
+        print(json.dumps({"connector": "stub", "detail": err}), flush=True)
     except Exception as e:
         ok = 0
         err = str(e)[:160]
-        print({"connector": "error", "detail": err}, flush=True)
+        print(json.dumps({"connector": "error", "detail": err}), flush=True)
     ms = (time.perf_counter() - t0) * 1000.0
     _bc_log(
         f"hint drain desk={buf.desk} hint={hint} id={frame.get('id')} ok={ok} q={buf.q.qsize()}"
@@ -337,7 +337,7 @@ def drain_loop(
         replay = bool(msg.get("replay"))
         buf.append_file(frame)
         if not replay:
-            print({"HINT": frame}, flush=True)
+            print(json.dumps({"HINT": frame}, default=str), flush=True)  # card 1513: JSON
         if hint == "PING":
             ms = (time.perf_counter() - t0) * 1000.0
             _bc_log(

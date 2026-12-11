@@ -337,6 +337,27 @@ class Link:
             self.close()
             raise
 
+    def wait_open(self, timeout_s: float) -> bool:
+        """True once this link serves its desk, False if it gave up or the wait ran out (card 1515).
+
+        A link that adopted a leaving connect's desk opens only after that connect's
+        link is gone, so the seat can be ours (ready printed) a moment before tw can reach us.
+        """
+        if self._adopt is None:
+            return not self._closed
+        deadline = time.monotonic() + max(0.0, float(timeout_s))
+        while True:
+            if self._opened and self._ready.is_set():
+                return True
+            if self._closed or "tw.adopt" in self.marks:
+                return False
+            if not self._adopt.is_alive() and not self._ready.is_set():
+                return False
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return False
+            self._stop.wait(min(0.02, left))
+
     def _adopt_loop(self) -> None:
         while not self._stop.wait(0.2):
             if self._transport.live():
@@ -404,14 +425,23 @@ class Link:
         self._flush_reconcile()
 
     def _hop_can_send(self) -> bool:
-        """true once a sit bridge is visible, or when connect has not opened the link yet.
+        """true once this connect's own bridge is up, or a sit bridge is visible, or connect has not opened the link yet.
 
         connect sets the before-sit flag, then opens this link, then sits.
         a hop in that gap would borrow a second socket.
         """
+        from agent_coord.client import ws
         from agent_coord.client.http import link_before_sit
         from agent_coord.client.seat.status import look
 
+        # Card 1508: this connect's own bridge file says it sits. look() finds a bridge by the pid of
+        # the shell that launched connect: stale once that shell exits, ambiguous when connects share a
+        # launcher. Either left every hop queued for good while the connect was alive.
+        try:
+            if ws.own_bridge() is not None:
+                return True
+        except Exception:
+            pass
         try:
             if look().kind == "sitting":
                 return True
@@ -595,6 +625,13 @@ class Link:
             lease = protocol.lease_token(msg.get("wake_lease"))
             if lease is not None:
                 body["wake_lease"] = lease
+        if body.get("kind") in ("exit", "crash"):
+            # Card 1502: the run's one record rides its end hop.
+            from agent_coord.helpers import tw_record
+
+            record = tw_record.clean(msg.get("record"))
+            if record is not None:
+                body["record"] = record
         ts_ms = msg.get("ts_ms")
         if isinstance(ts_ms, int) and not isinstance(ts_ms, bool) and ts_ms >= 0:
             body["ts_ms"] = ts_ms
@@ -853,6 +890,8 @@ class Link:
         if self._closed:
             return
         self._closed = True
+        if _SERVING.get(self.desk) is self:
+            del _SERVING[self.desk]
         self._stop.set()
         adopt = self._adopt
         if adopt is not None and adopt is not threading.current_thread():
@@ -926,7 +965,19 @@ def open_session(desk: str) -> Session:
     return Session.from_conn(conn)
 
 
+_SERVING: dict[str, Link] = {}
+
+
 def serve(desk: str) -> Link:
     link = Link(desk)
     link.start()
+    _SERVING[link.desk] = link
     return link
+
+
+def wait_open(desk: str, timeout_s: float) -> bool:
+    """Wait for this process's link for the desk to serve. True when there is none (card 1515)."""
+    link = _SERVING.get(_desk(desk))
+    if link is None:
+        return True
+    return link.wait_open(timeout_s)

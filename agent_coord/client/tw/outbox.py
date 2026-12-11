@@ -43,6 +43,14 @@ def _parse(row: sqlite3.Row) -> dict[str, Any]:
             item["counts"] = None
     else:
         item["counts"] = None
+    raw = item.get("record")
+    item["record"] = None
+    if isinstance(raw, str) and raw:
+        try:
+            got = json.loads(raw)
+        except ValueError:
+            got = None
+        item["record"] = got if isinstance(got, dict) else None
     return item
 
 
@@ -74,7 +82,8 @@ class Outbox:
                 bytes_in INTEGER,
                 bytes_out INTEGER,
                 cmd TEXT,
-                wake_lease TEXT
+                wake_lease TEXT,
+                record TEXT
             )
             """
         )
@@ -90,6 +99,9 @@ class Outbox:
         if "wake_lease" not in cols:
             # A hop file from 0.8.18 or older (card 1321).
             self._db.execute("ALTER TABLE hop ADD COLUMN wake_lease TEXT")
+        if "record" not in cols:
+            # A hop file from 0.8.20 or older (card 1502).
+            self._db.execute("ALTER TABLE hop ADD COLUMN record TEXT")
         self._db.commit()
 
     def close(self) -> None:
@@ -108,6 +120,8 @@ class Outbox:
         bytes_out = bounded_int(body.get("bytes_out"))
         cmd = command_text(body.get("cmd"))
         wake_lease = lease_token(body.get("wake_lease")) if body.get("kind") == "start" else None
+        record = body.get("record") if body.get("kind") in ("exit", "crash") else None
+        record_json = json.dumps(record, separators=(",", ":")) if isinstance(record, dict) else None
         desk = body.get("desk")
         if not isinstance(desk, str) or not desk.strip():
             desk = None
@@ -119,9 +133,9 @@ class Outbox:
                 """
                 INSERT INTO hop (
                     watch_id, kind, cause, exit_code, wake, counts, desk, card, ts_ms,
-                    parent_watch_id, pr, bytes_in, bytes_out, cmd, wake_lease
+                    parent_watch_id, pr, bytes_in, bytes_out, cmd, wake_lease, record
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     str(body.get("watch_id") or ""),
@@ -139,6 +153,7 @@ class Outbox:
                     bytes_out,
                     cmd,
                     wake_lease,
+                    record_json,
                 ),
             )
             self._db.commit()
@@ -149,7 +164,7 @@ class Outbox:
             row = self._db.execute(
                 """
                 SELECT id, watch_id, kind, cause, exit_code, wake, counts, desk, card, ts_ms,
-                       parent_watch_id, pr, bytes_in, bytes_out, cmd, wake_lease
+                       parent_watch_id, pr, bytes_in, bytes_out, cmd, wake_lease, record
                 FROM hop ORDER BY id LIMIT 1
                 """
             ).fetchone()
@@ -162,7 +177,7 @@ class Outbox:
             rows = self._db.execute(
                 """
                 SELECT id, watch_id, kind, cause, exit_code, wake, counts, desk, card, ts_ms,
-                       parent_watch_id, pr, bytes_in, bytes_out, cmd, wake_lease
+                       parent_watch_id, pr, bytes_in, bytes_out, cmd, wake_lease, record
                 FROM hop ORDER BY id
                 """
             ).fetchall()
@@ -198,6 +213,8 @@ def _post_body(item: dict[str, Any]) -> dict[str, Any]:
         body["wake_lease"] = item["wake_lease"]
     if item.get("parent_watch_id"):
         body["parent_watch_id"] = item["parent_watch_id"]
+    if isinstance(item.get("record"), dict):
+        body["record"] = item["record"]
     if item.get("cause"):
         body["cause"] = item["cause"]
     if item.get("exit_code") is not None:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import signal
+import sys
 import threading
 import time
 from typing import Any, Callable
@@ -16,6 +17,24 @@ from agent_coord.client.seat.status import held_message, look, other_holder
 
 _READY_WAIT_S = 20.0
 _POLL_S = 0.02
+_RUN_STDOUT: int | None = None
+
+
+def keep_stdout_for_run() -> None:
+    """Card 1510: under `mill connect DESK -- CMD`, fd 1 belongs to CMD.
+
+    The connect's own lines (banner, ready, sync, HINT) go to stderr from here on; CMD
+    gets a copy of the original stdout, so its output is its own.
+    """
+    global _RUN_STDOUT
+    if _RUN_STDOUT is not None:
+        return
+    try:
+        sys.stdout.flush()
+    except (OSError, ValueError):
+        pass
+    _RUN_STDOUT = os.dup(1)
+    os.dup2(2, 1)
 
 
 class Running:
@@ -71,7 +90,7 @@ def wait_ready(running: Running, timeout_s: float = _READY_WAIT_S) -> None:
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
         if _closed(running):
-            raise CoordError(busy_for_parent() or held_message())
+            raise CoordError(running.outcome.get("error") or busy_for_parent() or held_message())
         ep = bridge_for_parent()
         if ep and slug_desk(str(ep.get("desk") or "")) == who:
             return
@@ -81,7 +100,7 @@ def wait_ready(running: Running, timeout_s: float = _READY_WAIT_S) -> None:
     if _closed(running):
         from agent_coord.client.ws import busy_for_parent
 
-        raise CoordError(busy_for_parent() or held_message())
+        raise CoordError(running.outcome.get("error") or busy_for_parent() or held_message())
     raise CoordError("socket did not come up")
 
 
@@ -180,11 +199,18 @@ def _start_run(running: Running, run: list[str]) -> Any:
     if ep is None:
         print(json.dumps({"ok": False, "error": "connect: the session did not come up; CMD not started"}), flush=True)
         return None
+    # Card 1515: the seat can be ours while the leaving connect's tw link still holds the
+    # desk; CMD starts once this connect's own link serves, so a tw in CMD never finds a gap.
+    from agent_coord.client.tw.link import wait_open
+
+    if not wait_open(running.desk, max(0.0, deadline - time.monotonic())):
+        print("connect: the tw link is not serving yet; tw in CMD may refuse", file=sys.stderr, flush=True)
     env = os.environ.copy()
     env[ENV_SOCK] = str(ep["sock"])
     env[ENV_SESSION] = str(ep["secret"])
     try:
-        return subprocess.Popen(list(run), env=env)
+        out = {} if _RUN_STDOUT is None else {"stdout": _RUN_STDOUT}
+        return subprocess.Popen(list(run), env=env, **out)
     except OSError as e:
         print(json.dumps({"ok": False, "error": "connect: CMD did not start: %s" % e}), flush=True)
         return None
