@@ -209,7 +209,8 @@ def _start_run(running: Running, run: list[str]) -> Any:
     env[ENV_SOCK] = str(ep["sock"])
     env[ENV_SESSION] = str(ep["secret"])
     try:
-        return subprocess.Popen(list(run), env=env, stdout=_RUN_STDOUT)
+        out = {} if _RUN_STDOUT is None else {"stdout": _RUN_STDOUT}
+        return subprocess.Popen(list(run), env=env, **out)
     except OSError as e:
         print(json.dumps({"ok": False, "error": "connect: CMD did not start: %s" % e}), flush=True)
         return None
