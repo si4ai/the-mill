@@ -6,6 +6,7 @@ import datetime
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -796,6 +797,20 @@ def _recipe() -> None:
 
 
 _WATCH_ENV = "MILL_TW_WATCH"
+_WATCH_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+_PYTHONS = frozenset({"python", "python3", "py"})
+
+
+def _launch_argv(argv: list[str]) -> list[str]:
+    """Card 1532: a bare python, python3 or py that PATH does not find runs under the interpreter tw runs under."""
+    head = argv[0]
+    if head.casefold() in _PYTHONS and shutil.which(head) is None and sys.executable:
+        return [sys.executable, *argv[1:]]
+    return argv
+
+
+def _not_found(argv: list[str]) -> str:
+    return "tw: %s not found on PATH (name its full path, or put its folder on PATH)" % argv[0]
 
 
 def _desk_forward(verb: str, args: dict[str, Any], watch_id: str) -> Any:
@@ -833,6 +848,8 @@ def run_argv(
             return 2
     # Card 1502: a run started inside another run inherits that run's id here.
     outer_watch = os.environ.get(_WATCH_ENV, "").strip() or None
+    if outer_watch is not None and (outer_watch == watch_id or not _WATCH_ID.fullmatch(outer_watch)):
+        outer_watch = None  # the office refuses a parent that is not a watch id, or names the run itself
     session: Any = linked
     gate: Any = None
     sink = None
@@ -916,12 +933,15 @@ def run_argv(
         env[_WATCH_ENV] = watch_id
         try:
             proc = subprocess.Popen(
-                argv,
+                _launch_argv(argv),
                 stdin=subprocess.PIPE if stdin_stream is not None else None,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 env=env,
             )
+        except FileNotFoundError:
+            print(_not_found(argv), file=sys.stderr)
+            return 127
         except OSError as exc:
             print(str(exc), file=sys.stderr)
             return 1
@@ -984,6 +1004,9 @@ def run_argv(
         word = command_word(argv)
         if word is not None:
             start_body["cmd"] = word
+        # Card 1522: the office reads the nesting parent from the start hop, so the outer run's id rides it.
+        if outer_watch:
+            start_body["parent_watch_id"] = outer_watch
         start_ms = observed_ms
         # Card 1321: a woken run exported MILL_LEASE; a run started by hand has none.
         lease = lease_token(os.environ.get("MILL_LEASE"))
