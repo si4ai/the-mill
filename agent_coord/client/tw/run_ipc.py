@@ -22,6 +22,9 @@ from agent_coord.client.fsreplace import replace_file
 from agent_coord.client.outbound import canonical_command
 
 LINE_MAX = 32768
+# Card 1527: a request is one short line; a reply is a mill command's whole result (`mill score ROSTER` is
+# about 120 KB). The reply cap is its own, so a big answer is not mistaken for a bad request.
+REPLY_MAX = 8 * 1024 * 1024
 INFLIGHT = 64
 LISTEN = 64
 # sockaddr_un.sun_path holds 108 bytes on Linux and 104 on macOS, with the NUL. Stay under both.
@@ -50,6 +53,7 @@ ALLOW = frozenset(
 ERR_REFUSED = "command refused"
 ERR_CAP = "over cap"
 ERR_LONG = "line too long"
+ERR_REPLY_LONG = "reply too long"
 ERR_PEER = "not a descendant"
 ERR_ENDED = "run ended"
 ERR_SERVER = "server pid mismatch"
@@ -371,7 +375,7 @@ def call_frame(body: dict[str, Any]) -> dict[str, Any]:
 def _read_line(conn: Any, limit: int = LINE_MAX) -> bytes | None:
     buf = bytearray()
     while len(buf) <= limit:
-        want = min(4096, limit + 1 - len(buf))
+        want = min(65536, limit + 1 - len(buf))
         if want <= 0:
             break
         chunk = conn.read(want)
@@ -387,9 +391,9 @@ def _read_line(conn: Any, limit: int = LINE_MAX) -> bytes | None:
     raise ValueError(ERR_LONG)
 
 
-def _write_line(conn: Any, obj: dict[str, Any]) -> None:
+def _write_line(conn: Any, obj: dict[str, Any], limit: int = LINE_MAX) -> None:
     data = json.dumps(obj, separators=(",", ":"), default=str).encode("utf-8") + b"\n"
-    if len(data) > LINE_MAX:
+    if len(data) > limit:
         raise OSError(ERR_LONG)
     view = data
     while view:
@@ -471,7 +475,7 @@ def call_parent(pointer: dict[str, Any], frame: dict[str, Any]) -> dict[str, Any
         if not _server_ok(pointer, server, process_start(server)):
             raise CoordError(ERR_SERVER)
         _write_line(conn, frame)
-        line = _read_line(conn)
+        line = _read_line(conn, REPLY_MAX)
         if not line:
             raise OSError("closed")
         msg = json.loads(line.decode("utf-8"))
@@ -808,7 +812,13 @@ class RunGate:
                 starts=starts,
                 fetch=process_start,
             )
-            _write_line(conn, reply)
+            try:
+                _write_line(conn, reply, REPLY_MAX)
+            except OSError as exc:
+                if str(exc) != ERR_LONG:
+                    raise
+                # Say why, instead of dropping the connection (the caller read that as "run ended").
+                _write_line(conn, {"ok": False, "error": ERR_REPLY_LONG})
         except OSError:
             return
 
