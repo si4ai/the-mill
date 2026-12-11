@@ -333,7 +333,7 @@ DESK_WORD_ALLOWLIST = frozenset(
     {
         "add", "address", "admin", "after", "against", "agent",
         "agents", "all", "also", "and", "another", "any",
-        "america", "angeles", "command",
+        "america", "angeles", "command", "nothing", "ruleset",
         "apache", "api", "apply", "archive", "assert", "async",
         "auth", "aws", "before", "below", "between", "body",
         "book", "both", "branch", "bridge", "brief", "briefed",
