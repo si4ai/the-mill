@@ -849,7 +849,7 @@ jobs:
           path: pytest-sql-windows-junit.xml
           if-no-files-found: warn
 
-  # Every merge into main: the no-SQL suite on macOS (Apple silicon).
+  # Every merge into main: the no-SQL suite on macOS (arm64 runner).
   # The SQL suites stay on Linux and Windows; there is no MySQL here.
   pytest_macos:
     needs: [select, build_pack]
@@ -900,8 +900,7 @@ jobs:
       - run: python -m pip check
       - run: python -m pytest tests -m "not sql"
 
-  # Lints every workflow (pinned version and checksum, as in RCO and
-  # md2xarticle).
+  # actionlint over every workflow file (pinned version and checksum).
   actionlint:
     needs: select
     if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'actionlint')
