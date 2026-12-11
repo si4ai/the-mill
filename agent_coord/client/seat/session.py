@@ -197,7 +197,7 @@ def _start_run(running: Running, run: list[str]) -> Any:
         ep = None
         running.stop.wait(_POLL_S)
     if ep is None:
-        print(json.dumps({"ok": False, "error": "connect: the session did not come up; CMD not started"}), flush=True)
+        print(json.dumps({"ok": False, "error": "mill: connect: the session did not come up; CMD not started"}), flush=True)
         return None
     # Card 1515: the seat can be ours while the leaving connect's tw link still holds the
     # desk; CMD starts once this connect's own link serves, so a tw in CMD never finds a gap.

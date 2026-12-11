@@ -40,7 +40,8 @@ _CODES = {
     "transport": (
         "transport",
         True,
-        "Start mill connect in this shell and retry.",
+        "No mill connect serves this shell. Run it in the shell that started mill connect, or pair this "
+        "shell to a sitting connect: mill pair LABEL there, then eval \"$(mill pair --redeem CODE)\" here.",
     ),
     "connect_exited": (
         "transport",
