@@ -25,6 +25,9 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 - tw: the command word reaches the office; exit repeat count is per card (cards 1523 1526)
 - ci: release.yml accepts a pre-release tag vX.Y.ZrcN from the release branch, for the rc step from 0.8.23
 - docs: rc sequence needs a validator pass; when a pass carries over
+- fold blockers: rc tag rule test writes LF; missing-program line goes through the redactor (card 1535)
+- tests: skip the release-verify tag rule test on Windows; show bash output in its assertions (card 1536)
+- tw: rg and grep exit 1 is no match, not an error; a bare card number gets a usage error (cards 1551 1552)
 
 ## Last changes
 
