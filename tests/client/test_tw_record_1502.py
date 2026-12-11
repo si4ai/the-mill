@@ -210,3 +210,13 @@ def _kw_1579():
         "bytes_in": None, "bytes_out": None, "desk": "desk", "session": None, "parent_watch_id": None,
         "version": "0.8.23",
     }
+
+
+def test_a_record_with_both_names_takes_exit_code() -> None:
+    """Card 1579: when both are present the office keeps exit_code, in either key order."""
+    rec = tw_record.build(**{**_kw_1579(), "exit_code": 4})
+    both = {**rec, "exit": 9}
+    assert tw_record.clean(both)["exit_code"] == 4
+    reordered = {"exit": 9, **{k: v for k, v in rec.items()}}
+    assert tw_record.clean(reordered)["exit_code"] == 4
+    assert "exit" not in tw_record.clean(both)

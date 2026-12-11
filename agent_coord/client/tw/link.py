@@ -294,6 +294,9 @@ class Session:
 
 # Card 1577: the longest a nonzero tw exit waits on the office for its error count.
 ERRORS_WAIT_S = 2.0
+# Card 1575: the sender's wait between tries of a row that did not go: doubles from the first to the max.
+SEND_RETRY_FIRST_S = 0.25
+SEND_RETRY_MAX_S = 5.0
 
 
 class Link:
@@ -749,6 +752,7 @@ class Link:
         return result
 
     def _sender_loop(self) -> None:
+        delay = SEND_RETRY_FIRST_S
         while not self._stop.is_set():
             try:
                 result = self._post_once()
@@ -757,15 +761,19 @@ class Link:
             if self._stop.is_set():
                 return
             if result == "ok":
+                delay = SEND_RETRY_FIRST_S
                 continue
             # events first, then the reconcile list, so a lost crash is not late.
             self._flush_reconcile()
             if result in ("empty", "wait"):
+                delay = SEND_RETRY_FIRST_S
                 self._kick.wait(0.5)
                 self._kick.clear()
                 continue
-            if self._stop.wait(0.25):
+            # Card 1575: a row that did not go (office down, busy, bridge closing) is retried with backoff.
+            if self._stop.wait(delay):
                 return
+            delay = min(delay * 2, SEND_RETRY_MAX_S)
 
     def drain(self, limit: int = 32) -> str:
         """Send queued hops until one stays or the file is empty."""

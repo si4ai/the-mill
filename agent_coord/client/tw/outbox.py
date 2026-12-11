@@ -120,12 +120,51 @@ class Outbox:
         )
         self._db.commit()
         self.last_error = ""
+        self.requeued = self._requeue_stranded()
+
+    def _requeue_stranded(self) -> int:
+        """Card 1575: put back rows an earlier build moved to hop_dead for a transport error.
+
+        0.8.23rc1 counted a bridge close as an office refusal. A row whose recorded reason is not the
+        office's own `tw.event:` refusal goes back to the queue (its old id when free), and the
+        refusal counts of rows still queued restart, since they may hold the same mistaken counts.
+        """
+        with self._lock:
+            self._db.execute("UPDATE hop SET tries = NULL WHERE tries IS NOT NULL")
+            rows = self._db.execute(
+                "SELECT id, hop_id, body, error FROM hop_dead WHERE error NOT LIKE ? ORDER BY hop_id, id",
+                (OFFICE_REFUSAL_PREFIX + "%",),
+            ).fetchall()
+            back = 0
+            for row in rows:
+                try:
+                    body = json.loads(row["body"])
+                except (TypeError, ValueError):
+                    continue
+                if not isinstance(body, dict) or not body.get("watch_id"):
+                    continue
+                body.pop("verb", None)
+                if "cmd_word" in body:
+                    body["cmd"] = body.pop("cmd_word")
+                taken = self._db.execute("SELECT 1 FROM hop WHERE id = ?", (row["hop_id"],)).fetchone()
+                self._insert(body, None if taken else row["hop_id"])
+                self._db.execute("DELETE FROM hop_dead WHERE id = ?", (row["id"],))
+                back += 1
+            self._db.commit()
+        return back
 
     def close(self) -> None:
         with self._lock:
             self._db.close()
 
     def add(self, body: dict[str, Any]) -> int:
+        with self._lock:
+            row = self._insert(body, None)
+            self._db.commit()
+            return row
+
+    def _insert(self, body: dict[str, Any], row_id: int | None) -> int:
+        """Insert one hop (row_id keeps an old id). The caller holds the lock and commits."""
         counts = body.get("counts")
         from agent_coord.client.tw.protocol import bounded_int, command_text, lease_token
 
@@ -145,36 +184,35 @@ class Outbox:
         parent = body.get("parent_watch_id")
         if not isinstance(parent, str) or not parent.strip():
             parent = None
-        with self._lock:
-            cur = self._db.execute(
-                """
-                INSERT INTO hop (
-                    watch_id, kind, cause, exit_code, wake, counts, desk, card, ts_ms,
-                    parent_watch_id, pr, bytes_in, bytes_out, cmd, wake_lease, record
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    str(body.get("watch_id") or ""),
-                    str(body.get("kind") or ""),
-                    body.get("cause"),
-                    body.get("exit_code"),
-                    0 if body.get("wake") is False else None,
-                    json.dumps(counts) if isinstance(counts, dict) else None,
-                    desk,
-                    card,
-                    _ts_ms(body.get("ts_ms")),
-                    parent,
-                    pr,
-                    bytes_in,
-                    bytes_out,
-                    cmd,
-                    wake_lease,
-                    record_json,
-                ),
+        cur = self._db.execute(
+            """
+            INSERT INTO hop (
+                id, watch_id, kind, cause, exit_code, wake, counts, desk, card, ts_ms,
+                parent_watch_id, pr, bytes_in, bytes_out, cmd, wake_lease, record
             )
-            self._db.commit()
-            return int(cur.lastrowid or 0)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                row_id,
+                str(body.get("watch_id") or ""),
+                str(body.get("kind") or ""),
+                body.get("cause"),
+                body.get("exit_code"),
+                0 if body.get("wake") is False else None,
+                json.dumps(counts) if isinstance(counts, dict) else None,
+                desk,
+                card,
+                _ts_ms(body.get("ts_ms")),
+                parent,
+                pr,
+                bytes_in,
+                bytes_out,
+                cmd,
+                wake_lease,
+                record_json,
+            ),
+        )
+        return int(cur.lastrowid or 0)
 
     def peek(self) -> dict[str, Any] | None:
         with self._lock:
@@ -296,15 +334,21 @@ def _classify(item: dict[str, Any], got: Any) -> str:
 REFUSALS_BEFORE_QUARANTINE = 3
 
 
+# Card 1575: the office's own validation refusals of a tw hop start with this. Nothing else is a refusal.
+OFFICE_REFUSAL_PREFIX = "tw.event:"
+
+
 def _refusal(got: Any) -> str:
-    """The office's reason when it answered and refused this row; "" for busy, cap or no answer."""
+    """The office's reason when its handler rejected this hop as invalid; "" for anything else.
+
+    Only the office's own `tw.event:` refusal counts. A bridge error (`ws rpc: sitting socket closed`,
+    `ws rpc: no reply in 30s`), a timeout, a transient book error, busy or cap says nothing about the
+    row, so the row stays queued and is retried (a 3 s blip once moved 6 of 20 rows to hop_dead).
+    """
     if not isinstance(got, dict) or got.get("ok") is True:
         return ""
-    code = str(got.get("code") or "")
-    text = str(got.get("error") or got.get("msg") or "")
-    if code in ("busy", "cap") or "busy" in text.casefold() or "slow" in text.casefold():
-        return ""
-    return text or "refused"
+    text = " ".join(str(got.get("error") or got.get("msg") or "").split())
+    return text if text.startswith(OFFICE_REFUSAL_PREFIX) else ""
 
 
 def _settle_refusal(box: Outbox, item: dict[str, Any], got: Any, note) -> bool:
