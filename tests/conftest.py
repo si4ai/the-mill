@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -83,7 +84,24 @@ def _sql_test_timeout(request):
         signal.signal(signal.SIGALRM, prev)
 
 
+SHORT_TEMP_OVER = 32
+
+
+def _short_basetemp(config) -> None:
+    """Unix socket paths top out near 104 bytes on macOS and 108 on Linux. macOS keeps TMPDIR under
+    /private/var/folders/<hash>/T, so tmp_path plus <home>/session/<desk>.tw.sock overran it (82 tests died with
+    "AF_UNIX path too long", card 1558). With a long temp root and no --basetemp, give pytest a short one."""
+    if os.name == "nt" or config.option.basetemp or os.environ.get("PYTEST_XDIST_WORKER"):
+        return
+    if len(str(Path(tempfile.gettempdir()).resolve())) <= SHORT_TEMP_OVER or not os.path.isdir("/tmp"):
+        return
+    config.option.basetemp = "/tmp/mill-pytest-%d-%d" % (os.getuid(), os.getpid())
+    config._mill_short_basetemp = config.option.basetemp
+
+
+@pytest.hookimpl(tryfirst=True)
 def pytest_configure(config):
+    _short_basetemp(config)
     if os.name == "nt":
         # windows-latest finds the WSL stub bash.exe in System32 before Git's bash;
         # tests that run a shell resolve it with shutil.which, so put Git's first.
@@ -221,3 +239,9 @@ def cn(request):
             os.environ.pop("AGENT_COORD_DATABASE", None)
         else:
             os.environ["AGENT_COORD_DATABASE"] = saved
+
+
+def pytest_unconfigure(config):
+    made = getattr(config, "_mill_short_basetemp", "")
+    if made and not os.environ.get("PYTEST_XDIST_WORKER"):
+        shutil.rmtree(made, ignore_errors=True)
