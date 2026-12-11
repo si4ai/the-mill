@@ -568,6 +568,7 @@ def _git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=cwd, env=env, check=True,
                           capture_output=True, text=True).stdout.strip()
 
+@pytest.mark.skipif(os.name == "nt", reason="release workflow runs only on Linux runners")
 def test_release_verify_lets_a_prerelease_tag_publish_from_its_release_branch(tmp_path: Path) -> None:
     """A vX.Y.ZrcN tag may publish from a commit on release/X.Y.Z before the
     fold; a final tag still needs main, and an rc tag off its release branch
@@ -596,17 +597,26 @@ def test_release_verify_lets_a_prerelease_tag_publish_from_its_release_branch(tm
     # Bytes with LF endings: write_text turns \n into CRLF on Windows, and bash fails on the CR.
     script.write_bytes(_tag_rule_script().encode("utf-8"))
 
-    def run(tag: str, sha: str) -> int:
-        return subprocess.run(["bash", str(script)], cwd=clone, capture_output=True, text=True,
-                              env={**os.environ, "REF_NAME": tag, "TAG_SHA": sha}).returncode
+    def run(tag: str, sha: str) -> tuple[int, str]:
+        done = subprocess.run(["bash", str(script)], cwd=clone, capture_output=True, text=True,
+                              env={**os.environ, "REF_NAME": tag, "TAG_SHA": sha})
+        # bash output rides in the assertion message, so a failure shows its cause.
+        return done.returncode, "%s at %s: rc %d\nstdout:\n%s\nstderr:\n%s" % (
+            tag, sha[:12], done.returncode, done.stdout, done.stderr)
 
-    assert run("v0.8.21", on_main) == 0
-    assert run("v0.8.22", on_release) != 0
-    assert run("v0.8.22rc1", on_release) == 0
-    assert run("v0.8.22rc2", on_card) != 0
-    assert run("v0.8.23rc1", on_release) != 0
-    assert run("v0.8.22.dev1", on_release) != 0
-    assert run("vrc", on_main) != 0
+    def code(tag: str, sha: str) -> int:
+        rc, why = run(tag, sha)
+        seen.append(why)
+        return rc
+
+    seen: list[str] = []
+    assert code("v0.8.21", on_main) == 0, seen[-1]
+    assert code("v0.8.22", on_release) != 0, seen[-1]
+    assert code("v0.8.22rc1", on_release) == 0, seen[-1]
+    assert code("v0.8.22rc2", on_card) != 0, seen[-1]
+    assert code("v0.8.23rc1", on_release) != 0, seen[-1]
+    assert code("v0.8.22.dev1", on_release) != 0, seen[-1]
+    assert code("vrc", on_main) != 0, seen[-1]
 def test_ci_service_images_are_digest_pinned() -> None:
     """#763: every `services:` image in a workflow carries @sha256:<64 hex>."""
     pin = re.compile(r"^[^\s@]+@sha256:[0-9a-f]{64}$")
