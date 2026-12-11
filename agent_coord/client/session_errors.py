@@ -174,9 +174,15 @@ def desk_flag_required(command: str) -> str:
 
 def desk_office_ambiguous(desk: str, aliases: list[str]) -> str:
     """Same desk name has a seat on more than one wall, and --office was omitted."""
+    from agent_coord.client.fail_out import _IPV4
+
     who = str(desk or "").strip() or "DESK"
-    names = ", ".join(str(name) for name in aliases if str(name).strip())
-    return f"multiple offices have desk {who} ({names}); pass --office ALIAS"
+    named = [str(a) for a in aliases if str(a).strip()]
+    # The failure line drops a whole refusal that holds an address (card 1238), and an alias can be
+    # an address: list the others, count those, and point at the command that lists every alias.
+    shown = [a for a in named if not _IPV4.search(a)]
+    names = ", ".join(shown + ([f"{len(named) - len(shown)} named by an address"] if len(shown) < len(named) else []))
+    return f"multiple offices have desk {who} ({names}); pass --office ALIAS (mill local lists the aliases)"
 
 # The bridge or starting file is still here, but that connect process is gone (#228).
 # Shell-neutral, and different from the sitting-miss hint (#236).

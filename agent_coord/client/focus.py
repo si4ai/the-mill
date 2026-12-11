@@ -25,7 +25,7 @@ FOCUS_TOP = 5
 UNPLACED = 65535
 # What a desk needs to act on a card: which one, where (claim takes roster and need),
 # its state, who has it, and its rank on the label.
-CARD_KEYS = ("id", "project_id", "need_id", "status", "volunteer")
+CARD_KEYS = ("id", "roster", "need_id", "status", "volunteer")
 REST = "mill todo --mine lists every focus card, then your claimed ones"
 
 
@@ -152,8 +152,9 @@ def connect_block(call: Callable[[dict], Any], desk: str) -> dict | None:
         return None
     rank = _rank_rows(_read(call, {"verb": "trail", "label": desk}))
     listed, n_focus, _ = order_mine(cards, desk, rank)
+    # The wall names a card's roster project_id; the line names it roster, the word claim and todo take.
     top = [
-        dict({k: c.get(k, "") for k in CARD_KEYS}, rank=c.get("focus", UNPLACED))
+        dict({k: c.get("project_id" if k == "roster" else k, "") for k in CARD_KEYS}, rank=c.get("focus", UNPLACED))
         for c in listed[: min(n_focus, FOCUS_TOP)]
     ]
     if not top:

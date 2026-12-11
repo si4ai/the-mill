@@ -170,9 +170,32 @@ def test_same_desk_on_two_offices_asks_for_office(tmp_path, monkeypatch):
     with pytest.raises(CoordError) as ei:
         command({"verb": "inbox", "sender_desk": "grok-tui"})
     assert str(ei.value) == (
-        "multiple offices have desk grok-tui (cloud, lan); pass --office ALIAS"
+        "multiple offices have desk grok-tui (cloud, lan); pass --office ALIAS (mill local lists the aliases)"
     )
     assert borrowed == {}
+
+
+def test_an_address_alias_does_not_blank_the_office_refusal(tmp_path, monkeypatch, capsys):
+    """Card 1586: the failure line drops a refusal that holds an address, so the text names none."""
+    import json
+
+    from agent_coord.client import fail_out
+    from agent_coord.client.offices import bind_cli_office, write_alias, write_desk_token
+
+    monkeypatch.setenv("AGENT_COORD_MILL_HOME", str(tmp_path))
+    bind_cli_office("")
+    write_alias("203.0.113.10", "203.0.113.10", dest=tmp_path)
+    write_alias("lan", "198.51.100.10", dest=tmp_path)
+    write_desk_token("grok-tui", "seat-cloud", host="203.0.113.10", dest=tmp_path)
+    write_desk_token("grok-tui", "seat-lan", host="198.51.100.10", dest=tmp_path)
+    with pytest.raises(CoordError) as ei:
+        command({"verb": "connected", "sender_desk": "grok-tui"})
+    fail_out.emit_failure(ei.value)
+    out = json.loads(capsys.readouterr().out)
+    assert out["refusal"] == (
+        "multiple offices have desk grok-tui (lan, 1 named by an address); "
+        "pass --office ALIAS (mill local lists the aliases)"
+    )
 
 
 def test_office_flag_picks_one_desk_among_two(tmp_path, monkeypatch):
