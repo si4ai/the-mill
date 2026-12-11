@@ -72,13 +72,19 @@ def _int(raw: Any) -> int | None:
         return None
 
 
-def kind_of(end_reason: Any, exit_code: Any, cause: Any) -> str | None:
+# Commands whose exit 1 means "no match", not a failure (card 1551). Exit 2 and up from them is still an error.
+NO_MATCH_EXIT1 = ("rg", "grep", "egrep", "fgrep")
+
+
+def kind_of(end_reason: Any, exit_code: Any, cause: Any, cmd: Any = None) -> str | None:
     """The doing-error kind of one ended run: a FAILED_KINDS name, left_open, or None (clean or live)."""
     if end_reason == "tw_stale" or (end_reason == "tw_failed" and cause in ("reconcile", "sweep")):
         return "left_open"
     if end_reason != "tw_failed":
         return None
     code = _int(exit_code)
+    if code == 1 and isinstance(cmd, str) and cmd in NO_MATCH_EXIT1:
+        return None
     return "usage" if code == 4 else "git_fatal" if code == 128 else "other_nonzero"
 
 
@@ -93,7 +99,8 @@ def _runs(cn, desk_id: int, since: datetime) -> list[dict]:
     by_id = {int(r["id"]): r for r in (*recent, *last)}
     runs = sorted(by_id.values(), key=lambda r: (r["start_at"], int(r["id"])))
     for i, r in enumerate(runs):
-        r["kind"] = kind_of(r["end_reason"], r["ec"], r["cause"])
+        cmd = r.get("cmd")
+        r["kind"] = kind_of(r["end_reason"], r["ec"], r["cause"], cmd if isinstance(cmd, str) else None)
         nxt = runs[i + 1]["start_at"] if i + 1 < len(runs) else None
         r["rerun"] = bool(
             r["kind"] in FAILED_KINDS and r["end_at"] is not None and nxt is not None
@@ -199,7 +206,7 @@ def exit_count(cn, desk_id: int, doing_id: int) -> dict[str, Any] | None:
     this = next((r for r in last if int(r["id"]) == int(doing_id)), None)
     if this is None:
         return None
-    kind = kind_of(this["end_reason"], this["ec"], this["cause"])
+    kind = kind_of(this["end_reason"], this["ec"], this["cause"], this.get("cmd"))
     if kind not in FAILED_KINDS:
         return None
     card = _int(this.get("card"))
@@ -207,7 +214,7 @@ def exit_count(cn, desk_id: int, doing_id: int) -> dict[str, Any] | None:
         return None
     cmd = this["cmd"] if isinstance(this["cmd"], str) and CMD_RE.fullmatch(this["cmd"]) else None
     on_card = [r for r in last if _int(r.get("card")) == card]
-    same = [r for r in on_card if kind_of(r["end_reason"], r["ec"], r["cause"]) == kind
+    same = [r for r in on_card if kind_of(r["end_reason"], r["ec"], r["cause"], r.get("cmd")) == kind
             and (cmd is None or r["cmd"] == cmd)]
     oldest = min(r["start_at"] for r in on_card)
     return {"kind": kind, "cmd": cmd, "card": card, "count": len(same), "n": len(on_card),

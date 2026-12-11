@@ -6,6 +6,7 @@ import json
 import os
 import shlex
 import subprocess
+import shutil
 import sys
 
 from agent_coord.client.tw.proc import running_runs, run_argv
@@ -135,6 +136,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if not command:
         print(_HELP, end="")
+        return 2
+    # Card 1552: a bare card number in front of the command is a misplaced --card.
+    if command[0].isdigit() and shutil.which(command[0]) is None:
+        print("tw: %s looks like a card number, not a command; use tw --card %s -- %s"
+              % (command[0], command[0], " ".join(command[1:]) or "CMD"), file=sys.stderr)
         return 2
     args = command
     from agent_coord.client.tokens import resolve_desk_owner
