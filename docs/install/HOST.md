@@ -107,7 +107,7 @@ Updating a host is two steps. SQL is applied only on purpose, never by `mill upd
 
 The wall starts on stale SQL rather than staying down: pip has already replaced the pack, so a stopped wall could not serve either, and a running wall says why on `/health` and in its log. A plain service restart starts it the same way.
 
-By hand, the same order: pip install, recycle, `mill install sql --apply`. `mill install sql` without `--apply` only reports. The book carries a stamp of the pack SQL it holds (function `MILL_SQL_STAMP`, written last by ensure). When it is not this pack's, `/health` answers 503 with `fix: mill install sql --apply` and the wall logs the same at start, so a wall never serves on another pack's SQL silently (F66).
+By hand, the same order: pip install, recycle, `mill install sql --apply`. `mill install sql` without `--apply` only reports; `--dry-run` also lists the steps `--apply` would run, and `--apply` on a book that already holds this pack's SQL reports `applied false` and changes nothing. The book carries a stamp of the pack SQL it holds (function `MILL_SQL_STAMP`, written last by ensure). When it is not this pack's, `/health` answers 503 with `fix: mill install sql --apply` and the wall logs the same at start, so a wall never serves on another pack's SQL silently (F66).
 
 A Windows mill-wall that runs the git checkout (not the pip package) reloads that checkout when the service restarts. `pip install` does not change it.
 

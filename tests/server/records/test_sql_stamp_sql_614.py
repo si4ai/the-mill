@@ -115,3 +115,18 @@ def test_i_a_book_whose_routines_name_a_missing_definer_converges(cn):
     assert migrate.sql_state(cn)["ok"] is True
     assert scalar_done(cn, "SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE()"
                            " AND DEFINER = 'gone_818@localhost'") == 0
+
+
+def test_install_sql_dry_run_and_a_matching_apply_change_nothing(cn):
+    """Cards 1528 and 1529, on a throwaway book."""
+    sql_book.restore_tip_routines(cn)
+    migrate.ensure(cn)
+    assert migrate.sql_state(cn)["ok"] is True
+    noop = migrate.install_sql(cn, apply=True)
+    assert noop["applied"] is False and noop["changed"] is False and noop["steps"] == 0 and noop["ok"] is True
+    migrate._stamp_sql(cn, "0" * 64)
+    dry = migrate.install_sql(cn, apply=False, dry_run=True)
+    assert dry["would_run"] == migrate.ensure_plan(cn) and dry["ok"] is False
+    assert migrate.sql_state(cn)["ok"] is False  # the dry run left the book as it was
+    done = migrate.install_sql(cn, apply=True)
+    assert done["applied"] is True and done["changed"] is True and done["ok"] is True

@@ -1685,15 +1685,49 @@ def sql_state(cn) -> dict[str, Any]:
     return out
 
 
-def install_sql(cn, *, apply: bool) -> dict[str, Any]:
+_PLAN_STEP = re.compile(r"applied\.extend\(\s*([A-Za-z_][A-Za-z0-9_]*)\(")
+
+
+def ensure_plan(cn) -> list[str]:
+    """Card 1528: the steps `ensure` runs on this book, in order, without running any.
+
+    Read from the source of _ensure_steps, so the list cannot drift from what runs. A step that finds nothing to
+    do changes nothing. The two stamps come last.
+    """
+    import inspect
+
+    cur = cn.cursor()
+    try:
+        fresh = not _table_exists(cur, "activity")
+    finally:
+        cur.close()
+    if fresh:
+        return ["apply_records (every file of the pack's SQL, on an empty book)", "stamp_sql", "stamp_routines"]
+    names = _PLAN_STEP.findall(inspect.getsource(_ensure_steps))
+    return [n.lstrip("_") for n in names] + ["stamp_sql", "stamp_routines"]
+
+
+def install_sql(cn, *, apply: bool, dry_run: bool = False) -> dict[str, Any]:
     """mill install sql: without apply, report; with apply, ensure then verify (#614).
-    mill update only reports (#616); applying stays this deliberate step."""
+    mill update only reports (#616); applying stays this deliberate step.
+
+    dry_run (card 1528) lists the steps apply would run and changes nothing. A book that already holds this
+    pack's SQL needs none: apply then changes nothing and says so (card 1529)."""
     before = sql_state(cn)
+    if dry_run:
+        plan = [] if before["ok"] else ensure_plan(cn)
+        return {**before, "applied": False, "dry_run": True, "changed": False, "would_run": plan,
+                "note": ("the book already holds this pack's SQL; apply would change nothing" if before["ok"]
+                         else "mill install sql --apply would run these steps, in order")}
     if not apply:
         return {**before, "applied": False}
+    if before["ok"]:
+        return {**before, "applied": False, "changed": False, "steps": 0,
+                "note": "the book already holds this pack's SQL; nothing changed"}
     res = ensure(cn)
     after = sql_state(cn)
-    return {**after, "applied": True, "was": before["book"], "steps": len(res.get("applied") or [])}
+    return {**after, "applied": True, "changed": True, "was": before["book"],
+            "steps": len(res.get("applied") or [])}
 
 
 

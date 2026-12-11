@@ -2009,7 +2009,7 @@ def _run_parsed(p: MillArgumentParser, argv: list[str] | None) -> int:
 
             cn = connect()
             try:
-                result = install_sql(cn, apply=bool(args.apply))
+                result = install_sql(cn, apply=bool(args.apply), dry_run=bool(getattr(args, "dry_run", False)))
             finally:
                 cn.close()
             _print(result)
