@@ -824,7 +824,10 @@ def _launch_argv(argv: list[str]) -> list[str]:
 
 
 def _not_found(argv: list[str]) -> str:
-    return "tw: %s not found on PATH (name its full path, or put its folder on PATH)" % argv[0]
+    # The program word is what the caller typed; it goes through the mill redactor before it is printed.
+    from agent_coord.server.redact import redact_secrets
+
+    return "tw: %s not found on PATH (name its full path, or put its folder on PATH)" % redact_secrets(argv[0])
 
 
 def _desk_forward(verb: str, args: dict[str, Any], watch_id: str) -> Any:
