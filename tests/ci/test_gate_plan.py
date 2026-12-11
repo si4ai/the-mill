@@ -64,7 +64,7 @@ def test_push_to_main_and_tag_run_plans():
     assert push == sorted(ALWAYS + ["analyze", "pytest_macos", "pytest_windows", "rco", "validator_pass"])
     # A v* tag (release.yml calls ci.yml) reruns both full suites before publish.
     tag = gp.plan({}, {"EVENT_NAME": "push", "PUSH_REF": "refs/tags/v0.8.22"})
-    assert tag == sorted(ALWAYS + ["analyze", "rco", "pytest_full_no_sql", "pytest_full_sql"])
+    assert tag == sorted(ALWAYS + ["analyze", "rco", "pytest_full_no_sql", "pytest_full_sql", "pytest_windows"])
     manual = gp.plan({}, {"EVENT_NAME": "workflow_dispatch", "GITHUB_REF": "refs/heads/main"})
     assert manual == sorted(ALWAYS + ["pytest_full_no_sql", "pytest_full_sql"])
 
