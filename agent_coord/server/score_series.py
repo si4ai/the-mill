@@ -16,6 +16,9 @@ Trend weighs the newest point (#307). better says which way is good.
 
 A point lists desk only where it changes from the newer point above it, and its
 time as MM-DD HH:MM, so a 10-point read stays well under 1 KB.
+
+A text-valued series (doing.task.last_run, ms_by_command) keeps one reading and no
+history; a read with points shows that reading as its one point, stamped when it was set.
 """
 
 from __future__ import annotations
@@ -119,6 +122,7 @@ def shape(rows: list[dict], limit: int) -> list[dict]:
                 "target": str(r.get("target") or ""),
                 "owner": str(r.get("owner") or ""),
                 "_latest": str(r.get("latest") or ""),
+                "_updated": r.get("updated"),
                 "points": [],
             }
             by_id[sid] = cur
@@ -157,6 +161,9 @@ def shape(rows: list[dict], limit: int) -> list[dict]:
             "unit": cur["unit"],
             "owner": cur["owner"],
         }
+        if not pts and latest is None and cur["_latest"]:
+            # A text reading keeps no history: its one reading is the only point, stamped when it was set.
+            pts = [{"v": cur["_latest"], "at": _at(cur["_updated"])}]
         if limit > 0:
             lim = int(limit)
             if len(pts) > lim:

@@ -68,3 +68,10 @@ def test_pyproject_urls_name_the_org_repo() -> None:
     assert "[project.urls]" in text
     assert 'Source = "https://github.com/si4ai/the-mill"' in text
     assert 'Issues = "https://github.com/si4ai/the-mill/issues"' in text
+
+
+def test_host_doc_says_a_pep_668_box_needs_break_system_packages() -> None:
+    """Card 1586: a join box with an externally managed Python refuses a plain --user install."""
+    text = (ROOT / "docs/install/HOST.md").read_text(encoding="utf-8")
+    assert "PEP 668" in text
+    assert "pip install --user --break-system-packages the-mill" in text

@@ -8,7 +8,7 @@ argv, cwd or log path in it.
 Line form (stable, machine-parseable): the prefix `tw-record ` and then one compact JSON object on the
 same line, ASCII only. A reader takes lines that start with the prefix and parses the rest.
 
-Fields (v 1): v, watch_id, command, start, end, duration_ms, exit, ended_by, cause, card, pr, bytes_in,
+Fields (v 1): v, watch_id, command, start, end, duration_ms, exit_code, ended_by, cause, card, pr, bytes_in,
 bytes_out, desk, session, parent_watch_id, version.
 command is the card 1303 command word (git push, pytest, rg). start and end are ISO UTC with
 milliseconds and a Z, from tw's own clock; duration_ms is end minus start. ended_by is finished (exit 0,
@@ -76,7 +76,8 @@ def build(
         "start": iso_ms(start_ms),
         "end": iso_ms(end_ms),
         "duration_ms": max(0, int(end_ms) - int(start_ms)),
-        "exit": int(exit_code),
+        # Card 1579: exit_code, the name --history and the hop column use (Gardener, agent UX).
+        "exit_code": int(exit_code),
         "ended_by": "finished" if exit_code == 0 and cause != "killed" else "failed",
         "cause": cause,
         "card": card,
@@ -120,7 +121,8 @@ def clean(raw: Any) -> dict[str, Any] | None:
     if not (isinstance(start, str) and _ISO_RE.fullmatch(start) and isinstance(end, str) and _ISO_RE.fullmatch(end)):
         return None
     duration = _count(raw.get("duration_ms"))
-    code = raw.get("exit")
+    # A record from tw 0.8.21 to 0.8.23rc1 names it "exit"; it is kept, stored as exit_code.
+    code = raw.get("exit_code", raw.get("exit"))
     if duration is None or isinstance(code, bool) or not isinstance(code, int) or abs(code) > INT_MAX:
         return None
     if raw.get("ended_by") not in ("finished", "failed"):
@@ -150,7 +152,7 @@ def clean(raw: Any) -> dict[str, Any] | None:
         "start": start,
         "end": end,
         "duration_ms": duration,
-        "exit": code,
+        "exit_code": code,
         "ended_by": raw["ended_by"],
         "cause": cause,
         "card": raw.get("card"),

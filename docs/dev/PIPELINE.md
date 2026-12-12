@@ -392,7 +392,7 @@ new version. Every gate runs again on the exact tagged commit first.
 ### `rco` (a job in `ci.yml`)
 
 The rco report (card 1228). rco is the PyPI release pinned in
-`tools/ci-lock/rco.txt` (`repo-context-optimizer==0.2.2`, hash-checked).
+`tools/ci-lock/rco.txt` (`repo-context-optimizer==0.2.4`, hash-checked).
 
 - On a pull request: `rco diff`, `rco tests` and `rco merge-check` for
   other open PRs into the same base (`pull-requests: read`).

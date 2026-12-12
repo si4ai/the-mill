@@ -234,6 +234,27 @@ def test_stop_is_pushed_to_the_session(tmp_path, monkeypatch) -> None:
         link.close()
 
 
+def test_stop_is_false_until_the_start_event_is_handled(tmp_path, monkeypatch) -> None:
+    """Card 1572: a run whose start event is still in flight is not stoppable yet."""
+    _home(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        "agent_coord.client.http.mill_http_call",
+        lambda body: {"ok": True, "result": {"ok": True}},
+    )
+    link = serve("tw-early")
+    session = Session(link)
+    try:
+        _within(lambda: session.request(_register("tw:early")))
+        assert link.stop("w-early", "desk") is False
+        _within(
+            lambda: session.request({"type": "event", "watch_id": "w-early", "kind": "start"})
+        )
+        assert link.stop("w-early", "desk") is True
+    finally:
+        session.close()
+        link.close()
+
+
 def test_oversize_line_keeps_the_session(tmp_path, monkeypatch) -> None:
     _home(monkeypatch, tmp_path)
     link = serve("tw-over")

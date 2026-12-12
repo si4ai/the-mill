@@ -3447,6 +3447,7 @@ def _with_doing_errors(c: "Book", one: dict) -> dict:
 
 def _h_score(c: Book, body: dict[str, Any], project: str, owner: str | None) -> Any:
     """#288 / card 1021: NAME reads the series; neither lists the roster.
+    A NAME several desks record reads as the caller's own series when it has one.
     Desk VALUE / define / retire writes are refused; the server tick writes points."""
     from agent_coord.helpers.errors import CoordError
     from agent_coord.server import score_series as ss
@@ -3532,14 +3533,14 @@ def _h_score(c: Book, body: dict[str, Any], project: str, owner: str | None) -> 
 
                 did = ca.desk_id_for(c._cn, owner)
                 return ca.score_view_for_name(c._cn, name, desk_id=did)
-            raise CoordError(f"score: no score {name} on {project}; list its scores with mill score {project}")
-        one = got[0]
+            raise CoordError(f"score: no score {name} on {project}; see mill help score for its names (mill score {project} lists every series and is long)")
+        # One series per desk that records NAME: the caller's own when it has one, else the first.
+        mine = [g for g in got if g.get("owner") == _stored(owner or "")]
+        one = mine[0] if mine else got[0]
         if name == "cards":
             one = _cards_score_view(c, one, project, owner)
         if name == DOING_ERRORS_SCORE:
-            # One row per desk; the caller's own row when it has one.
-            mine = [g for g in got if g.get("owner") == _stored(owner or "")]
-            one = _with_doing_errors(c, mine[0] if mine else one)
+            one = _with_doing_errors(c, one)
         if name in ("wasted-wake", "wasted_wake", "mill-office.wasted_wake_n"):
             try:
                 from agent_coord.server import wasted_wake
@@ -3626,7 +3627,6 @@ def _h_score(c: Book, body: dict[str, Any], project: str, owner: str | None) -> 
                 pass
         return one
     shaped = ss.shape(rec_score.points(c._cn, roster, "", ss.TREND_POINTS), 0)
-    shaped = [_with_doing_errors(c, s) if s.get("score") == DOING_ERRORS_SCORE else s for s in shaped]
     out = {"roster": project, "scores": shaped}
     try:
         cmds = rec_score.system_commands_today(c._cn, _stored(owner or ""))

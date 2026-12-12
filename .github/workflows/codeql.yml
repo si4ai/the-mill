@@ -25,7 +25,7 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: si4ai/.github/.github/workflows/codeql.yml@a26fb6e0ff9a635b20062301830a7d3814fc25d5
+    uses: si4ai/.github/.github/workflows/codeql.yml@15c4e4625a5f407dcf45c9a2ed8cfde9e7a35498
     with:
       languages: '["python", "actions"]'
       config-file: ./.github/codeql/codeql-config.yml

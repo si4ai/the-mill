@@ -124,7 +124,10 @@ def test_child_output_passes_through(monkeypatch, tmp_path, capsys) -> None:
         line = captured.err.splitlines()[0]
         watch_id, pid, raw_path = line.split(" ", 2)
         assert watch_id.startswith("tw-")
-        assert int(pid) == os.getpid()
+        # Card 1579: the fields are labeled, so the pid does not read like a run number.
+        assert pid == "pid=%d" % os.getpid()
+        assert raw_path.startswith("log=")
+        raw_path = raw_path[len("log="):]
         assert b"passed-through" in open(raw_path, "rb").read()
     finally:
         link.close()

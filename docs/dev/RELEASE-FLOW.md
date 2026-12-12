@@ -104,15 +104,19 @@ their current flow, with no rc.
 
 ### when a Pass carries over
 
-A later fold, or a final non-rc tag, reuses an earlier Pass when the diff
-from the passed sha touches only these files:
+A later fold, or a final non-rc tag, reuses an earlier Pass only as
+[release-pass-gate.md](https://github.com/si4ai/.github/blob/main/docs/release-pass-gate.md) allows: the diff
+from the passed sha may touch only
 
-- `CHANGELOG.md`
-- docs (files under `docs/` and other markdown prose)
-- the version line in `pyproject.toml`
+- changelog files (`CHANGELOG*.md` at the repo root, files under
+  `changelog.d/`)
+- version-swap lines: a line that differs from the old one only by the old
+  release version replaced with the new one, with no line added or removed
+  (the version line in `pyproject.toml`, `__version__`)
 
-Any other file change needs a fresh Pass at the new head. validator
-checks the diff against this list before the fold or the tag.
+Any other change needs a fresh Pass at the new head, docs wording
+included. The release pass gate checks the diff before the tag is
+published, and validator checks it before the fold.
 
 ## Ship GO
 

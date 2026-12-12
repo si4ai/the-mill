@@ -100,7 +100,15 @@ def test_publish_jobs_are_gated_by_environment_and_event() -> None:
     assert "name: pypi" in pypi and "startsWith(github.ref, 'refs/tags/v')" in pypi
     assert "testpypi" not in text.casefold() and "test.pypi.org" not in text
     jobs = set(re.findall(r"^  (\w+):\n    ", text.split("\njobs:\n", 1)[1], re.M))
-    assert jobs == {"ci", "verify", "publish_pypi"}, jobs
+    assert jobs == {"ci", "verify", "pass_gate", "publish_pypi"}, jobs
+
+def test_publish_waits_for_the_validator_pass_gate() -> None:
+    """no pypi publish without a validator pass at the tagged code (shared gate, on tag pushes only)."""
+    text = _code(WF / "release.yml")
+    gate = _job(text, "pass_gate")
+    assert re.search(r"uses: si4ai/\.github/\.github/workflows/release_pass_gate\.yml@[0-9a-f]{40}", gate), gate
+    assert "startsWith(github.ref, 'refs/tags/v')" in gate and "github.event_name == 'push'" in gate
+    assert "needs: [verify, pass_gate]" in _job(text, "publish_pypi")
 
 def test_publish_job_is_oidc_in_pypi_env_with_pinned_action() -> None:
     pypi = _job(_code(WF / "release.yml"), "publish_pypi")
@@ -288,6 +296,7 @@ def test_permissions_are_minimal() -> None:
                                              "pull-requests": "read", "statuses": "read"},
                      ("ci.yml", "reuse"): {"contents": "read", "actions": "read", "checks": "read", "pull-requests": "read"},
                      ("ci.yml", "ci_gate"): {"contents": "read", "actions": "read", "checks": "read", "pull-requests": "read"},
+                     ("release.yml", "pass_gate"): {"contents": "read", "statuses": "read"},
                      ("release.yml", "publish_pypi"): {"id-token": "write"},
                      ("ci.yml", "analyze"): {"contents": "read", "security-events": "write"},
                      ("ci.yml", "pr_text"): {"contents": "read", "issues": "read", "pull-requests": "read"},

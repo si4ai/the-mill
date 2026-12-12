@@ -384,7 +384,7 @@ DESK_WORD_ALLOWLIST = frozenset(
         "take", "task", "test", "tests", "text", "than",
         "that", "the", "their", "them", "then", "there",
         "these", "they", "this", "those", "thread", "through",
-        "tip", "title", "todo", "todos", "token", "tokens",
+        "tip", "title", "todo", "two", "todos", "token", "tokens",
         "tool", "tools", "top", "trail", "tree", "true",
         "try", "type", "under", "unit", "unix", "link", "popen", "until", "update",
         "updates", "use", "used", "user", "users", "using",

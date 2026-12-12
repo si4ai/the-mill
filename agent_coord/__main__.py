@@ -2007,7 +2007,19 @@ def _run_parsed(p: MillArgumentParser, argv: list[str] | None) -> int:
             from agent_coord.install.migrate import install_sql
             from agent_coord.server.records.db import connect
 
-            cn = connect()
+            try:
+                cn = connect()
+            except Exception as exc:
+                # Card 1580: a client box has no book; one clean line, not a driver traceback.
+                why = " ".join(str(exc).split())[:200] or type(exc).__name__
+                _print(
+                    {
+                        "ok": False,
+                        "error": "install sql: no office book reachable from this machine (%s)" % why,
+                        "next": ["install sql is a host command; run it on the office host"],
+                    }
+                )
+                return 1
             try:
                 result = install_sql(cn, apply=bool(args.apply), dry_run=bool(getattr(args, "dry_run", False)))
             finally:

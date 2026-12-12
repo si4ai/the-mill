@@ -43,7 +43,7 @@ When the socket is seated, mill connect prints one line:
 When the desk has cards it can work on under a desk-named label made before 0.8.16 (read-only; another label does not feed it), a focus line follows (see commands.md, Desk focus):
 
 ```json
-{"kind": "focus", "label": "<desk>", "cards": [{"id": 1, "project_id": "<roster>", "need_id": "<need>", "status": "claimed", "volunteer": "<desk>", "rank": 0}], "rest": "mill todo --mine ..."}
+{"kind": "focus", "label": "<desk>", "cards": [{"id": 1, "roster": "<roster>", "need_id": "<need>", "status": "claimed", "volunteer": "<desk>", "rank": 0}], "rest": "mill todo --mine ..."}
 ```
 
 It is not a queue and not a frame; nothing else reads it. No focus card: no line.
