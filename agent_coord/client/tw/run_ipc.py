@@ -517,6 +517,19 @@ def try_forward(body: dict[str, Any]) -> Any | None:
     return {"ok": True, "result": result, "sync": []}
 
 
+def _paired_session_status() -> dict[str, Any] | None:
+    """Card 1595: desk and session name of the live inherited session, else None."""
+    try:
+        from agent_coord.client.seat import sock
+
+        ep = sock.env_endpoint()
+        if not ep or ep.get("ended") or not ep.get("desk"):
+            return None
+        return {"desk": ep.get("desk"), "watch_id": None, "session": sock.env_session_name()}
+    except Exception:
+        return None
+
+
 def report_status() -> int:
     """Inside a verified run: one JSON line, desk and watch id, exit 0.
 
@@ -528,6 +541,11 @@ def report_status() -> int:
 
     found = lookup_parent()
     if not found:
+        # Card 1595: a paired shell (MILL_SOCK/MILL_SESSION) outside a tw run still has its session.
+        paired = _paired_session_status()
+        if paired is not None:
+            print(json.dumps(paired))
+            return 0
         print(bridge_hint(), file=sys.stderr)
         return 1
     try:
