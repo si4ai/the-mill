@@ -299,8 +299,8 @@ def live_doings(cn, desks: list[str]) -> dict[str, dict[str, Any]]:
     """Card 1207 (wall-ui shape, 2026-11-13): each desk's live doings (tw runs with no terminal transition),
     newest created first, at most DOINGS_CAP, plus n, the true count of those live runs (not the nested-run
     count from run_tree). A row: id, created (ISO UTC), text, state (its latest transition's to_state, or
-    'started' when it has none yet), state_at (ISO UTC of that transition, else created), card (None: the
-    tw-to-card link is not decided), watch_id (the run id, or None before the first transition), and
+    'started' when it has none yet), state_at (ISO UTC of that transition, else created), card (the id tw --card put on the start hop,
+    else None; card 1596), watch_id (the run id, or None before the first transition), and
     parent_watch_id (the nesting parent, or None). A tw_call row (card 1223) is a descendant's mill call,
     not a state, so it never moves state_at."""
     out: dict[str, dict[str, Any]] = {str(d): {"n": 0, "doings": []} for d in desks}
@@ -310,7 +310,7 @@ def live_doings(cn, desks: list[str]) -> dict[str, dict[str, Any]]:
             " AND ended.activity_id=g.id AND ended.to_state IN (%s, %s, %s, %s))")
     rows = rows_done(cn, """
         SELECT d.name AS desk, x.id, x.created_utc, x.text, x.state, x.state_at, x.n,
-               x.join_key, x.parent_watch_id
+               x.join_key, x.parent_watch_id, x.card
           FROM name d
           JOIN LATERAL (
             SELECT g.id, g.created, g.text, t.to_state AS state,
@@ -325,7 +325,12 @@ def live_doings(cn, desks: list[str]) -> dict[str, dict[str, Any]]:
                       FROM transition s
                      WHERE s.activity_type='doing' AND s.activity_id=g.id AND s.reason='tw_start'
                        AND JSON_TYPE(JSON_EXTRACT(s.meta, '$.parent_watch_id'))='STRING'
-                     ORDER BY s.id LIMIT 1) AS parent_watch_id
+                     ORDER BY s.id LIMIT 1) AS parent_watch_id,
+                   (SELECT JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.card'))
+                      FROM transition s
+                     WHERE s.activity_type='doing' AND s.activity_id=g.id AND s.reason='tw_start'
+                       AND JSON_TYPE(JSON_EXTRACT(s.meta, '$.card'))='INTEGER'
+                     ORDER BY s.id LIMIT 1) AS card
               FROM doing g
               LEFT JOIN transition t ON t.id=(
                 SELECT latest.id FROM transition latest
@@ -356,7 +361,8 @@ def live_doings(cn, desks: list[str]) -> dict[str, dict[str, Any]]:
             "text": str(r.get("text") or ""),
             "state": str(r.get("state") or "started"),
             "state_at": _utc_iso(r.get("state_at")) if r.get("state_at") is not None else created,
-            "card": None,
+            # Card 1596: the card tw --card put on the start hop (None when the run named none).
+            "card": _int_or_none(_json_int(r.get("card"))),
             "watch_id": watch,
             "parent_watch_id": parent if parent and parent != watch else None,
         })
@@ -673,6 +679,18 @@ def _stored_parent(meta: dict[str, Any], wid: str) -> str | None:
     if not parent or parent == wid:
         return None
     return parent
+
+
+def _json_int(raw: Any) -> Any:
+    """Card 1596: a JSON_UNQUOTE'd integer column comes back as text; make it an int (else as is)."""
+    if isinstance(raw, (bytes, bytearray)):
+        raw = raw.decode("utf-8", "replace")
+    if isinstance(raw, str):
+        try:
+            return int(raw)
+        except ValueError:
+            return None
+    return raw
 
 
 def _int_or_none(raw: Any) -> int | None:

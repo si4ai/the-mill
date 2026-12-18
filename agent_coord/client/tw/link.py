@@ -646,6 +646,11 @@ class Link:
             body["wake"] = False
         if wid and "watch_id" not in body:
             body["watch_id"] = wid
+        if body.get("kind") == "start":
+            # Card 1596: the paired session name the run rides.
+            sess = msg.get("session")
+            if isinstance(sess, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", sess):
+                body["session"] = sess
         if body.get("parent_watch_id") == body.get("watch_id"):
             # Not a nesting link; the office refuses a run that names itself.
             body.pop("parent_watch_id", None)

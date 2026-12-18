@@ -15,6 +15,7 @@ import time
 from typing import Any
 
 SESSIONS_MAX = 64  # matches the client's PAIR_MAX
+TW_RUNS_KEPT = 256  # card 1596: watch ids remembered per session so a run counts once
 _ATTR = "_mill_sessions"
 
 
@@ -79,6 +80,31 @@ def call(ws: Any, sess: Any, verb: str, now: float | None = None) -> str:
         row["last_call"] = str(verb or "")[:40]
         row["last_at"] = t
     return s["name"]
+
+
+def tw_run(ws: Any, name: Any, watch_id: Any, now: float | None = None) -> None:
+    """Card 1596: count one tw run a paired session rode (its start or end hop names the session).
+
+    The connect posts tw hops itself, so they carry no bridge session stamp. A run counts once,
+    whether its start, its end record, or both name the session. The root session is not a row.
+    """
+    who = " ".join(str(name or "").split())[:64]
+    wid = " ".join(str(watch_id or "").split())[:64]
+    if not who or not wid or who == "root":
+        return
+    t = time.time() if now is None else now
+    row = _row(ws, {"name": who, "tw": "", "label": ""}, t)
+    if row is None:
+        return
+    seen = row.setdefault("tw_runs", set())
+    if wid in seen:
+        return
+    if len(seen) >= TW_RUNS_KEPT:
+        seen.clear()
+    seen.add(wid)
+    row["calls"] += 1
+    row["last_call"] = "tw"
+    row["last_at"] = t
 
 
 def listing(sockets: list[Any], doings: list[dict[str, Any]] | None = None, now: float | None = None) -> list[dict[str, Any]]:
