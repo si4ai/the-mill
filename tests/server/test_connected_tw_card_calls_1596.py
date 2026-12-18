@@ -87,10 +87,10 @@ pytest_sql = pytest.mark.sql
 def test_live_doings_show_the_tw_card(cn):
     from agent_coord.server.api.mill import rpc
     from agent_coord.server.records.doing import live_doings
-    from tests.server.records.conftest import seed_names
+    from agent_coord.server.records import join
 
     desk = "d1596"
-    seed_names(cn, (desk, "desk"))
+    join.upsert(cn, "Office", desk, "", "a" * 64)
     rpc._h_tw_event(SimpleNamespace(_cn=cn), {"watch_id": "w1596-a", "kind": "start", "card": 1596}, "", desk)
     rpc._h_tw_event(SimpleNamespace(_cn=cn), {"watch_id": "w1596-b", "kind": "start"}, "", desk)
     cn.commit()
