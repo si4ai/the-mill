@@ -1021,6 +1021,11 @@ def run_argv(
         word = command_word(argv)
         if word is not None:
             start_body["cmd"] = word
+        # Card 1596: the start names the paired session it rides, so the office counts the run
+        # on that session (the connect posts the hop itself, unstamped).
+        sess_name = _session_name()
+        if sess_name:
+            start_body["session"] = sess_name
         # Card 1522: the office reads the nesting parent from the start hop, so the outer run's id rides it.
         if outer_watch:
             start_body["parent_watch_id"] = outer_watch
