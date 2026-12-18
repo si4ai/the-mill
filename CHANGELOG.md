@@ -10,6 +10,22 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 ## New changes
 
+0.8.24 (2026-12-18)
+
+- build(deps): bump eslint from 10.16.0 to 10.17.0 in /tools/wall-validators
+- build(deps): bump pyyaml from 6.0.3 to 6.0.4 in /tools/ci-lock
+- build(deps): bump py-serializable from 2.1.0 to 2.2.0 in /tools/ci-lock
+- build(deps): bump platformdirs from 4.13.5 to 4.14.10 in /tools/ci-lock
+- build(deps): bump markdown-it-py from 4.2.0 to 4.3.0 in /tools/ci-lock
+- pair --redeem tells a missing connect socket apart from a bad code, and mill status honors a paired session (card 1595).
+- tw counts pytest exit 5 (no tests collected) as a usage error, not a nonzero exit (card 1597).
+- mill connected shows the tw --card id on live doings and counts tw runs on paired sessions (card 1596).
+- build(deps): bump cryptography from 50.0.2 to 51.0.1 in /tools/ci-lock
+- build(deps): bump html-validate from 11.25.0 to 11.28.0 in /tools/wall-validators
+- version bump to 0.8.24rc1, no changelog change.
+
+## Last changes
+
 0.8.23 (2026-12-11)
 
 - docs: a Validator Pass carries over only for changelog files and version-swap lines (card 1570).
@@ -31,30 +47,3 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 - version bump to 0.8.23rc3, no changelog change.
 - score: a named read returns the asker's own series on a score several desks record (numeric, text and doing.task.end_reason); the procedure mill_score_points returns one series per desk (card 1586).
 - docs: the named score read falls back to the newest-updated desk's series (card 1586)
-
-## Last changes
-
-0.8.22 (2026-12-11)
-
-- ci: repin the shared si4ai/.github workflows and drop the copilot setup workflow
-- ci: merge main into release/0.8.22
-- ci: single job-based ci_gate on the shared planner (0.8.22)
-- ci: actionlint and macOS no-SQL into main (0.8.22)
-- ci: role-trailer report, windows at the tag rerun, repin.
-- tw: nested parent stored, link from the session, -- accepted, python found (cards 1522 1525 1531 1532)
-- score: the refusal for an unknown score lists scores (card 1524)
-- tw: a mill call with a large reply is not refused as run ended (card 1527)
-- refusals: the failure line names the verb, not the leading flags (card 1530)
-- install sql: --dry-run lists the steps; --apply on a matching book is a no-op (cards 1528 1529)
-- tw: the command word reaches the office; exit repeat count is per card (cards 1523 1526)
-- ci: release.yml accepts a pre-release tag vX.Y.ZrcN from the release branch, for the rc step from 0.8.23
-- docs: rc sequence needs a validator pass; when a pass carries over
-- fold blockers: rc tag rule test writes LF; missing-program line goes through the redactor (card 1535)
-- tests: skip the release-verify tag rule test on Windows; show bash output in its assertions (card 1536)
-- tw: rg and grep exit 1 is no match, not an error; a bare card number gets a usage error (cards 1551 1552)
-- changelog: regenerate the 0.8.22 block for #658, #659 and #660
-- tests: tag rule test runs on Windows with the bash from Git for Windows (card 1556)
-- tests: a short pytest basetemp so unix socket paths fit on macOS (card 1558)
-- tw: a desk socket too long for a unix socket falls back to a short private path (card 1559)
-- tw: the short-path socket fallback is unix only; Windows keeps the natural path (card 1560)
-- macOS: liveness, the start token and the tw sample come from ps where there is no /proc (card 1561)
