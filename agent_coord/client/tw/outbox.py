@@ -302,6 +302,8 @@ def _post_body(item: dict[str, Any]) -> dict[str, Any]:
         body["parent_watch_id"] = item["parent_watch_id"]
     if isinstance(item.get("record"), dict):
         body["record"] = item["record"]
+    if item.get("kind") == "start" and isinstance(item.get("session"), str) and item["session"]:
+        body["session_name"] = item["session"]  # card 1596: not "session", a bridge envelope key
     if item.get("cause"):
         body["cause"] = item["cause"]
     if item.get("exit_code") is not None:

@@ -411,6 +411,14 @@ async def _ws_handle_client_text(
         from agent_coord.server import desk_sessions
 
         desk_sessions.call(websocket, msg.get("session"), command)
+    if command == "tw.event" and isinstance(args, dict):
+        # Card 1596: a tw run names the paired session it rides (start hop, or the end record).
+        from agent_coord.server import desk_sessions
+
+        rec = args.get("record")
+        rode = args.get("session_name") or (rec.get("session") if isinstance(rec, dict) else None)
+        if rode:
+            desk_sessions.tw_run(websocket, rode, args.get("watch_id"))
 
     who = desk_name(desk)
     if not socket_seated(who, websocket) and not socket_seated(desk, websocket):

@@ -74,6 +74,8 @@ def _int(raw: Any) -> int | None:
 
 # Commands whose exit 1 means "no match", not a failure (card 1551). Exit 2 and up from them is still an error.
 NO_MATCH_EXIT1 = ("rg", "grep", "egrep", "fgrep")
+# Card 1597: pytest exit 5 (no tests collected) counts as usage, like its exit 4.
+PYTEST_CMDS = ("pytest", "py.test")
 
 
 def kind_of(end_reason: Any, exit_code: Any, cause: Any, cmd: Any = None) -> str | None:
@@ -85,6 +87,9 @@ def kind_of(end_reason: Any, exit_code: Any, cause: Any, cmd: Any = None) -> str
     code = _int(exit_code)
     if code == 1 and isinstance(cmd, str) and cmd in NO_MATCH_EXIT1:
         return None
+    if code == 5 and isinstance(cmd, str) and cmd.split(" ", 1)[0] in PYTEST_CMDS:
+        # Card 1597: pytest exit 5 is "no tests collected", a collection/usage miss, not a test failure.
+        return "usage"
     return "usage" if code == 4 else "git_fatal" if code == 128 else "other_nonzero"
 
 

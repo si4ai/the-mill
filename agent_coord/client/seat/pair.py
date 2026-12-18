@@ -11,6 +11,20 @@ from typing import Any
 from agent_coord.client.seat import sock
 
 
+# Card 1595: redeem names a missing or unreachable connect socket apart from a bad code.
+ERR_NO_SOCKET = (
+    "pair: no connect socket found for this desk in the mill runtime folder; "
+    "the code was not checked"
+)
+ERR_UNREACHABLE = (
+    "pair: cannot connect to the local connect socket; the code was not checked"
+)
+NEXT_NO_SOCKET = (
+    "redeem in a shell with the same XDG_RUNTIME_DIR (and mill home) as the connect, "
+    "then ask for a new pass with mill pair NAME if this one expired"
+)
+
+
 def _print(obj: dict[str, Any]) -> None:
     print(json.dumps(obj, default=str), flush=True)
 
@@ -100,11 +114,17 @@ def _redeem(code: str) -> int:
     desk = code.rsplit("-", 1)[0] if "-" in code else ""
     if not desk:
         return _fail(sock.ERR_CODE)
-    for path in sock.find_sockets(desk):
+    paths = sock.find_sockets(desk)
+    if not paths:
+        # Card 1595: no connect socket here is not a bad code (e.g. another XDG_RUNTIME_DIR).
+        return _fail(ERR_NO_SOCKET, NEXT_NO_SOCKET)
+    answered = 0
+    for path in paths:
         try:
             reply = sock.call({"sock": str(path)}, {"op": "pair_redeem", "code": code}, timeout=10.0)
         except (OSError, ValueError):
             continue
+        answered += 1
         if reply.get("ok"):
             # The session secret goes to this shell's environment through eval on a
             # pipe, never to a terminal or a command line.
@@ -116,4 +136,7 @@ def _redeem(code: str) -> int:
                 flush=True,
             )
             return 0
+    if not answered:
+        # Card 1595: sockets were found but none answered; the code was never checked.
+        return _fail(ERR_UNREACHABLE, NEXT_NO_SOCKET)
     return _fail(sock.ERR_CODE)

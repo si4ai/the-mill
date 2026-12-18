@@ -31,7 +31,7 @@ def feed(cn, monkeypatch):
     return event, read
 
 
-def test_live_runs_newest_first_with_state_and_no_card_link(cn, feed):
+def test_live_runs_newest_first_with_state_and_card(cn, feed):
     event, read = feed
     card = todo.insert(cn, "Office", "Builder", body="card for feed")[0]["id"]
     assert event("a", "start", card=card)["ok"]
@@ -44,7 +44,9 @@ def test_live_runs_newest_first_with_state_and_no_card_link(cn, feed):
     assert by_state == {"waiting", "active"}
     assert [r["id"] for r in view["doings"]] == sorted((r["id"] for r in view["doings"]), reverse=True)
     assert all(r["created"].endswith("Z") and r["state_at"].endswith("Z") for r in view["doings"])
-    assert all(r["card"] is None and r["text"] == "" for r in view["doings"])
+    # Card 1596: a live doing shows the card its tw --card start named; None when it named none.
+    assert {r["watch_id"]: r["card"] for r in view["doings"]} == {"a": card, "b": None}
+    assert all(r["text"] == "" for r in view["doings"])
     assert {r["watch_id"] for r in view["doings"]} == {"a", "b"}
     assert all(r["parent_watch_id"] is None for r in view["doings"])
     assert "doing" not in view and "tasks" not in view and "waiting_on_it" not in view
