@@ -125,6 +125,12 @@ def hold(
         from agent_coord.server import hint_buf
 
         hint_buf.KEEP_SIT_FOR_RUN = True
+        if refuse:
+            # Card 1519: a second `mill connect DESK -- CMD` on this box shares the sitting
+            # connect of the same OS user as a paired session instead of being refused busy.
+            shared = _run_on_local_holder(desk, run)
+            if shared is not None:
+                return shared
     running = open_session(desk, token, refuse=refuse, parent=parent)
     threading.Thread(
         target=_focus,
@@ -311,3 +317,69 @@ def _closed(running: Running) -> bool:
     thread = running.thread
     dead = thread is None or not thread.is_alive()
     return "exit" in running.outcome and dead
+
+
+def _run_on_local_holder(desk: str, run: list[str]) -> int | None:
+    """Card 1519: run CMD on the local connect that holds this desk's seat, as a paired session.
+
+    The holder's bridge file is owner-only (0600), so only the same OS user on this box can
+    read its session secret and ask it for a paired session, the way `mill pair` does. The
+    paired session ends when CMD ends. None when no live local holder has a Unix socket;
+    the caller then sits (or is refused busy) as before.
+    """
+    import subprocess
+
+    from agent_coord.client.seat import sock
+    from agent_coord.client.ws import read_rpc_bridge
+
+    who = slug_desk(desk)
+    ep = read_rpc_bridge(who)
+    if not ep or not ep.get("sock"):
+        return None
+    root = {"sock": str(ep["sock"])}
+    name = ""
+    try:
+        issued = sock.call(root, {"op": "pair", "secret": ep["secret"], "label": "mill connect -- CMD"})
+        if not issued.get("ok"):
+            return None
+        got = sock.call(root, {"op": "pair_redeem", "code": issued["code"]})
+    except (OSError, ValueError, KeyError):
+        return None
+    if not got.get("ok") or not got.get("secret"):
+        return None
+    name = str(got.get("name") or "")
+    env = os.environ.copy()
+    env[sock.ENV_SOCK] = str(ep["sock"])
+    env[sock.ENV_SESSION] = str(got["secret"])
+    print(
+        json.dumps({"paired": True, "desk": who, "session": name,
+                    "note": "the seat is held by a connect of this user on this box; CMD runs on it as a paired session"}),
+        file=sys.stderr,
+        flush=True,
+    )
+    try:
+        out = {} if _RUN_STDOUT is None else {"stdout": _RUN_STDOUT}
+        child = subprocess.Popen(list(run), env=env, **out)
+    except OSError as e:
+        print(json.dumps({"ok": False, "error": "connect: CMD did not start: %s" % e}), flush=True)
+        _end_paired(root, ep["secret"], name)
+        return 1
+    try:
+        code = child.wait()
+    except KeyboardInterrupt:
+        child.wait()
+        code = 130
+    _end_paired(root, ep["secret"], name)
+    return int(code)
+
+
+def _end_paired(root: dict[str, Any], secret: str, name: str) -> None:
+    """Card 1519: end the paired session this connect opened once its CMD is over. Best effort."""
+    from agent_coord.client.seat import sock
+
+    if not name:
+        return
+    try:
+        sock.call(root, {"op": "pair_end", "secret": secret, "name": name}, timeout=10.0)
+    except (OSError, ValueError):
+        pass

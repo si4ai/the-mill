@@ -56,7 +56,10 @@ def test_redeem_with_no_connect_socket_does_not_blame_the_code(tmp_path, monkeyp
     assert run.returncode == 1
     row = json.loads(run.stdout.strip().splitlines()[-1])
     assert row["ok"] is False
-    assert row["error"] == pair.ERR_NO_SOCKET
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(empty))
+    assert row["error"] == pair.no_socket_error()
+    assert "no local connect socket found" in row["error"]
+    assert str(empty / "mill") in row["error"]  # names the searched directory
     assert "unknown, used or expired" not in row["error"]
     assert "XDG_RUNTIME_DIR" in row["next"]
     assert ok.returncode == 0, ok.stderr

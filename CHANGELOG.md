@@ -10,6 +10,9 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 ## New changes
 
+- mill connect DESK -- CMD shares a same-user connect on this box that holds the seat, as a paired session, instead of being refused busy (card 1519).
+- pair --redeem names the searched folder when no local connect socket is found (card 1595).
+
 0.8.24 (2026-12-18)
 
 - build(deps): bump eslint from 10.16.0 to 10.17.0 in /tools/wall-validators
