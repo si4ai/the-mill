@@ -33,6 +33,7 @@ mill = "agent_coord.__main__:main"
 tw = "agent_coord.client.tw.cli:main"
 mill-hold = "agent_coord.client.hold:main"
 mill-build-wake = "agent_coord.client.build_wake:main"
+mill-wake-check = "agent_coord.client.wake_check:main"
 agent-coord = "agent_coord.__main__:main"
 
 [tool.setuptools.packages.find]
