@@ -1184,7 +1184,9 @@ def _build_parser() -> MillArgumentParser:
             "issues one single-use pass that lives 5 minutes; `--list` shows each session; "
             "`--end NAME|TW_ID` ends one now (NAME is the s-xxxx name, not the label). In the new shell: `eval \"$(mill pair --redeem PASS)\"` "
             "spends the pass once and exports that shell's own session (never on a command line; "
-            "refused when stdout is a terminal)."
+            "refused when stdout is a terminal). A shell of the same OS user on this box can skip the code: "
+            '\'eval "$(mill pair --env LABEL --card N)"\' pairs it with the sitting connect and, with --card N, '
+            "exports the tw card so tw runs there carry it."
         ),
     )
     pr.add_argument("label", nargs="?", default="", help="short label for the session, e.g. 'pytest card 1448'")
@@ -1192,6 +1194,10 @@ def _build_parser() -> MillArgumentParser:
     pr.add_argument("--list", dest="pair_list", action="store_true", help="list this connect's sessions")
     pr.add_argument("--end", dest="pair_end", default="", help="end one session now, by its s-xxxx name or tw run id (not the label)")
     pr.add_argument("--redeem", dest="pair_redeem", default="", help="spend a pass once; writes export lines for eval (refuses a terminal)")
+    # Card 1607: a same-user shell on this box pairs with the sitting connect with no hand-passed code.
+    pr.add_argument("--env", dest="pair_env", action="store_true", help="in a shell of the same OS user on this box: pair with the sitting connect and write export lines for eval, no code (refuses a terminal)")
+    pr.add_argument("--card", dest="pair_card", default="", help="with --env: also export the tw card, so tw runs in that shell carry it with no --card")
+    pr.add_argument("--connect-desk", dest="pair_desk", default="", help="with --env: the desk whose sitting connect to pair with, when more than one sits here")
 
     rt = sub.add_parser(
         "route",
