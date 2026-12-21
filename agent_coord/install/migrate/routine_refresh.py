@@ -6,6 +6,8 @@ Split out of agent_coord/install/migrate.py with no behavior change.
 """
 from __future__ import annotations
 
+import re
+
 from typing import Any
 
 _OWNER_DICT: dict | None = None
