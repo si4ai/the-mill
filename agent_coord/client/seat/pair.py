@@ -69,6 +69,12 @@ def run_pair(args: Any) -> int:
     if not sock.supported():
         return _fail("pair: needs a Unix socket (Linux or macOS); not on this OS yet")
     code = str(getattr(args, "pair_redeem", "") or "").strip()
+    if getattr(args, "pair_env", False):
+        if code or getattr(args, "pair_list", False) or str(getattr(args, "pair_end", "") or "").strip():
+            return _fail("pair: --env goes alone, not with --redeem, --list or --end", 'eval "$(mill pair --env LABEL --card N)"')
+        return _env(args)
+    if str(getattr(args, "pair_card", "") or "").strip():
+        return _fail("pair: --card goes with --env", 'eval "$(mill pair --env LABEL --card N)"')
     if code:
         return _redeem(code)
     ep = _own_endpoint()
@@ -107,7 +113,11 @@ def _stdout_is_terminal() -> bool:
         return True
 
 
-def _write_exports(sock_path: str, secret: str) -> None:
+# Card 1607: the tw card a paired shell runs under when tw gets no --card.
+ENV_TW_CARD = "MILL_TW_CARD"
+
+
+def _write_exports(sock_path: str, secret: str, card: str = "") -> None:
     """Deliver eval lines on the stdout file descriptor (a pipe), not through print()."""
     lines = "export %s=%s\nexport %s=%s\n" % (
         sock.ENV_SOCK,
@@ -115,6 +125,8 @@ def _write_exports(sock_path: str, secret: str) -> None:
         sock.ENV_SESSION,
         shlex.quote(secret),
     )
+    if card:
+        lines += "export %s=%s\n" % (ENV_TW_CARD, shlex.quote(card))
     os.write(sys.stdout.fileno(), lines.encode())
 
 
@@ -154,3 +166,91 @@ def _redeem(code: str) -> int:
         # Card 1595: sockets were found but none answered; the code was never checked.
         return _fail(ERR_UNREACHABLE, NEXT_NO_SOCKET)
     return _fail(sock.ERR_CODE)
+
+
+def _live_holders() -> list[dict[str, Any]]:
+    """Card 1607: live connects of this OS user on this box, from their owner-only bridge files."""
+    import stat
+
+    from agent_coord.client import ws as ws_cli
+
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for path in ws_cli._rpc_bridge_files():
+        try:
+            st = path.lstat()
+        except OSError:
+            continue
+        if st.st_uid != os.getuid() or (stat.S_IMODE(st.st_mode) & 0o077):
+            continue  # not this user's, or readable by others: do not trust its secret
+        ep = ws_cli._load_rpc_bridge(path)
+        if not ep or not ep.get("sock") or not _is_socket(str(ep["sock"])):
+            continue
+        if str(ep["sock"]) in seen:
+            continue
+        seen.add(str(ep["sock"]))
+        out.append(ep)
+    return out
+
+
+def _is_socket(path: str) -> bool:
+    import stat
+
+    try:
+        return stat.S_ISSOCK(os.stat(path).st_mode)
+    except OSError:
+        return False
+
+
+def _env(args: Any) -> int:
+    """Card 1607: pair this shell with a same-user sitting connect on this box, with no hand-passed code.
+
+    Like card 1519, the holder's bridge file is owner-only (0600), so only the same OS user can read
+    its session secret and ask it for a paired session. Prints eval lines for the paired session and,
+    with --card N, the tw card. Refuses a terminal first, so no session is opened and no secret shown.
+    """
+    usage = 'eval "$(mill pair --env LABEL --card N)"'
+    if _stdout_is_terminal():
+        return _fail("pair: --env writes export lines for eval; stdout is a terminal", usage)
+    card = str(getattr(args, "pair_card", "") or "").strip()
+    if card and (not card.isdigit() or int(card) <= 0 or len(card) > 18):
+        return _fail("pair: --card takes a positive integer", usage)
+    want = str(getattr(args, "pair_desk", "") or "").strip()
+    holders = _live_holders()
+    if want:
+        from agent_coord.helpers.ident import desk as slug_desk
+
+        holders = [h for h in holders if h.get("desk") == slug_desk(want)]
+    if not holders:
+        return _fail(
+            "pair: no sitting mill connect of this user on this box%s" % (" for desk %s" % want if want else ""),
+            "start mill connect DESK, or pass --office ALIAS of the office it sits on",
+        )
+    if len(holders) > 1:
+        names = ", ".join(sorted(str(h.get("desk")) for h in holders))
+        return _fail("pair: more than one sitting connect here (%s); name one" % names, "mill pair --env LABEL --connect-desk DESK")
+    ep = holders[0]
+    root = {"sock": str(ep["sock"])}
+    label = str(getattr(args, "label", "") or "")
+    try:
+        issued = sock.call(root, {"op": "pair", "secret": ep["secret"], "label": label})
+        if not issued.get("ok"):
+            return _fail(str(issued.get("error") or "pair: refused"))
+        got = sock.call(root, {"op": "pair_redeem", "code": issued["code"]})
+    except (OSError, ValueError, KeyError):
+        return _fail("pair: cannot connect to the local connect socket")
+    if not got.get("ok") or not got.get("secret"):
+        return _fail(str(got.get("error") or "pair: refused"))
+    _write_exports(str(ep["sock"]), str(got["secret"]), card)
+    print(
+        "# mill: this shell is session %s of desk %s%s%s"
+        % (
+            got.get("name"),
+            got.get("desk"),
+            (" (%s)" % got["label"]) if got.get("label") else "",
+            ("; tw runs here carry card %s" % card) if card else "",
+        ),
+        file=sys.stderr,
+        flush=True,
+    )
+    return 0
