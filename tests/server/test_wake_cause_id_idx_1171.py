@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_idx_cause_id_in_tables_and_ensure() -> None:
     tables = (ROOT / "agent_coord" / "server" / "sql" / "tables.sql").read_text(encoding="utf-8")
     ddl = (ROOT / "docs" / "requirements" / "beta" / "beta_ddl.sql").read_text(encoding="utf-8")
-    mig = (ROOT / "agent_coord" / "install" / "migrate.py").read_text(encoding="utf-8")
+    mig = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "agent_coord" / "install" / "migrate").glob("*.py")))
     key = "KEY idx_cause_id (cause, cause_id, state)"
     assert key in tables
     assert key in ddl

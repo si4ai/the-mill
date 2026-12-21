@@ -58,7 +58,7 @@ Wake is middleware delivery: push queue -> webhook POST -> lease -> connect sync
 | idle | no lease, no retry, no pending work |
 | push_pending | `push_queue` row waits (`outcome` missed/error); no transition edge since card 1454 |
 | unread_owed | unread `mail_to` with no successful wake yet; no transition edge since card 1454 |
-| lease_live | `_GATE[desk]` held (`wake.py` lease) |
+| lease_live | `_GATE[desk]` held (`wake/lease_gate.py` lease) |
 | retry_armed | `_arm_retry` chain alive |
 | sitting | desk has a live socket; no transition edge since card 1454 |
 | lost_unread | failed unread-only wake never retried (**1005**); no transition edge since card 1454 |
@@ -70,18 +70,18 @@ Wake is middleware delivery: push queue -> webhook POST -> lease -> connect sync
 |---|------|----|---------|-------------|-------------|
 | W1 | idle | push_pending | item queued (`emit` / fanout) | `push_queue.created` `sp_push.sql:31-32` | partial -> **1002** (need kind+reason on row or event) **dropped, card 1454: no writer** |
 | W2 | * | unread_owed | mail_to unread exists | `mail_to.created` + `opened IS NULL` `tables.sql:224-229` | derived; **1002** / 980 for owed-wake clock **dropped, card 1454: no writer** |
-| W3 | push/unread | lease_live + sent | `post_desk` POST 2xx | log `_wake_log` ... `wake=sent` `wake.py:1161` via `826-834` | log-only -> **1002** durable event |
-| W4 | push/unread | lease_live + fail | `post_desk` POST fail | log `wake=fail` `wake.py:1166` | log-only -> **1002** **dropped, card 1454: no writer** |
-| W5 | fail + push | retry_armed | `_arm_retry` when `pending > 0` `wake.py:1170` | log on arm/retry `wake.py:1032,1060` | **1002**; **gap** for unread-only (**1005**) **dropped, card 1454: no writer** |
-| W6 | retry_armed | drained/idle | `_queue_drained` stops chain `wake.py:1018` | log outcome `wake.py:1032` | **1002** **dropped, card 1454: no writer** |
-| W7 | lease_live | trail fire | `_send_trailing` after done/expire `wake.py:695-723` | log + optional post | **1002** **dropped, card 1454: no writer** |
+| W3 | push/unread | lease_live + sent | `post_desk` POST 2xx | log `_wake_log` ... `wake=sent` `wake/__init__.py` via `826-834` | log-only -> **1002** durable event |
+| W4 | push/unread | lease_live + fail | `post_desk` POST fail | log `wake=fail` `wake/__init__.py` | log-only -> **1002** **dropped, card 1454: no writer** |
+| W5 | fail + push | retry_armed | `_arm_retry` when `pending > 0` `wake/__init__.py` | log on arm/retry `wake/fail_retry.py` | **1002**; **gap** for unread-only (**1005**) **dropped, card 1454: no writer** |
+| W6 | retry_armed | drained/idle | `_queue_drained` stops chain `wake/fail_retry.py` | log outcome `wake/fail_retry.py` | **1002** **dropped, card 1454: no writer** |
+| W7 | lease_live | trail fire | `_send_trailing` after done/expire `wake/lease_done.py` | log + optional post | **1002** **dropped, card 1454: no writer** |
 | W8 | leave + missed | ring fire | `ring_waiting` `push.py:251-273` | log via `post_desk` | **1002** **dropped, card 1454: no writer** |
-| W9 | lease_live | idle (done) | `mill wake-done` `lease_done` `wake.py:770-823` | log `wake=done` / return string; **no DB column** | **1002** (pair with action-or-not for waste) |
-| W10 | lease_live | idle stale | stale token `wake.py:788-801` | return `"stale"`; log | **1002** recovery |
-| W11 | lease_live | idle sitting | done while sitting -> no trailing `wake.py:812-818` | return `"sitting"` | **1002** **dropped, card 1454: no writer** |
-| W12 | lease_live | expire | lease timeout -> trail `wake.py:746` reason=`lease-expired` | log `wake.py:748` | **1002** recovery |
-| W13 | * | coalesced | item during live lease `wake.py:1118,1134` | log `coalesced reason=lease` | **1002** (held-back count) **dropped, card 1454: no writer** |
-| W14 | * | skipped | room-only / not-allowed / not-public `wake.py:1113-1126` | log skipped | **1002** **dropped, card 1454: no writer** |
+| W9 | lease_live | idle (done) | `mill wake-done` `lease_done` `wake/lease_done.py` | log `wake=done` / return string; **no DB column** | **1002** (pair with action-or-not for waste) |
+| W10 | lease_live | idle stale | stale token `wake/lease_done.py` | return `"stale"`; log | **1002** recovery |
+| W11 | lease_live | idle sitting | done while sitting -> no trailing `wake/lease_done.py` | return `"sitting"` | **1002** **dropped, card 1454: no writer** |
+| W12 | lease_live | expire | lease timeout -> trail `wake/lease_done.py` reason=`lease-expired` | log `wake/lease_done.py` | **1002** recovery |
+| W13 | * | coalesced | item during live lease `wake/lease_gate.py`, `wake/lease_done.py` | log `coalesced reason=lease` | **1002** (held-back count) **dropped, card 1454: no writer** |
+| W14 | * | skipped | room-only / not-allowed / not-public `wake/__init__.py` | log skipped | **1002** **dropped, card 1454: no writer** |
 | W15 | * | sitting | first socket | `seat.time_connect` `sp_join.sql:386` | covered as connect stamp **dropped, card 1454: no writer** |
 | W16 | sitting | left | last socket leave | `seat.time_disconnect` `sp_join.sql:388` | covered **dropped, card 1454: no writer** |
 | W17 | push_pending | drained | connect sync take/ack | push rows deleted / outcome sent `records/push.py` + `sp_push` take | partial -> **1002** deliver stamp **dropped, card 1454: no writer** |
@@ -91,9 +91,9 @@ Wake is middleware delivery: push queue -> webhook POST -> lease -> connect sync
 
 | Event | Exists? | Stamp | Child |
 |-------|---------|-------|-------|
-| retried | yes (push-pending only) | log `reason=retry` `wake.py:1060` | 1002 |
+| retried | yes (push-pending only) | log `reason=retry` `wake/fail_retry.py` | 1002 |
 | re-rung | yes (trail / ring) | log trailing/ring tags | 1002 (+ 980 re-ring count) |
-| expired (lease) | yes | log `lease-expired` `wake.py:746-748` | 1002 |
+| expired (lease) | yes | log `lease-expired` `wake/lease_done.py` | 1002 |
 | owed never fired | **no durable event** | none | **1002 / 1005** |
 | why fired (hold_release / room_or_fyi / rering_handled / version_notice / other) | **no** | none | **1002** (in progress) |
 | wasted wake (done with no action) | **no** | none | **1002** |
