@@ -12,10 +12,24 @@ from agent_coord.client.seat import sock
 
 
 # Card 1595: redeem names a missing or unreachable connect socket apart from a bad code.
-ERR_NO_SOCKET = (
-    "pair: no connect socket found for this desk in the mill runtime folder; "
-    "the code was not checked"
-)
+def _searched_dir() -> str:
+    """The folder pair --redeem searches for connect sockets, named even when it does not exist."""
+    import tempfile
+    from pathlib import Path
+
+    base = (os.environ.get("XDG_RUNTIME_DIR") or "").strip()
+    if base and Path(base).is_dir():
+        return str(Path(base) / "mill")
+    if os.name == "nt":
+        return str(Path(tempfile.gettempdir()) / "mill")
+    return str(Path(tempfile.gettempdir()) / ("mill-%d" % os.getuid()))
+
+
+def no_socket_error() -> str:
+    return (
+        "pair: no local connect socket found for this desk in %s; "
+        "the code was not checked" % _searched_dir()
+    )
 ERR_UNREACHABLE = (
     "pair: cannot connect to the local connect socket; the code was not checked"
 )
@@ -117,7 +131,7 @@ def _redeem(code: str) -> int:
     paths = sock.find_sockets(desk)
     if not paths:
         # Card 1595: no connect socket here is not a bad code (e.g. another XDG_RUNTIME_DIR).
-        return _fail(ERR_NO_SOCKET, NEXT_NO_SOCKET)
+        return _fail(no_socket_error(), NEXT_NO_SOCKET)
     answered = 0
     for path in paths:
         try:
