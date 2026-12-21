@@ -44,3 +44,27 @@ command word, card, stamps, exit and bytes; only `version` and `session` need th
 `doing.task.ms_by_command` (read it with `mill score Office doing.task.ms_by_command`) sums the run time by command
 word over the last 30 days for each desk, longest first. The score value holds 64 characters, so only the longest
 commands that fit are listed.
+
+## Output cap and repeat line (card 1613)
+
+The log file keeps the command's complete stdout and stderr. By default the caller sees at most 16384 bytes
+of that output. Up to 16384 bytes, the output passes through unchanged (the first 8192 bytes live, the rest
+when the command ends). Over 16384 bytes, tw prints the first 8192 bytes, one marker line on stderr, and the
+last 8192 bytes, each tail piece on the stream it came from:
+
+```
+tw: output capped: 102400 bytes, 1600 lines; 86016 bytes from the middle left out; full log: PATH
+```
+
+The tail starts at a line start when a newline falls in its first half. `tw --full [--card N] CMD ARGS`
+prints the whole output. `--full` is a leading tw flag, like `--card` and `--pr`; after the command word it
+belongs to the command.
+
+When an earlier finished run of this desk (the last 20 are kept) ran the same command line and both runs
+failed, or both printed the same output over 16384 bytes, tw prints one line before the record:
+
+```
+tw: repeat: this same command failed 2 time(s) before on this desk (last tw-0123456789abcdef, exit 1)
+```
+
+The record stays the last stderr line.
