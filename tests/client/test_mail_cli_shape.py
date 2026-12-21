@@ -2,14 +2,12 @@
 """Throwaway: mill send/reply CLI public shape (no live SQL)."""
 from __future__ import annotations
 
-import json
 from unittest.mock import patch
 
 import pytest
 
 import os
 
-from agent_coord.client.outbound.addressing import parse_mail_to_cli_json
 from agent_coord.client.ws import write_rpc_bridge
 from agent_coord.helpers.errors import CoordError
 
@@ -18,61 +16,6 @@ def _active(monkeypatch, tmp_path, desk: str) -> None:
     monkeypatch.setenv("AGENT_COORD_MILL_HOME", str(tmp_path))
     monkeypatch.delenv("AGENT_COORD_OWNER", raising=False)
     write_rpc_bridge(desk, port=9, secret="sitting", pid=os.getpid())
-
-
-def test_parse_mail_to_cli_json_objects_and_strings():
-    raw = json.dumps(
-        [
-            {"deskId": "bob", "roster": "builder"},
-            {"deskId": "carol"},
-            "dave",
-        ]
-    )
-    got = parse_mail_to_cli_json(raw)
-    assert got == [
-        {"deskId": "bob", "roster": "builder"},
-        {"deskId": "carol"},
-        {"deskId": "dave"},
-    ]
-
-
-def test_parse_mail_to_cli_json_bad():
-    with pytest.raises(CoordError):
-        parse_mail_to_cli_json('{"deskId":"x"}')  # not array
-    with pytest.raises(CoordError):
-        parse_mail_to_cli_json("{deskId:x}")  # stripped object, not an array
-    with pytest.raises(CoordError):
-        parse_mail_to_cli_json("[{]")
-
-
-def test_parse_mail_to_cli_json_powershell_stripped_and_bare():
-    """PS5 strips unescaped quotes. Escaped quotes arrive as real JSON."""
-    assert parse_mail_to_cli_json('[{"deskId":"grok-tui"}]') == [
-        {"deskId": "grok-tui"}
-    ]
-    assert parse_mail_to_cli_json('[{"deskId":"bob","roster":"builder"}]') == [
-        {"deskId": "bob", "roster": "builder"}
-    ]
-    assert parse_mail_to_cli_json("[{deskId:grok-tui}]") == [{"deskId": "grok-tui"}]
-    assert parse_mail_to_cli_json("[grok-tui]") == [{"deskId": "grok-tui"}]
-    assert parse_mail_to_cli_json("[grok-tui,carol]") == [
-        {"deskId": "grok-tui"},
-        {"deskId": "carol"},
-    ]
-    assert parse_mail_to_cli_json(
-        "[{deskId:grok-tui,roster:builder},{deskId:carol}]"
-    ) == [
-        {"deskId": "grok-tui", "roster": "builder"},
-        {"deskId": "carol"},
-    ]
-    assert parse_mail_to_cli_json("[{deskId:grok-tui,roster:null}]") == [
-        {"deskId": "grok-tui", "roster": None}
-    ]
-    assert parse_mail_to_cli_json("grok-tui") == [{"deskId": "grok-tui"}]
-    assert parse_mail_to_cli_json("grok-tui, carol") == [
-        {"deskId": "grok-tui"},
-        {"deskId": "carol"},
-    ]
 
 
 def _parse_mill(argv):

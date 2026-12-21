@@ -447,39 +447,6 @@ def complete_login(code: str, state: str, cookie: str) -> str:
     return token
 
 
-def _oidc_open(token: str) -> bool:
-
-    issuer = (_setting("directory_issuer") or "").strip()
-
-    audience = (_setting("directory_client_id") or "").strip()
-
-    raw = (token or "").strip()
-
-    if not issuer or not audience or raw.count(".") != 2:
-
-        return False
-
-    from agent_coord.server.admin.oidc import fetch_jwks, identity
-
-    try:
-
-        jwks = _JWKS.get(issuer)
-
-        if jwks is None:
-
-            jwks = fetch_jwks(issuer)
-
-            _JWKS[issuer] = jwks
-
-    except Exception:
-
-        return False
-
-    admin = (_setting("directory_admin_group") or "ROLE_Admin").strip() or "ROLE_Admin"
-
-    return identity(token, issuer=issuer, audience=audience, jwks=jwks, admin_group=admin) is not None
-
-
 def check(token: str) -> bool:
 
     """True if this office may look. path is open. invite needs an active key.
@@ -890,79 +857,6 @@ def enable_key(key_id: str) -> dict[str, Any]:
 
     return {"ok": False, "key_id": kid, "error": "not pending (unknown, already enabled, or revoked)"}
 
-
-
-def invite_status(token: str) -> str:
-
-    """pending|active|expired|revoked|unknown for a plaintext invite token."""
-
-    plain = (token or "").strip()
-
-    if not plain:
-
-        return "unknown"
-
-    digest = _digest(plain)
-
-    cn = _db()
-
-    if cn is None:
-
-        return "unknown"
-
-    try:
-
-        cur = cn.cursor(dictionary=True)
-
-        try:
-
-            cur.execute(
-
-                "SELECT enabled_at, expires_at, revoked_at FROM mill_invite WHERE token_hash=%s LIMIT 1",
-
-                (digest,),
-
-            )
-
-            row = cur.fetchone()
-
-        finally:
-
-            cur.close()
-
-    except Exception:
-
-        return "unknown"
-
-    finally:
-
-        try:
-
-            cn.close()
-
-        except Exception:
-
-            pass
-
-    if not row:
-
-        return "unknown"
-
-    if row.get("revoked_at"):
-
-        return "revoked"
-
-    exp = row.get("expires_at")
-
-    if exp is not None and exp < _now():
-
-        return "expired"
-
-    if not row.get("enabled_at"):
-
-        return "pending"
-
-    return "active"
 
 
 def list_keys(*, include_revoked: bool = True) -> list[dict[str, Any]]:
@@ -1602,36 +1496,6 @@ def invite_from_request(path: str, headers) -> str:
         key, _, val = part.strip().partition("=")
 
         if key == COOKIE:
-
-            return val.strip()
-
-    return ""
-
-
-
-
-
-def key_id_from_request(path: str, headers) -> str:
-
-    qs = parse_qs(urlparse(path).query)
-
-    raw = ((qs.get("invite_key") or [""])[0] or "").strip()
-
-    if raw:
-
-        return raw
-
-    hdr = (headers.get("X-Mill-Invite-Key") or "").strip()
-
-    if hdr:
-
-        return hdr
-
-    for part in (headers.get("Cookie") or "").split(";"):
-
-        key, _, val = part.strip().partition("=")
-
-        if key == COOKIE_KEY:
 
             return val.strip()
 

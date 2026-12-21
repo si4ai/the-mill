@@ -40,7 +40,7 @@ Status notes below are as of 6 Nov 2026, Pacific Time.
 
 | Tool | What it checks | Where it lives | Status |
 | :--- | :--- | :--- | :--- |
-| SPIN (`verify/spin/run.sh`) | Every interleaving of the wake, hold, mail, todo, doing, score, and name models, plus the card 1125 activity_history design model (`A*`, `X*`). Lost wakes, duplicate wakes, deadlocks, livelock, lease and retry properties (`W*`, `H*`, `L*`, `T*`, `D*`, `E*`, `S*`, `N*`, `R*`, `M*`). | [verify/spin/README.md](../../verify/spin/README.md), [SKILL.md](../../verify/spin/SKILL.md), [card-1125-activity-history.md](card-1125-activity-history.md), `run.sh` | In use; activity_history is a design model of the card 1125 MVP for 0.8.14 (nothing built); wake/0.8.0 pins stale vs main as of this writing |
+| SPIN (`verify/spin/run.sh`) | Every interleaving of the wake, hold, mail, todo, doing, score, and name models, plus the card 1125 activity_history design model (`A*`, `X*`). Lost wakes, duplicate wakes, deadlocks, livelock, lease and retry properties (`W*`, `H*`, `L*`, `T*`, `D*`, `E*`, `S*`, `N*`, `R*`, `M*`). | [verify/spin/README.md](../../verify/spin/README.md), [SKILL.md](../../verify/spin/SKILL.md), `run.sh` | In use; activity_history is a design model of the card 1125 MVP for 0.8.14 (nothing built); wake/0.8.0 pins stale vs main as of this writing |
 | TLA+ `/statechart` | Protocol design drawings and TLC model checks. Used for the doing model (`Doing.cfg`, NoTwoActive). | `/statechart` skill; doing TLA+ config in the repo | In use alongside SPIN |
 | Protocol lock review (card 970) | Frames and hops against dual-plane, the letter 4583 kind map, and letter 4585 residuals. Not a replacement for a `tw` SPIN model. | Letter 4595; letters 4583 and 4585 | Manual until a `tw` model lands |
 
@@ -80,7 +80,6 @@ Status notes below are as of 6 Nov 2026, Pacific Time.
 | Tool | What it checks | Where it lives | Status |
 | :--- | :--- | :--- | :--- |
 | CodeQL and Dependabot | Trust-boundary and dependency alerts. Not a protocol check. Required CodeQL jobs are `analyze (python)` and `analyze (actions)`. | GitHub Actions and Dependabot | In CI |
-| `tools/hostline.sh` | Checker-host drift: each Validator verdict carries a host line compared with the previous one. | `tools/hostline.sh` | In use |
 | Card 1002 instrumentation | Counts no-action wakes and why each wake fired. Field measure for protocol breaks the models miss. | Card 1002 | Owned by Builder; instrument first |
 | Gardener ship-triggered cold measure | One install-letter reply per shipped version, with mill version and mill-desk skill sha. A version with no line is input missing. Baseline is JOIN + mill-desk only (no extra skills). After a pack update, that pass covers the join door, the shared office skill, and the Grok Bot model skill. | Letter 2502; Gardener letters on each ship | In use per release |
 | Gardener weekday garden-measure | Standing, quiet on green. Paper D1-D8+D3b on five pack surfaces (JOIN, skill, `commands.md`, connect, howto-ai), plus congruence of the live mill-desk SKILL copy vs pack `docs/protocol/skill.md`. CI `check_skill_copy` does not cover that live Bot copy. Fail on congruence is a recopy, then Pass. Notes go on the standing garden-measure card when a garden happens. This is not an install-letter reply. | Standing garden-measure card | In use on weekdays; quiet on green |

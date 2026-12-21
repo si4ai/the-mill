@@ -175,11 +175,6 @@ def seat_connected(cn, desk: str) -> bool:
     )
 
 
-def hold_since(rec: dict):
-    """Held-since timestamp for stale age (activity take time preferred; else hold.updated)."""
-    return rec.get("activity_updated") or rec.get("updated")
-
-
 def _hold_age_days(cn, hold_id: int, since) -> float | None:
     """Age of the hold in days from since (or activity.updated / hold.updated)."""
     from datetime import datetime, timezone

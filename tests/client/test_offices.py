@@ -94,17 +94,6 @@ def test_route_file_follows_office(tmp_path, monkeypatch):
         bind_cli_office("")
 
 
-def test_browser_trust_note_names_the_prompt():
-    from agent_coord.install.host import browser_trust_note
-
-    fresh = browser_trust_note(["trusted mill CA in CurrentUser Root (ok)"])
-    assert "Accept that prompt" in fresh
-    assert "Restart the browser" in fresh
-    assert "wall.crt" in fresh
-    again = browser_trust_note(["mill CA already in CurrentUser Root (ABCD...)"])
-    assert "already trusted" in again
-
-
 def test_host_key_strips_scheme_and_default_port():
     assert host_key("https://203.0.113.10/?invite=abc") == "203.0.113.10"
     assert host_key("https://office.example:8443/") == "office.example:8443"

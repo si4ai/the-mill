@@ -11,7 +11,6 @@ import pytest
 
 from agent_coord.install.host import (
     PREFLIGHT_VERDICTS,
-    _firewall_https,
     _is_foreign_windows_path,
     detect_httpd_bins,
     detect_platform,
@@ -131,12 +130,6 @@ def test_preflight_foreign_mysql_wsl_hints():
     )
     assert pf["verdict"] == "foreign-only"
     assert pf["ok_apply"] is False
-
-
-def test_firewall_https_skips_on_non_windows(monkeypatch):
-    monkeypatch.setattr("agent_coord.install.os.name", "posix")
-    out = _firewall_https()
-    assert out == ["firewall skipped (non-Windows)"]
 
 
 def test_dry_run_mutates_nothing(tmp_path: Path):

@@ -226,15 +226,6 @@ def popen_hint(cmd: str, raw: bytes) -> None:
         raise
 
 
-def spawn_route(cmd: str, msg: dict[str, Any]) -> None:
-    """Fire-and-forget. HINT JSON on stdin. Do not wait."""
-    c = (cmd or "").strip()
-    if not c:
-        raise ValueError("empty route cmd")
-    raw = json.dumps(msg, default=str, separators=(",", ":")).encode("utf-8")
-    popen_hint(c, raw)
-
-
 def _last_line(out: bytes | str | None) -> str:
     text = out.decode("utf-8", "replace") if isinstance(out, (bytes, bytearray)) else str(out or "")
     last = ""

@@ -53,7 +53,7 @@ Entry format:
 - Pattern: 1, 2, 3
 - Where: `agent_coord/server/api/mill/rpc.py:1190-1300` (mail-thread),
   `agent_coord/server/records/mail.py:429-494, 608-620, 687-751, 780-837`,
-  `agent_coord/server/admin/guard.py:27-34` (at 6e6acda)
+  `agent_coord/server/admin/guard.py:27-34`
 - Rows: participant check on a 719-letter room reads 719 letters with bodies
   and 4,246 recipient rows -> 1 boolean; visibility reads them again; crumbs
   and the tree are read 3 to 4 times per request
@@ -70,7 +70,7 @@ Entry format:
 ### 2. Inbox fetches the whole mailbox, then drops read letters in code
 - Pattern: 1, 2, 5, 6
 - Where: `agent_coord/server/sql/sp_mail.sql:388-411`,
-  `agent_coord/server/api/mill/rpc.py:221-268` (at 6e6acda)
+  `agent_coord/server/api/mill/rpc.py:221-268`
 - Rows: busiest desk 1,281 -> 0; others about 1,000 -> 100; bodies on every row
 - Before: 8.3 to 11.8 ms (filesort of all rows). After: rewrite alone 1.3 to
   1.8 ms; rewrite plus index 0.12 to 0.51 ms
@@ -88,7 +88,7 @@ Entry format:
 ### 3. Todo list filters done cards, rosters and search text in code
 - Pattern: 1, 2, 4
 - Where: `agent_coord/server/api/mill/rpc.py:308-405`,
-  `agent_coord/client/http.py:558-634`, `agent_coord/server/sql/sp_todo.sql:254-291` (at 6e6acda)
+  `agent_coord/client/http.py:558-634`, `agent_coord/server/sql/sp_todo.sql:254-291`
 - Rows: default list 248 -> 103 (145 done cards with about 870-byte bodies
   dropped); id peek 248 -> 1; `--all` makes one call per live roster (14)
 - Before: 3.7 ms per roster call plus 15 round trips for `--all`.
@@ -104,7 +104,7 @@ Entry format:
 
 ### 4. Send scans every seat to read one desk's last update
 - Pattern: 1, 2
-- Where: `agent_coord/server/api/mill/rpc.py:840-867` (at 6e6acda)
+- Where: `agent_coord/server/api/mill/rpc.py:840-867`
 - Rows: up to 70 seats with recent-activity JSON -> 1 timestamp per recipient
 - Before: 2.9 to 3.4 ms. After: under 0.05 ms
 - Fix: `SELECT desk_id, updated FROM join WHERE desk_id IN (...)`
@@ -117,7 +117,7 @@ Entry format:
 - Pattern: 1
 - Where: `agent_coord/server/records/hold.py:31-80`,
   `agent_coord/server/api/mill/rpc.py:1726-1750`,
-  `agent_coord/server/records/floor/` (formerly records/floor.py:1794-1810) (at 6e6acda)
+  `agent_coord/server/records/floor/` (formerly records/floor.py:1794-1810)
 - Rows: 18 -> 0 to 2 (one desk, one resource, or held rows only)
 - Before: 0.32 ms plus label subqueries. After: 0.03 to 0.05 ms
 - Fix: `WHERE h.desk_id = ?`, `WHERE h.resource_id = ?`, `WHERE h.desk_id IS NOT NULL`
@@ -128,7 +128,7 @@ Entry format:
 ### 6. Whole name catalog loaded to check one roster
 - Pattern: 1, 2
 - Where: `agent_coord/server/api/mill/rpc.py:35-57, 443-453`;
-  `agent_coord/server/records/floor/` (formerly records/floor.py:732, 1066-1073, 1546-1547, 1660, 1945) (at 6e6acda)
+  `agent_coord/server/records/floor/` (formerly records/floor.py:732, 1066-1073, 1546-1547, 1660, 1945)
 - Rows: 326 -> 1 boolean
 - Before: 0.19 ms plus about 4 ms client. After: 0.028 ms
 - Fix: `SELECT 1 FROM name WHERE type='roster' AND name=? AND deleted IS NULL`;
@@ -142,7 +142,7 @@ Entry format:
 - Pattern: 1
 - Where: `agent_coord/server/push.py:314-337`,
   `agent_coord/server/sql/sp_activity.sql:118-137`;
-  same shape in `agent_coord/server/records/floor/` (formerly records/floor.py:1722-1791) (at 6e6acda)
+  same shape in `agent_coord/server/records/floor/` (formerly records/floor.py:1722-1791)
 - Rows: 40 (table scan and filesort of 2,388) -> 0 or 1
 - Before: 1.18 ms. After: 0.07 ms (primary key lookup)
 - Fix: `SELECT ... FROM activity WHERE type=? AND id=?`. An index on
@@ -154,7 +154,7 @@ Entry format:
 
 ### 8. Mark checks each id with a full letter fetch and a loop
 - Pattern: 1, 4
-- Where: `agent_coord/server/api/mill/rpc.py:2432-2450` (at 6e6acda)
+- Where: `agent_coord/server/api/mill/rpc.py:2432-2450`
 - Rows: letter, body and every recipient per id, two calls per id -> 1 boolean per id
 - Before: 2 procedure calls per id. After: one primary key query for all ids (0.03 ms)
 - Fix: `SELECT id FROM mail_to WHERE type='mail' AND desk_id=? AND id IN (...)`
@@ -162,7 +162,7 @@ Entry format:
 
 ### 9. Room name lookups read the whole tree
 - Pattern: 1, 2
-- Where: `agent_coord/server/api/mill/rpc.py:915-936, 1060-1080, 1424-1432, 2321-2325` (at 6e6acda)
+- Where: `agent_coord/server/api/mill/rpc.py:915-936, 1060-1080, 1424-1432, 2321-2325`
 - Rows: up to 719 -> 1
 - Before: 0.95 ms plus about 9 ms client. After: 0.03 to 0.10 ms
 - Fix: `EXISTS`, `WHERE name_id=? AND lft=1`, or
@@ -171,7 +171,7 @@ Entry format:
 
 ### 10. Tree crumbs join is quadratic
 - Pattern: 3, 6
-- Where: `agent_coord/server/records/mail.py:249-284, 780-802` (at 6e6acda)
+- Where: `agent_coord/server/records/mail.py:249-284, 780-802`
 - Rows: 525,331 examined, 6,213 sent for 719 letters
 - Before: 84 ms. After: one tree read 0.86 ms plus a stack walk in code
 - Fix: read the room once ordered by lft and derive root and parent per node;
@@ -182,7 +182,7 @@ Entry format:
 ### 11. Push requeue filters JSON on every queued row
 - Pattern: 5, 6
 - Where: `agent_coord/server/records/push.py:69-140`,
-  `agent_coord/server/sql/sp_mail.sql:313-315` (at 6e6acda)
+  `agent_coord/server/sql/sp_mail.sql:313-315`
 - Rows: 833 examined -> 0 or 1 (2,185 for the letter delete)
 - Before: 0.8 to 1.4 ms, no index used. After: a point lookup
 - Fix: later, a stored generated column for the payload id plus
@@ -191,7 +191,7 @@ Entry format:
 
 ### 12. Wall mail fingerprint scans all mail
 - Pattern: 1, 6
-- Where: `agent_coord/server/sql/sp_floor_scope.sql:80-101, 286-298` (at 6e6acda)
+- Where: `agent_coord/server/sql/sp_floor_scope.sql:80-101, 286-298`
 - Rows: all 7,282 recipient rows, semijoin with OR re-planned per row
 - Before: 18.2 ms (part: 42 ms). After: 11.9 ms with a UNION of two indexed lookups;
   less with a fingerprint from activity per desk
@@ -200,7 +200,7 @@ Entry format:
 
 ### 13. Recipient read sorts every row by name
 - Pattern: 6
-- Where: `agent_coord/server/records/mail.py:370-397` (at 6e6acda)
+- Where: `agent_coord/server/records/mail.py:370-397`
 - Rows: 4,246 sorted for 719 letters
 - Before: 9.1 ms. After: 6.9 ms without the ORDER BY
 - Fix: sort the few recipients per letter in code, or drop the sort
@@ -208,7 +208,7 @@ Entry format:
 
 ### 14. Every push take swept the whole queue for expired rows
 - Pattern: 3, 5
-- Where: `agent_coord/server/sql/sp_mail.sql` (mill_push_take, at 6e6acda)
+- Where: `agent_coord/server/sql/sp_mail.sql` (mill_push_take)
 - Rows: every desk's queued rows on each take -> this desk's rows only
 - Before: about 12 ms added to each command. After: the take reads and deletes
   only the caller's rows
@@ -219,7 +219,7 @@ Entry format:
 ### 15. Command reply waited on the score write; callproc cost extra round trips
 - Pattern: 3, 4
 - Where: `agent_coord/server/asgi.py`, `agent_coord/server/middleware.py`,
-  `agent_coord/server/records/db.py` (at 6e6acda)
+  `agent_coord/server/records/db.py`
 - Rows: a 4-5 statement score write awaited before every reply; `callproc`
   added `SET @_arg` and `SELECT @_arg` round trips to each procedure call
 - Before: reply waited 3.4-4.1 ms; mill_hold_select 0.9-1.1 ms. After: under
