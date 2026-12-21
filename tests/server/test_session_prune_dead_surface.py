@@ -15,6 +15,7 @@ def test_reset_rpc_supports_dead_prune():
 def test_cli_reset_has_dead_flag():
     from pathlib import Path
 
-    main = Path("agent_coord/__main__.py").read_text(encoding="utf-8")
+    paths = [Path("agent_coord/__main__.py"), *sorted(Path("agent_coord/cli").glob("*.py"))]
+    main = "\n".join(x.read_text(encoding="utf-8") for x in paths)
     assert '"--dead"' in main or "'--dead'" in main
     assert "prune" in main.lower() or "token_hash" in main
