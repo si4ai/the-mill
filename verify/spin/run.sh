@@ -28,7 +28,7 @@ DEPTH=300000
 # gate_clear, not modelled yet), asgi.py (#985 seat touch, not wake code) and a
 # push.py comment.
 SYNC=c1c1d87
-COVERED="agent_coord/server/wake.py agent_coord/server/push.py agent_coord/server/asgi.py
+COVERED="agent_coord/server/wake/ agent_coord/server/push.py agent_coord/server/asgi.py
 agent_coord/server/records/push.py agent_coord/server/sql/sp_push.sql
 agent_coord/server/sql/sp_hold.sql agent_coord/server/records/hold.py
 agent_coord/server/api/mill/rpc.py agent_coord/client/http.py

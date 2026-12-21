@@ -4523,7 +4523,7 @@ def _tw_exit_errors(c: Book, desk: str, watch_id: str) -> dict | None:
         return None
 
 
-# Card 1321: the lease token shape a tw start may store (wake.py makes 12 hex).
+# Card 1321: the lease token shape a tw start may store (wake/lease_gate.py makes 12 hex).
 _TW_LEASE_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 

@@ -99,7 +99,7 @@ Edges seen in production that have no test: `unpark`, `pass_back` (shipped->clai
 | wake | any->coalesced `wake_coalesce` | wake.pml path model; no step id for this edge | none | none (no writer); all 0 |
 | wake | any->sitting `wake_sit` | wake.pml path model; no step id for this edge | none | none (no writer); all 0 |
 | wake | any->skipped `wake_skip` | wake.pml path model; no step id for this edge | none | none (no writer); all 0 |
-| wake | error->retry_armed `wake_retry` | wake.pml path model; no step id for this edge | yes: `server/test_wake_rows_1111.py::test_post_desk_retryable_fail_writes_retry_armed` | seen: log `wake.py:1597`; 7d 0, all 1 |
+| wake | error->retry_armed `wake_retry` | wake.pml path model; no step id for this edge | yes: `server/test_wake_rows_1111.py::test_post_desk_retryable_fail_writes_retry_armed` | seen: log `wake/fail_retry.py`; 7d 0, all 1 |
 | wake | error->taken `wake_deliver` | wake.pml path model; no step id for this edge | none | seen: log `sql/sp_cmd.sql:425`; 7d 10, all 44 |
 | wake | fail->retry_armed `wake_retry` | wake.pml path model; no step id for this edge | none | none (no writer); all 0 |
 | wake | idle->push_pending `wake_queue` | wake.pml path model; no step id for this edge | none | none (no writer); all 0 |
@@ -110,7 +110,7 @@ Edges seen in production that have no test: `unpark`, `pass_back` (shipped->clai
 | wake | lease_live->idle `wake_stale` | wake.pml path model; no step id for this edge | none | none (no writer); all 0 |
 | wake | lease_live->trail `wake_trail` | wake.pml path model; no step id for this edge | none | none (no writer); all 0 |
 | wake | left->ring `wake_ring` | wake.pml path model; no step id for this edge | none | none (no writer); all 0 |
-| wake | missed->error `wake_fail` | wake.pml path model; no step id for this edge | partial: `server/test_wake_rows_1111.py::test_post_desk_http_fail_writes_wake_fail` (from in missed or queued) | seen: log `wake.py:1555`; 7d 12, all 52 |
+| wake | missed->error `wake_fail` | wake.pml path model; no step id for this edge | partial: `server/test_wake_rows_1111.py::test_post_desk_http_fail_writes_wake_fail` (from in missed or queued) | seen: log `wake/fail_retry.py`; 7d 12, all 52 |
 | wake | missed->sent `wake_sent` | wake.pml path model; no step id for this edge | partial: `server/test_wake_owed_real_1098.py::test_sitting_delivered_queued_then_sent_no_owed` (from-state not pinned) | seen: log `sql/sp_cmd.sql:398-407`; 7d 0, all 314 |
 | wake | missed->taken `wake_deliver` | wake.pml path model; no step id for this edge | partial: `server/test_wake_owed_real_1098.py::test_room_copy_not_sitting_stays_queued_then_taken` (from-state not pinned) | seen: log `sql/sp_cmd.sql:425`; 7d 706, all 4808 |
 | wake | none->queued `wake_queue` | wake.pml path model; no step id for this edge | yes: `server/test_wake_rows_1111.py::test_mail_wake_put_fills_cause_and_edge_desk` | seen: log `sql/sp_push.sql:76`; 7d 850, all 8140 |
@@ -118,7 +118,7 @@ Edges seen in production that have no test: `unpark`, `pass_back` (shipped->clai
 | wake | push_pending->drained `wake_deliver` | wake.pml path model; no step id for this edge | none | none (no writer); all 0 |
 | wake | push_pending->lease_live `wake_fail` | wake.pml path model; no step id for this edge | none | none (no writer); all 0 |
 | wake | push_pending->lease_live `wake_sent` | wake.pml path model; no step id for this edge | none | none (no writer); all 0 |
-| wake | queued->error `wake_fail` | wake.pml path model; no step id for this edge | partial: `server/test_wake_rows_1111.py::test_post_desk_http_fail_writes_wake_fail` (from in missed or queued) | logged, 0 rows: log, never seen: `wake.py:1555`; 7d 0, all 0 |
+| wake | queued->error `wake_fail` | wake.pml path model; no step id for this edge | partial: `server/test_wake_rows_1111.py::test_post_desk_http_fail_writes_wake_fail` (from in missed or queued) | logged, 0 rows: log, never seen: `wake/fail_retry.py`; 7d 0, all 0 |
 | wake | queued->missed `wake_owed` | wake.pml path model; no step id for this edge | yes: `server/test_wake_rows_1111.py::test_mail_wake_put_fills_cause_and_edge_desk` | seen: log `sql/sp_cmd.sql:382`; 7d 725, all 5734 |
 | wake | queued->sent `wake_sent` | wake.pml path model; no step id for this edge | yes: `server/test_wake_owed_real_1098.py::test_sitting_delivered_queued_then_sent_no_owed` | seen: log `sql/sp_cmd.sql:398-407`, `sql/sp_push.sql:77-85`; 7d 85, all 855 |
 | wake | queued->taken `wake_deliver` | wake.pml path model; no step id for this edge | yes: `server/test_wake_owed_real_1098.py::test_room_copy_not_sitting_stays_queued_then_taken` | seen: log `sql/sp_cmd.sql:425`; 7d 42, all 1044 |
@@ -200,7 +200,7 @@ Edges seen in production that have no test: `unpark`, `pass_back` (shipped->clai
 | Retire frees holds | `sql/sp_beta_name.sql:203` (after the free transition) | yes | yes |
 | Replace-body un-reads a handled letter | `server/mail_push.py:272` `UPDATE mail_to SET opened = NULL` in its own commit | yes | **no**; no edge, no row |
 | Wake expire roll-up | card 1456 | yes | **no**; production has 84 wake rows with no transition, 7 of them in 7d |
-| Wake state set in Python | `server/wake.py:1563` (error), `:1604` (retry_armed), each followed by `put` | yes | yes, in a second statement |
+| Wake state set in Python | `server/wake/fail_retry.py` (error, retry_armed), each followed by `put` | yes | yes, in a second statement |
 | Migration backfill | `install/migrate.py:2824`, `:2897` | yes | backfill rows |
 | Wall and system score points | `mill_wall_event` (`sql/sp_score.sql:653`); `score_system.py`; `score_tick.py` | yes | no transition (card 1454) |
 | Card delete (`mill_todo_delete`) | probe only | yes | no transition (T15) |
