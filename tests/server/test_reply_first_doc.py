@@ -10,8 +10,12 @@ def test_regression_row_f24_documented():
 
 
 def test_command_paths_enqueue_the_score():
-    for rel in ("agent_coord/server/asgi.py", "agent_coord/server/middleware.py"):
-        src = (ROOT / rel).read_text(encoding="utf-8")
+    sources = {"agent_coord/server/asgi.py": (ROOT / "agent_coord/server/asgi.py").read_text(encoding="utf-8")}
+    # The stdlib Handler lives in the agent_coord/server/middleware/ package.
+    mw = sorted((ROOT / "agent_coord" / "server" / "middleware").glob("*.py"))
+    assert mw
+    sources["agent_coord/server/middleware/"] = "\n".join(p.read_text(encoding="utf-8") for p in mw)
+    for rel, src in sources.items():
         assert "enqueue_command(" in src, rel
         assert "import note_command" not in src, rel
 

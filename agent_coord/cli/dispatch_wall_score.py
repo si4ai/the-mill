@@ -1,0 +1,136 @@
+"""mill wall-check, score-add, score-tick and wall-src.
+
+Split out of agent_coord/__main__.py with no behavior change.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+
+_OWNER_DICT: dict | None = globals().get("_OWNER_DICT")
+
+
+class _OwnerView:
+    """Attribute access to one __main__ module namespace dict."""
+
+    __slots__ = ("_ns",)
+
+    def __init__(self, ns: dict) -> None:
+        object.__setattr__(self, "_ns", ns)
+
+    def __getattr__(self, name: str):
+        try:
+            return self._ns[name]
+        except KeyError:
+            raise AttributeError(name) from None
+
+
+def _cli():
+    """The agent_coord.__main__ module these names belong to, looked up per call.
+
+    Every name that lived at the top of the former agent_coord/__main__.py is
+    read through it, so an import or a patch of agent_coord.__main__.<name> is
+    seen here exactly as when the code lived in __main__.py. Under
+    "python -m agent_coord" the running module is named __main__; it binds its
+    own namespace dict when it loads this part.
+    """
+    ns = _OWNER_DICT
+    if ns is None:
+        import sys
+
+        mod = sys.modules.get("agent_coord.__main__") or sys.modules["__main__"]
+        ns = mod.__dict__
+    return _OwnerView(ns)
+
+
+def run_wall_score(args, p):
+    """Run these commands. Returns the exit code, or None when args.cmd is not one of them."""
+    if args.cmd == "wall-check":
+        from agent_coord.client.offices import cli_office, origin_url, read_alias
+        from agent_coord.server.wall_check import wall_check
+
+        base = getattr(args, "base", "") or ""
+        office = cli_office()
+        if office and not base:
+            try:
+                host = read_alias(office)
+            except ValueError:
+                host = ""
+            if not host:
+                _cli()._print_err(
+                    {
+                        "ok": False,
+                        "error": "wall-check: --office %s has no local alias; pass --base" % office,
+                    }
+                )
+                return 1
+            base = origin_url(host)
+            if not base:
+                _cli()._print_err(
+                    {
+                        "ok": False,
+                        "error": "wall-check: --office %s has no Wall URL; pass --base" % office,
+                    }
+                )
+                return 1
+        row, code = wall_check(
+            base=base,
+            project_filter=getattr(args, "project_filter", None) or "the-mill",
+            expect_empty=bool(getattr(args, "expect_empty", False)),
+        )
+        _cli()._print(row)
+        return code
+    if args.cmd == "score-add":
+        from agent_coord.server.score_tick import score_add
+
+        row = score_add(
+            str(args.name or ""),
+            target=str(getattr(args, "target", "") or "0"),
+            note=str(getattr(args, "note", "") or ""),
+        )
+        _cli()._print(row)
+        return 0 if row.get("ok") else 1
+    if args.cmd == "score-tick":
+        from agent_coord.config import mill_home
+        from agent_coord.server.score_tick import run_loop, tick
+        from agent_coord.server.win_score_svc import register_ps1
+
+        if getattr(args, "register", False):
+            dest = mill_home()
+            dest.mkdir(parents=True, exist_ok=True)
+            ps1 = dest / "mill-score-register.ps1"
+            ps1.write_text(register_ps1(), encoding="utf-8")
+            _cli()._print(
+                {
+                    "ok": True,
+                    "ps1": str(ps1),
+                    "svc": "mill-score",
+                    "run": "elevated: powershell -File " + str(ps1),
+                }
+            )
+            return 0
+        if getattr(args, "loop", False):
+            return run_loop(every_s=int(args.every or 900), window_s=int(args.window or 3600))
+        _cli()._print(tick(window_s=int(args.window or 3600)))
+        return 0
+    if args.cmd == "wall-src":
+        from pathlib import Path as _P
+
+        from agent_coord.install import mill_wall_src, switch_wall_src
+
+        src = (getattr(args, "src", None) or "").strip()
+        if not src:
+            _cli()._print({"src": mill_wall_src(), "env": "MILL_WALL_SRC", "git": "MILL_GIT_ROOT"})
+            return 0
+        row = switch_wall_src(
+            src,
+            dest=_P(args.dest) if args.dest else None,
+            git_root=args.git_root or None,
+            apply=bool(args.apply),
+        )
+        _cli()._print(row)
+        return 0 if row.get("ok") else 1
+    return None
