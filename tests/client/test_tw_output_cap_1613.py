@@ -120,3 +120,35 @@ def test_repeat_of_the_same_large_output_and_the_same_failure_warns_once(tmp_pat
     again = capfdbinary.readouterr()
     lines = [x for x in again.err.split(b"\n") if x.startswith(b"tw: repeat:")]
     assert len(lines) == 1 and b"failed 1 time(s)" in lines[0] and b"w-f1" in lines[0]
+
+
+def test_slow_pumps_still_print_small_output_whole_and_keep_the_log(tmp_path, monkeypatch, capfdbinary) -> None:
+    """A pump that copies output slowly must still be drained before tw finishes the run."""
+    import time
+
+    from agent_coord.client.tw import proc
+
+    _home(monkeypatch, tmp_path)
+    real_pump = proc._pump
+
+    def slow_pump(stream, *args, **kwargs):
+        if stream is None:
+            return real_pump(stream, *args, **kwargs)
+        real_read = stream.read
+
+        class SlowStream:
+            def read(self, n):
+                time.sleep(0.0004)
+                return real_read(n)
+
+        return real_pump(SlowStream(), *args, **kwargs)
+
+    monkeypatch.setattr(proc, "_pump", slow_pump)
+    child = "import sys\nsys.stdout.write('a' * 8000 + '\\n')\nsys.stderr.write('e' * 8000)\n"
+    bare = subprocess.run([sys.executable, "-c", child], capture_output=True, check=False)
+    assert _run("tw-cap-slow", [sys.executable, "-c", child], "w-slow") == 0
+    seen = capfdbinary.readouterr()
+    assert seen.out == bare.stdout
+    assert seen.err.count(b"e") >= 8000
+    logs = [p.read_bytes() for p in tmp_path.rglob("*.log")]
+    assert any(d.count(b"a") == 8000 and d.count(b"e") == 8000 for d in logs)

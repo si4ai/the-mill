@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import ssl
 import sys
 import time
@@ -569,6 +570,26 @@ def merge_inbox_rooms(
     return [by_root[k] for k in sorted(by_root)]
 
 
+UNNAMED_ROOM = re.compile(r"^[0-9a-f]{10}$", re.I)  # hidden plan name, 10 hex (tree.py)
+
+
+def inbox_rooms_summary(rooms: list[dict[str, Any]], page: list[dict[str, Any]]) -> str:
+    """Card 1612: one deterministic line for the rooms the inbox stash keeps.
+
+    Counts every stashed room, named rooms, unnamed hex threads, and how many
+    of them have a letter on this inbox fetch. Points at the full lists.
+    """
+    total = len(rooms)
+    unnamed = sum(1 for r in rooms if UNNAMED_ROOM.fullmatch(str(r.get("tree") or "")))
+    on_page = {r.get("root_id") for r in page if isinstance(r, dict)}
+    here = sum(1 for r in rooms if r.get("root_id") in on_page)
+    noun = "room" if total == 1 else "rooms"
+    return (
+        f"{total} {noun} ({total - unnamed} named, {unnamed} unnamed hex threads); "
+        f"{here} on this inbox; list: mill rooms, or mill inbox --rooms for the full list"
+    )
+
+
 def _refused_hold(args: Any, row: dict[str, Any]) -> bool:
     """A hold that did not take exits 1. The JSON stays on stdout, like drop (#193).
 
@@ -844,7 +865,12 @@ def mill_http_from_args(args: Any) -> int:
             save_inbox_rooms(desk, rooms)
         if rooms:
             row = dict(row)
-            row["rooms"] = rooms
+            # Card 1612: the stash keeps every room; the default reply prints one summary line.
+            # --full keeps the whole reply as before (#295 golden), rooms list included.
+            if bool(getattr(args, "rooms", False)) or bool(getattr(args, "full", False)):
+                row["rooms"] = rooms
+            else:
+                row["rooms"] = inbox_rooms_summary(rooms, page)
         if inbox_short and isinstance(row.get("result"), list):
             # Room pointers above cover every fetched letter; the page is cut after.
             part, mail_block = mail_rows.cut(row["result"], int(getattr(args, "page", 0) or 0))
