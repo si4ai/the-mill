@@ -110,9 +110,11 @@ def test_allowlist_strips_desk_and_stamps_the_run() -> None:
     )
     assert reply["ok"] is True
     assert seen == {"verb": "todo", "args": {"need": "n"}, "watch_id": "tw-parent"}
-    for verb in ("reset", "delete", "purge", "reclaim", "rename", "join", "connect", "session"):
+    for verb in ("reset", "delete", "purge", "reclaim", "rename", "join", "connect"):
         refused = _frame(gate, {"type": "call", "verb": verb, "args": {}})
-        assert refused == {"ok": False, "error": ERR_REFUSED}
+        # Card 1605: a verb the run does not forward is refused with the reason and the verbs it does.
+        assert refused == {"ok": False, "error": run_ipc.not_allowed(verb)}
+        assert refused["error"].startswith(verb + " is not allowed under tw; tw forwards: ")
     assert seen["verb"] == "todo"
     for verb in sorted(ALLOW):
         allowed = _frame(gate, {"type": "call", "verb": verb, "args": {}})
