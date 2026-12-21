@@ -218,7 +218,7 @@ Entry format:
 
 ### 15. Command reply waited on the score write; callproc cost extra round trips
 - Pattern: 3, 4
-- Where: `agent_coord/server/asgi.py`, `agent_coord/server/middleware.py`,
+- Where: `agent_coord/server/asgi.py`, `agent_coord/server/middleware/`,
   `agent_coord/server/records/db.py` (at 6e6acda)
 - Rows: a 4-5 statement score write awaited before every reply; `callproc`
   added `SET @_arg` and `SELECT @_arg` round trips to each procedure call
