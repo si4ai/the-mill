@@ -104,7 +104,7 @@ def test_self_test_fails_when_a_docstring_counts(monkeypatch):
     assert any("not one" in p for p in bs.self_test())
 
 
-MIG = "agent_coord/install/migrate.py"
+MIG = "agent_coord/install/migrate/transition_1022.py"
 FOLD = 'def apply_transition_1022(cur):\n    cur.execute("INSERT IGNORE INTO wake (id, type) SELECT 1, 2")\n'
 OTHERFN = 'def other_thing(cur):\n    cur.execute("INSERT IGNORE INTO wake (id, type) SELECT 1, 2")\n'
 ALLOW = [{"line": 4, "protocol": "wake", "path": MIG, "function": "apply_transition_1022", "reason": "r"}]

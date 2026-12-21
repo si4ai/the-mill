@@ -241,9 +241,9 @@ ltl opener_once { [] (ring_o <= 1) }
  *                change (skip_desk)
  *   asgi.py      ws_endpoint (579-707): a refused add closes 4409 and returns
  *                before the try whose finally calls HUB.discard (633-643)
- *   client/ws.py card 834: connect refuses by default (__main__.py 1072-1101);
+ *   client/ws/connect_loop.py card 834: connect refuses by default (__main__.py 1072-1101);
  *                a first 4409 is retried after 1 s and 2 s (BUSY_SETTLE_S,
- *                785-786, 1474-1480), then busy, exit 0, no wake
+ *                connect_markers.py 254, connect_loop.py 168), then busy, exit 0, no wake
  *   client/tw/link.py  the hop is sent by the sit link inside a live connect
  *                (sender loop 480-492); a hop not sent stays in the outbox
  *                for the next connect
