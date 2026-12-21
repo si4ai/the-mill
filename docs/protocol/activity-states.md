@@ -393,7 +393,7 @@ Unmerged card 1448: one connect per desk owns `/ws`; children are sessions under
 
 ## Unwritten edges
 
-Of the 111 allowed edges, 59 have a live writer and 52 have none. Writers were counted by reading every `Reason.*` use outside `transition_enums.py`, plus every `INSERT INTO transition` and `CALL mill_transition_put` in `sql/`. The install backfill at `agent_coord/install/migrate.py:2824` and `:2897` is not counted. `emit_answered` writes only `unread->answered`, so `handled->answered answered` is unwritten. Card **1454** asks that each of these get a writer or be marked reserved.
+Of the 111 allowed edges, 59 have a live writer and 52 have none. Writers were counted by reading every `Reason.*` use outside `transition_enums.py`, plus every `INSERT INTO transition` and `CALL mill_transition_put` in `sql/`. The install backfill at `agent_coord/install/migrate:2824` and `:2897` is not counted. `emit_answered` writes only `unread->answered`, so `handled->answered answered` is unwritten. Card **1454** asks that each of these get a writer or be marked reserved.
 
 - doing (9): `active->active doing_newer`, `active->finished finish_drop`, `finish_pass`, `finish_reply`, `active->waiting doing_wait`, `idle->active doing_put`, `no_seat->seated join`, `seated->reset reset_seat`, `waiting->waiting wait_cycle`.
 - hold (3): `any->same hold_peek`, `held->expired hold_expire`, `refused->held hold_wait_acquire`.

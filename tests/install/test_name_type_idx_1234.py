@@ -14,7 +14,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 TABLES = ROOT / "agent_coord" / "server" / "sql" / "tables.sql"
 BETA_DDL = ROOT / "docs" / "requirements" / "beta" / "beta_ddl.sql"
-MIGRATE = ROOT / "agent_coord" / "install" / "migrate.py"
+MIGRATE = ROOT / "agent_coord" / "install" / "migrate"  # package split from migrate.py
 DESIGN = ROOT / "docs" / "requirements" / "schema-design.md"
 
 # (Key_name, Non_unique, Seq_in_index, Column_name) on every book.
@@ -41,7 +41,7 @@ def test_name_ddl_declares_plain_type_name_key(path: Path) -> None:
 
 
 def test_ensure_adds_the_key_after_1163() -> None:
-    src = MIGRATE.read_text(encoding="utf-8")
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted(MIGRATE.glob("*.py")))
     assert "ALTER TABLE name ADD KEY idx_type_name (type, name)" in src
     steps = src[src.index("def _ensure_steps("):]
     assert steps.index("apply_1163(cn)") < steps.index("_ensure_name_type_idx(cn)") < steps.index("apply_1200(cn)")

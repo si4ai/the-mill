@@ -53,7 +53,7 @@ def test_lookup_error_still_returns_detail():
 
 
 def test_ensure_keeps_mill_activity_get():
-    src = (ROOT / "agent_coord" / "install" / "migrate.py").read_text(encoding="utf-8")
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "agent_coord" / "install" / "migrate").glob("*.py")))
     assert '"mill_activity_get"' in src
     sql = (ROOT / "agent_coord" / "server" / "sql" / "sp_activity.sql").read_text(encoding="utf-8")
     assert "DROP PROCEDURE IF EXISTS mill_activity_get;" in sql
