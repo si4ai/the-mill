@@ -191,9 +191,9 @@ def save_wall_prefs_stub(data: dict[str, _mw().Any]) -> dict[str, _mw().Any]:
             if k in blob:
                 out[k] = blob[k]
         if "css_vars" in out:
-            out["css_vars"] = sanitize_css_vars(out.get("css_vars"))  # type: ignore[arg-type]
+            out["css_vars"] = sanitize_css_vars(out.get("css_vars"))  # type: ignore[arg-type]  # blob value is untyped JSON
         if "keyboard_overrides" in out:
-            out["keyboard_overrides"] = sanitize_keyboard_overrides(out.get("keyboard_overrides"))  # type: ignore[arg-type]
+            out["keyboard_overrides"] = sanitize_keyboard_overrides(out.get("keyboard_overrides"))  # type: ignore[arg-type]  # blob value is untyped JSON
         return out
 
     if desk:

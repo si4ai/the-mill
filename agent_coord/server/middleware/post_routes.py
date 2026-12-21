@@ -70,7 +70,7 @@ def _mw():
 class _PostRoutesMethods:
     """POST methods of the stdlib Handler."""
 
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:  # noqa: N802  # stdlib request method name
         t0 = _mw().time.perf_counter()
         try:
             if _mw()._refuse_cookie_write(self):

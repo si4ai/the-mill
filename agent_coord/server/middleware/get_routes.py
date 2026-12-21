@@ -72,7 +72,7 @@ def _mw():
 class _GetRoutesMethods:
     """GET entry and early GET routes of the stdlib Handler."""
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:  # noqa: N802  # stdlib request method name
         t0 = _mw().time.perf_counter()
         try:
             if _mw()._refuse_cookie_write(self):
