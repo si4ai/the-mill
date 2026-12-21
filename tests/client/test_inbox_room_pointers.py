@@ -37,12 +37,12 @@ def test_pointers_skip_off_tree_and_bad_rows():
     assert h.inbox_room_pointers({"id": 1}) == []
 
 
-def _run(monkeypatch, capsys, cmd, reply, raw=False):
+def _run(monkeypatch, capsys, cmd, reply, raw=False, rooms=False):
     monkeypatch.setattr(h, "mill_http_call", lambda body: reply)
     monkeypatch.setattr(
         "agent_coord.client.outbound.body_from_args", lambda args: {"verb": cmd}
     )
-    rc = h.mill_http_from_args(SimpleNamespace(cmd=cmd, raw=raw))
+    rc = h.mill_http_from_args(SimpleNamespace(cmd=cmd, raw=raw, rooms=rooms))
     return rc, capsys.readouterr().out
 
 
@@ -54,7 +54,7 @@ def test_inbox_envelope_gets_rooms(monkeypatch, capsys):
         "result": [_letter(300, "build-room", 191), _letter(301)],
         "sync": [],
     }
-    rc, out = _run(monkeypatch, capsys, "inbox", reply)
+    rc, out = _run(monkeypatch, capsys, "inbox", reply, rooms=True)
     assert rc == 0
     obj = json.loads(out)
     # 0.7.x: inbox groups by room tree by default; letters off a room sit under (none).
@@ -92,7 +92,7 @@ def test_empty_page_keeps_stashed_rooms(monkeypatch, capsys, tmp_path):
         "sync": [],
     }
     monkeypatch.setattr(h, "mill_http_call", lambda body: first)
-    rc = h.mill_http_from_args(SimpleNamespace(cmd="inbox", raw=False))
+    rc = h.mill_http_from_args(SimpleNamespace(cmd="inbox", raw=False, rooms=True))
     assert rc == 0
     capsys.readouterr()
     # This page sees build-room once. agent-ux is absent and must stay.
@@ -104,7 +104,7 @@ def test_empty_page_keeps_stashed_rooms(monkeypatch, capsys, tmp_path):
         "sync": [],
     }
     monkeypatch.setattr(h, "mill_http_call", lambda body: second)
-    rc = h.mill_http_from_args(SimpleNamespace(cmd="inbox", raw=False))
+    rc = h.mill_http_from_args(SimpleNamespace(cmd="inbox", raw=False, rooms=True))
     assert rc == 0
     page = json.loads(capsys.readouterr().out)
     assert page["rooms"] == [
@@ -113,7 +113,7 @@ def test_empty_page_keeps_stashed_rooms(monkeypatch, capsys, tmp_path):
     ]
     empty = {"id": "r6", "ok": True, "mill": "0", "result": [], "sync": []}
     monkeypatch.setattr(h, "mill_http_call", lambda body: empty)
-    rc = h.mill_http_from_args(SimpleNamespace(cmd="inbox", raw=False))
+    rc = h.mill_http_from_args(SimpleNamespace(cmd="inbox", raw=False, rooms=True))
     assert rc == 0
     obj = json.loads(capsys.readouterr().out)
     assert obj["result"] == []

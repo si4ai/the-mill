@@ -51,7 +51,7 @@ stateDiagram-v2
 | copied | explicit (`asked`=0) | row | the desk is in the room but not named on the letter | not shown apart from unread |
 | handled | explicit (`opened` stamped) | row; log `unread->handled mark` from `mill mark` only (`rpc.py:4105`) | `mill mark` (`rpc.py:4081`), `mill reply` (parent, `rpc.py:1998`), or a whole `mill mail-thread` read (`rpc.py:2166-2188`, **no log**) | the agent unread count drops; a human open on the Wall is a soft cue only (`mail-paint.js:13`) |
 | answered | implicit (log only) | log `unread->answered` (`rpc.py:2003`; `mail_activity.py:181-198` always uses from_state unread) | `mill reply` on the parent | not shown |
-| delivered, woken | implicit (log only) | log (`agent_coord/server/wake.py:1783-1784`) | a webhook POST carries the letter | not shown |
+| delivered, woken | implicit (log only) | log (`agent_coord/server/wake/__init__.py` (`post_desk`)) | a webhook POST carries the letter | not shown |
 | receipt pending | explicit (`mail_to.receipt`=1, `opened` NULL) | row | `--receipt` on send/reply -> the first open pushes one `{kind: receipt}` (`sql/sp_opened.sql:9`) | receipt flag (`mail/mail.js:350`) |
 | removed | explicit (the `mail_to` row is gone) | row; no log | `mill remove mail:N D` (`sp_mail.sql:133`) | the letter leaves the desk's list |
 
@@ -212,7 +212,7 @@ stateDiagram-v2
 |---|---|---|---|---|
 | idle (born, no start yet) | implicit (row with no transition) | row | `mill_doing_task` (`sp_doing.sql:44`) -> active | not shown |
 | active | implicit (log only) | log `tw_start`, `tw_resume`, `tw_call` | tw start/resume (`doing.py:388-393`) | live doing text (`doing/doing-paint.js:114`) |
-| waiting | implicit (log only) | log `tw_wait` | tw stall (quiet output, `agent_coord/client/tw/notice.py:43`) | the waiting state (`rd/rd-model.js:192`) |
+| waiting | implicit (log only) | log `tw_wait` | tw stall (quiet output) | the waiting state (`rd/rd-model.js:192`) |
 | finished, failed | implicit (log only) | log `tw_finished`, `tw_failed` | tw exit/crash; also connect reconcile (`doing.py:180-213`) | history; the run is no longer live (`doing-paint.js:135`) |
 | stale | implicit (log only) | log `tw_stale` | the desk has been offline `STALE_AFTER_S` = 24 h (`doing.py:72`); swept at the cap or by the tick (`doing.py:116-174`) | stale flag (`doing-paint.js:115`) |
 | cleared | implicit (log only) | log `any->cleared clear` (`sp_doing.sql:79-100`) | desk reset, retire, or `mill_join_delete` (`sp_join.sql:127`, cause `clockout`) | gone |
@@ -293,12 +293,12 @@ stateDiagram-v2
 | State | Kind | Written | Entry -> exit | Wall |
 |---|---|---|---|---|
 | queued | explicit | row; log `none->queued` (`sql/sp_push.sql:74-76`) | `mill_push_put` (`sp_push.sql:11`) -> sent, missed or error | not shown |
-| sent, missed, error | explicit | row; log (`sp_push.sql:77-85`, `sql/sp_cmd.sql:381-407`, `wake.py:1555`) | the POST outcome; `sent->missed` when owed (`sp_cmd.sql:381`) | missed and error counts in the expire summary |
-| retry_armed | explicit | row; log `error->retry_armed` (`wake.py:1597-1607`) | webhook retry | not shown |
+| sent, missed, error | explicit | row; log (`sp_push.sql:77-85`, `sql/sp_cmd.sql:381-407`, `wake/fail_retry.py`) | the POST outcome; `sent->missed` when owed (`sp_cmd.sql:381`) | missed and error counts in the expire summary |
+| retry_armed | explicit | row; log `error->retry_armed` (`wake/fail_retry.py`) | webhook retry | not shown |
 | taken | explicit | row; log `->taken wake_deliver` (`sp_cmd.sql:424`, `sp_push.sql:117`, `sp_mail.sql:349`) | a connect sync or read hands it over | not shown |
 | lease live | implicit (log only) | log `ring->lease_live` (`wake_lease.py:76-96`) | a POST takes the lease -> done, expired or cleared | the desk's reach is "wake" (`rd-model.js:189-192`) |
 | lease done, expired, cleared | implicit (log only) | log (`wake_lease.py:111-150`) | `mill wake-done` (`rpc.py:4128`), the lease timeout, a clear | Stale wakes share (`rd-model.js:761`) |
-| stale done | implicit | **none**: logged only (`wake.py:1066`, `:1087-1092`) | `wake-done --lease OLD` | the score reads 0. Card **1452** |
+| stale done | implicit | **none**: logged only (`wake/lease_done.py` (`lease_done`)) | `wake-done --lease OLD` | the score reads 0. Card **1452** |
 | rolled up (expired summary) | explicit (cause `expired`, state `missed`) | row; **no log**, and untaken rows are deleted (`sp_push.sql:229-253`) | `mill_push_expire` | not shown. Card **1456** |
 
 Disagreements: 19 wake edges have no writer, listed below. The `ring` state is the from-state of `ring->lease_live`, but no edge into `ring` is ever written. The `tables.sql:442` comment says hand-back does not delete, and the roll-up does delete. Cards **1454** and **1456**. Modelled in `verify/spin/wake.pml` (leases, retries, missed); `ATOMIC_EMIT=1` hides some emit races.
@@ -393,7 +393,7 @@ Unmerged card 1448: one connect per desk owns `/ws`; children are sessions under
 
 ## Unwritten edges
 
-Of the 111 allowed edges, 59 have a live writer and 52 have none. Writers were counted by reading every `Reason.*` use outside `transition_enums.py`, plus every `INSERT INTO transition` and `CALL mill_transition_put` in `sql/`. The install backfill at `agent_coord/install/migrate.py:2824` and `:2897` is not counted. `emit_answered` writes only `unread->answered`, so `handled->answered answered` is unwritten. Card **1454** asks that each of these get a writer or be marked reserved.
+Of the 111 allowed edges, 59 have a live writer and 52 have none. Writers were counted by reading every `Reason.*` use outside `transition_enums.py`, plus every `INSERT INTO transition` and `CALL mill_transition_put` in `sql/`. The install backfill at `agent_coord/install/migrate:2824` and `:2897` is not counted. `emit_answered` writes only `unread->answered`, so `handled->answered answered` is unwritten. Card **1454** asks that each of these get a writer or be marked reserved.
 
 - doing (9): `active->active doing_newer`, `active->finished finish_drop`, `finish_pass`, `finish_reply`, `active->waiting doing_wait`, `idle->active doing_put`, `no_seat->seated join`, `seated->reset reset_seat`, `waiting->waiting wait_cycle`.
 - hold (3): `any->same hold_peek`, `held->expired hold_expire`, `refused->held hold_wait_acquire`.
@@ -419,7 +419,7 @@ This section lists states the tables above do not show. For each item: the race 
 | holds | stay held; they do not expire and they outlive the connect (`skill.md:73`, `sp_hold.sql`) | same | by design; Admin `reset seat` / retire, or keyless Admin `drop`, frees them | `verify/spin/holds.pml` (take/drop, not disconnect) |
 | claims | the card stays `claimed` by the desk; volunteer is the desk, not the session | same | by design; `unclaim` or `claim --take-over` | `verify/spin/todo.pml` |
 | tw runs / doings | stay live. The next `mill connect` reconcile closes live runs the client no longer lists (`doing.py:180-213`, `tw_failed` with `cause=reconcile`). If the desk never reconnects, `sweep_stale_tasks` / `sweep_offline_desks` close them only after `STALE_AFTER_S` = 24 h offline (`doing.py:72`, `:116-174`) | same, after the seat is marked down | reconcile or the 24 h sweep, not the disconnect itself | `doing.pml` still describes the pre-1207 focus layer; it does not model this sweep |
-| child writers after the parent is gone | today: `ws rpc: sitting socket closed` (`client/ws.py:880`) or no sitting connect. Under 1448: `MILL_SOCK` connection refused or `session ended`; no side door | same once the parent fds are closed | 1448 design (input); today's exact parent-pid bridge (`ws.py:209-234`) | no |
+| child writers after the parent is gone | today: `ws rpc: sitting socket closed` (`client/ws/close_reconnect.py:221`) or no sitting connect. Under 1448: `MILL_SOCK` connection refused or `session ended`; no side door | same once the parent fds are closed | 1448 design (input); today's exact parent-pid bridge (`ws/bridge_files.py:236-269`) | no |
 
 A hold whose `release_key` was never kept (the client mints the key, `outbound/__init__.py:487`, and the office stores only the hash) is recovered by Admin keyless `drop`, by design. A nested tw run is not ended when its parent run ends (card 1239); it is ended by its own exit, by reconcile, or by the 24 h sweep.
 
@@ -441,7 +441,7 @@ Retries get no idempotency key (1448 adds none). A repeated `send` or `reply` cr
 
 ### Applied, but the caller sees a failure
 
-After `_run()` returns, the command's `call()` has already committed (`records/db.py:671`). If `--take` kicked the socket during the handler, `asgi.py:355-358` returns `SESSION_WS_REQUIRED` instead of the success envelope. If `send_text` fails, the loop breaks (`asgi.py:717-718`) and the client sees `ws rpc: sitting socket closed` (`client/ws.py:880`). The write stands. Card **1462**. Under 1448, `--take` still kills the old sessions; this ack gap remains unless the office rolls the command back or the client retries as idempotent. Not modelled.
+After `_run()` returns, the command's `call()` has already committed (`records/db.py:671`). If `--take` kicked the socket during the handler, `asgi.py:355-358` returns `SESSION_WS_REQUIRED` instead of the success envelope. If `send_text` fails, the loop breaks (`asgi.py:717-718`) and the client sees `ws rpc: sitting socket closed` (`client/ws/close_reconnect.py:221`). The write stands. Card **1462**. Under 1448, `--take` still kills the old sessions; this ack gap remains unless the office rolls the command back or the client retries as idempotent. Not modelled.
 
 ### The row moves, the log does not
 

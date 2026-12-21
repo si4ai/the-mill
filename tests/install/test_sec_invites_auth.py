@@ -252,7 +252,8 @@ def test_get_list_allows_signed_in_admin_human(monkeypatch):
 def test_http_get_route_uses_the_admin_list():
     from pathlib import Path
 
-    src = (Path(inv.__file__).resolve().parents[1] / "middleware.py").read_text(encoding="utf-8")
+    mw_dir = Path(inv.__file__).resolve().parents[1] / "middleware"
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted(mw_dir.glob("*.py")))
     at = src.index('if path in ("/api/admin/invites", "/api/invites"):')
     route = src[at : at + 900]
     assert "list_invites(" in route and "import board" not in route

@@ -20,7 +20,7 @@ def test_inbox_handler_uses_the_page_procedure():
 def test_index_in_tables_and_ensure():
     tables = (ROOT / "agent_coord" / "server" / "sql" / "tables.sql").read_text(encoding="utf-8")
     assert "KEY idx_desk_unread (desk_id, opened, id)" in tables
-    mig = (ROOT / "agent_coord" / "install" / "migrate.py").read_text(encoding="utf-8")
+    mig = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "agent_coord" / "install" / "migrate").glob("*.py")))
     assert "ADD KEY idx_desk_unread (desk_id, opened, id)" in mig and "_ensure_mail_to_unread(cn)" in mig
 
 

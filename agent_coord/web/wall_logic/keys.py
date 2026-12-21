@@ -404,13 +404,6 @@ def set_profile(state: dict[str, Any] | None, profile: str, *, keep_overrides: b
     return st
 
 
-def cycle_profile(state: dict[str, Any] | None) -> dict[str, Any]:
-    st = load_state(state)
-    i = PROFILES.index(st["profile"]) if st["profile"] in PROFILES else 0
-    st["profile"] = PROFILES[(i + 1) % len(PROFILES)]
-    return st
-
-
 def cursor_defaults_avoid_ctrl_l() -> bool:
     m = PROFILE_MAPS["cursor"]
     bad = {"Ctrl+L", "Meta+L", "Cmd+L"}

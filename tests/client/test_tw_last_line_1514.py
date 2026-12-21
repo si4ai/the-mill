@@ -39,12 +39,32 @@ def test_a_big_burst_then_an_unterminated_last_line_arrives_whole(tmp_path, monk
         "sys.stderr.write('err tail')\n"
         "sys.stdout.write('last line, no newline')\n"
     )
-    code = _under_tw(monkeypatch, tmp_path, "tw-last", [sys.executable, "-c", child])
+    # Card 1613: output over 16384 bytes is capped for the caller; --full prints it whole.
+    code = _under_tw(monkeypatch, tmp_path, "tw-last", ["--full", sys.executable, "-c", child])
     got = capsysbinary.readouterr()
     assert code == 0
     assert got.out == (b"x" * 79 + b"\n") * 1500 + b"last line, no newline"
     # Card 1502: tw ends the unterminated stderr line, then prints its one record line.
     assert got.err.split(b"tw-record ")[0].endswith(b"err tail\n")
+
+
+def test_a_big_burst_keeps_its_unterminated_last_line_in_the_capped_tail(tmp_path, monkeypatch, capsysbinary) -> None:
+    child = (
+        "import sys\n"
+        "sys.stdout.write(('x' * 79 + '\\n') * 1500)\n"
+        "sys.stderr.write('err tail')\n"
+        "sys.stdout.write('last line, no newline')\n"
+    )
+    whole = (b"x" * 79 + b"\n") * 1500 + b"last line, no newline"
+    code = _under_tw(monkeypatch, tmp_path, "tw-last-cap", [sys.executable, "-c", child])
+    got = capsysbinary.readouterr()
+    assert code == 0
+    assert got.out != whole and len(got.out) <= 16384
+    assert got.out.endswith(b"last line, no newline")  # the tail keeps the last bytes
+    assert b"tw: output capped:" in got.err
+    logs = list(tmp_path.rglob("*.log"))
+    logs = [p.read_bytes() for p in logs]
+    assert any(len(d) == len(whole) + len(b"err tail") and d.count(b"x") == whole.count(b"x") and b"err tail" in d for d in logs)
 
 
 def _tiny_suite(tmp_path: Path) -> Path:

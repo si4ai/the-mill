@@ -160,8 +160,8 @@ def test_demo_default_out_dir_is_cwd(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
 @pytest.mark.sql
 def test_install_then_doctor_on_throwaway_mysqld(tmp_path: Path) -> None:
-    if not (ROOT / "agent_coord" / "install" / "migrate.py").is_file():
-        pytest.skip("the-mill checkout is missing migrate.py")
+    if not (ROOT / "agent_coord" / "install" / "migrate" / "__init__.py").is_file():
+        pytest.skip("the-mill checkout is missing the migrate package")
     try:
         import mysql.connector  # noqa: F401
     except ImportError:

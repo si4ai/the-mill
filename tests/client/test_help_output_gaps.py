@@ -57,7 +57,7 @@ def test_inbox_help_points_at_the_branch_cursor():
     text = _help(["mill", "inbox", "-h"])
     assert "mail-thread" in text
     assert "last read" in text
-    assert "--room" not in text
+    assert "--room" not in text.split()  # --rooms (card 1612) is an inbox flag; mail-thread --room is not
     text.encode("cp1252")
 
 

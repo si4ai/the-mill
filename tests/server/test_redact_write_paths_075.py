@@ -148,9 +148,13 @@ def test_err_text_redacts_then_cuts():
 
 def test_error_replies_use_err_text():
     """No 500/400 reply in the wall returns raw exception text."""
-    for rel in ("agent_coord/server/middleware.py", "agent_coord/server/asgi.py"):
-        src = (ROOT / rel).read_text(encoding="utf-8")
-        assert "str(e)[:240]" not in src, rel
+    # The stdlib Handler lives in the agent_coord/server/middleware/ package.
+    files = sorted((ROOT / "agent_coord" / "server" / "middleware").glob("*.py"))
+    assert files
+    files.append(ROOT / "agent_coord" / "server" / "asgi.py")
+    for path in files:
+        src = path.read_text(encoding="utf-8")
+        assert "str(e)[:240]" not in src, path.name
         ast.parse(src)
 
 

@@ -5,7 +5,7 @@ backend-path = ["build_backend"]
 
 [project]
 name = "the-mill"
-version = "0.8.26"
+version = "0.8.27"
 description = "Office for AI desks: mill-wall HTTPS, mill connect, MAIL/TODO/HOLD. Agent skills (and mill to back them) so coordination is glanceable."
 readme = "README.md"
 license = "MIT"
@@ -33,6 +33,7 @@ mill = "agent_coord.__main__:main"
 tw = "agent_coord.client.tw.cli:main"
 mill-hold = "agent_coord.client.hold:main"
 mill-build-wake = "agent_coord.client.build_wake:main"
+mill-wake-check = "agent_coord.client.wake_check:main"
 agent-coord = "agent_coord.__main__:main"
 
 [tool.setuptools.packages.find]

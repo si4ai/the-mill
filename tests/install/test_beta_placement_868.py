@@ -46,4 +46,4 @@ def test_grant_is_outside_the_stamped_migrate_module():
 
     assert not hasattr(migrate, "grant_app_user")
     assert callable(beta_grant.grant_app_user)
-    assert "beta" not in (ROOT / "agent_coord" / "install" / "migrate.py").read_text(encoding="utf-8").lower()
+    assert "beta" not in "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "agent_coord" / "install" / "migrate").glob("*.py"))).lower()

@@ -559,7 +559,9 @@ def _mirror(stream: Any, chunk: bytes) -> None:
     stream.flush()
 
 
-def _pump(stream: Any, sink: Any, key: str, lock: Any, counters: dict[str, int], mirror: Any) -> None:
+def _pump(
+    stream: Any, sink: Any, key: str, lock: Any, counters: dict[str, int], mirror: Any, cap: Any = None
+) -> None:
     if stream is None:
         return
     while True:
@@ -573,11 +575,35 @@ def _pump(stream: Any, sink: Any, key: str, lock: Any, counters: dict[str, int],
             if sink is not None:
                 sink.write(chunk)
                 sink.flush()
-            if mirror is not None:
+            if cap is not None:
+                cap.feed(key, chunk, mirror)
+            elif mirror is not None:
                 try:
                     _mirror(mirror, chunk)
                 except OSError:
                     pass
+
+
+def _drain_pumps(pumps: list[Any], lock: Any, counters: dict[str, int], idle: float = 2.0) -> None:
+    """Wait until every pump has read its pipe to the end before the cap finishes or the log closes.
+
+    A fixed join gave up after a few seconds, and on a slow or loaded host a pump still
+    copying output one byte at a time lost the rest: held bytes were never printed and the
+    log was closed under the pump. Keep waiting while the byte counters move, and stop only
+    when no pump has moved a byte for idle seconds (a grandchild still holds the pipe open).
+    """
+    last: tuple[int, ...] | None = None
+    since = time.monotonic()
+    while any(pump.is_alive() for pump in pumps):
+        for pump in pumps:
+            pump.join(0.05)
+        with lock:
+            now = tuple(int(counters.get(key, 0)) for key in ("stdout", "stderr", "stdin"))
+        if now != last:
+            last = now
+            since = time.monotonic()
+        elif time.monotonic() - since >= idle:
+            return
 
 
 def _argv_bytes(argv: list[str]) -> int:
@@ -852,7 +878,10 @@ def run_argv(
     card: int | None = None,
     pr: int | None = None,
     stdin_stream: Any = None,
+    full: bool = False,
 ) -> int:
+    from agent_coord.client.tw.cap import OutputCap, repeat_notice
+
     who = _desk(desk)
     _reclaim_lost(who)
     if not argv or any(not isinstance(part, str) or part == "" for part in argv):
@@ -870,7 +899,10 @@ def run_argv(
     session: Any = linked
     gate: Any = None
     sink = None
+    cap = None
+    lock = threading.Lock()
     pumps: list[threading.Thread] = []
+    counters: dict[str, int] = {}
     procs: list[Any] = []
     finished: dict[str, Any] | None = None
     started = False
@@ -970,8 +1002,9 @@ def run_argv(
         target.parent.mkdir(parents=True, exist_ok=True)
         sink = open(target, "ab")
         print("%s pid=%s log=%s" % (watch_id, os.getpid(), target), file=sys.stderr, flush=True)
-        lock = threading.Lock()
         counters = {"stdout": 0, "stderr": 0, "stdin": 0}
+        # Card 1613: the log keeps every byte; the caller sees at most 16 KB unless --full.
+        cap = OutputCap(full=full)
         argv_bytes = _argv_bytes(argv)
         if stdin_stream is not None and proc.stdin is not None:
             pumps.append(
@@ -984,14 +1017,14 @@ def run_argv(
         pumps.append(
             threading.Thread(
                 target=_pump,
-                args=(proc.stdout, sink, "stdout", lock, counters, sys.stdout),
+                args=(proc.stdout, sink, "stdout", lock, counters, sys.stdout, cap),
                 daemon=True,
             )
         )
         pumps.append(
             threading.Thread(
                 target=_pump,
-                args=(proc.stderr, sink, "stderr", lock, counters, sys.stderr),
+                args=(proc.stderr, sink, "stderr", lock, counters, sys.stderr, cap),
                 daemon=True,
             )
         )
@@ -1073,8 +1106,9 @@ def run_argv(
                 proc.wait(timeout=2)
             except subprocess.TimeoutExpired:
                 _end_all(procs)
-        for pump in pumps:
-            pump.join(2)
+        _drain_pumps(pumps, lock, counters)
+        with lock:
+            cap.finish({"stdout": sys.stdout, "stderr": sys.stderr}, str(target))
         with lock:
             stdout_bytes = int(counters.get("stdout", 0))
             stderr_bytes = int(counters.get("stderr", 0))
@@ -1123,13 +1157,17 @@ def run_argv(
         if isinstance(got, dict):
             for line in error_lines(got.get("errors")):
                 print(line, file=sys.stderr)
-        # The record is its own line: a wrapped stderr that stopped mid-line gets one newline first.
         mid_line = stderr_bytes > 0 and counters.get("stderr_last") not in (None, b"\n")
-        # Card 1502: the printed record goes through the mill redactor (a CodeQL sanitizer). The session
-        # name comes from the connect's local bridge, which the scanner reads as derived from the secret.
-        from agent_coord.server.redact import redact_secrets
-
-        print(redact_secrets(("\n" if mid_line else "") + tw_record.line(record)), file=sys.stderr, flush=True)
+        out_sha = cap.digest.hexdigest()
+        try:
+            notice = repeat_notice(
+                list(_load(who).items()), watch_id, list(argv), code, stdout_bytes + stderr_bytes, out_sha
+            )
+        except (OSError, ValueError, TypeError):
+            notice = None
+        if notice:
+            print(("\n" if mid_line else "") + notice, file=sys.stderr, flush=True)
+            mid_line = False
         finished = {
             "pid": proc.pid,
             "argv": list(argv),
@@ -1138,17 +1176,28 @@ def run_argv(
             "state": "finished",
             "exit_code": code,
             "log": str(target),
+            "out_bytes": stdout_bytes + stderr_bytes,
+            "out_sha": out_sha,
         }
+        # The record is its own line: a wrapped stderr that stopped mid-line gets one newline first.
+        # Card 1502: the printed record goes through the mill redactor (a CodeQL sanitizer). The session
+        # name comes from the connect's local bridge, which the scanner reads as derived from the secret.
+        from agent_coord.server.redact import redact_secrets
+
+        print(redact_secrets(("\n" if mid_line else "") + tw_record.line(record)), file=sys.stderr, flush=True)
         return code
     finally:
         if gate is not None:
             gate.begin_exit()
         _end_all(procs)
-        for pump in pumps:
-            pump.join(1)
+        _drain_pumps(pumps, lock, counters, idle=1.0)
         if restore is not None:
             restore()
         _close_job(job)
+        if cap is not None and sink is not None:
+            # Card 1613: an error after the pumps ended still prints what the cap held back.
+            with lock:
+                cap.finish({"stdout": sys.stdout, "stderr": sys.stderr}, str(target))
         if sink is not None:
             sink.close()
         if finished is not None:

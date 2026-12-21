@@ -130,31 +130,3 @@ def for_lock(root: str | None, resource: str) -> tuple[str, str]:
     if not n:
         return "", ""
     return n, root_key(n)
-
-
-def base_moved(
-    disk_root: str | None,
-    session_root: str | None,
-    root_key: str | None,
-    resource: str = "",
-) -> bool:
-    """True when a live file lease root is gone or not the session root.
-
-    Abstract names (dump, mysql-solve) keep root_key '' and never fire.
-    A station file (weights.pt) stays a FILE. Not a STALE card state.
-    """
-    if not (root_key or "").strip():
-        return False
-    if resource and not is_file_resource(resource):
-        return False
-    disk = (disk_root or "").strip()
-    if disk:
-        try:
-            if not Path(disk).exists():
-                return True
-        except OSError:
-            return True
-    sess = (session_root or "").strip()
-    if sess and disk:
-        return normalize(sess) != normalize(disk)
-    return False

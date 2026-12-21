@@ -306,9 +306,8 @@ Setting a fixed switch to 0 is the pre-fix mutant, not an option on the pin.
 
 ## Card 1125: activity_history (MVP design for 0.8.14)
 
-Design model only: nothing is built. The design, findings and the mapping from
-the first draft's check ids are in `docs/dev/card-1125-activity-history.md`. The
-model describes the MVP agreed in room `card-1125-mvp` and on cards 1125 and
+The MVP shipped as `mill replace-body` with `activity_history`. This model is
+kept as the design check. It describes the MVP agreed in room `card-1125-mvp` and on cards 1125 and
 1133, not current mail or todo writers. There is no `SYNC` pin until the build
 lands. Check ids are A01-A09 and X01-X15; A* avoids colliding with `holds.pml`
 (H01-H13).
@@ -389,7 +388,7 @@ header. `-DLIVE=0`, the default, leaves the models above unchanged.
 | :--- | :--- |
 | F1. A finite connect that exits with nothing pending rings no wake | **violated** before #416 (V01): every tw exit hop rang `post_desk`, which exempted every `watch_id` frame from the empty skip; proved on #416 (V02); proved without tw, where only `Hub.discard` rings on the last leave and `ring_waiting` needs a missed row or unread mail (V03); fails on a mutation with no empty skip (V04) |
 | F1. Every wake is counted by the wasted-wake tracker, and only for the run it woke | **violated**, modelled (V05, main and #416): `mark_lease` overwrites the desk's tracker with no stamp (`wasted_wake.py` 105-132), and `note_rpc` marks the live tracker acted for an action of any session of the desk (155-171). Builder's reading, not measured. Proved for one item with a stamp on lapse and the lease token on the run's commands (V06, proposed, card 1140 a and b) |
-| F2. A same-desk reconnect after its own connect exited is not refused busy | **violated** (V07) when the office has not seen the close yet: `Hub.add` drops only sockets whose state already reads disconnected (`push.py` 123-125), and the client retries a 4409 only after 1 s and 2 s (`client/ws.py` 787, 1470-1481); proved with a retry while the holder is the desk's own exited connect (V08, proposed) |
+| F2. A same-desk reconnect after its own connect exited is not refused busy | **violated** (V07) when the office has not seen the close yet: `Hub.add` drops only sockets whose state already reads disconnected (`push.py` 123-125), and the client retries a 4409 only after 1 s and 2 s (`client/ws/connect_markers.py` 254, `client/ws/connect_loop.py` 168); proved with a retry while the holder is the desk's own exited connect (V08, proposed) |
 | F2. A busy refusal rings no wake with nothing waiting | proved (V09): a refused add closes 4409 and returns before the `finally` that calls `HUB.discard` (`asgi.py` 633-643); a refused run's `wake-done` rings only for held work; fails on a mutation with no empty skip and a trailing POST with nothing waiting (V10) |
 | F2. A seat-free delay loses no item | proved when a frame sent into the dead socket raises (V11); **violated** if `send_text` into a socket the office has not closed returns without error (V12): the row is marked sent, nothing rings, and the item waits for the next connect. Which one the code does is unclear (`push.py` 176-197, 226-240) |
 | F3. A sync whose hold read starts after the drop committed never shows the hold | proved (V21): `mill_hold_delete` commits inside its procedure, and every read in `connect_sync_frame` commits after it (`db.py` 719-731), so `own()` reads a fresh snapshot; fails on a mutation that reuses the frame's first snapshot (V22) |

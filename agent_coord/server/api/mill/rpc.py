@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """POST /mill/v1/<command> - mill-wall opens MySQL; laptops never do.
 
-Access token is the mill here token (GitLab PAT / PyPI token): Authorization
+Access token is the mill join token (GitLab PAT / PyPI token): Authorization
 Bearer or PRIVATE-TOKEN. mill-wall does not write ~/.mill/session for laptops.
 """
 from __future__ import annotations
@@ -248,16 +248,6 @@ def _poke_now(c: Book, typ: str, nid: Any, command: str, *, owner: str | None, f
             mill_admin_alert(c._cn, f"{command} fanout: {e}", command=command)
         except Exception:
             pass
-
-
-def _todo_nid(c: Book, project: str, need: str) -> int:
-    from agent_coord.server.records import todo as rec_todo
-
-    try:
-        hit = rec_todo.find(c._cn, project, slug(str(need or "")))
-        return int(hit["id"]) if hit else 0
-    except Exception:
-        return 0
 
 
 def _issue_here(c: Book, body: dict[str, Any]) -> dict[str, Any]:
@@ -2070,6 +2060,19 @@ def _h_reply(c: Book, body: dict[str, Any], project: str, owner: str | None) -> 
     # --to-desk names every dest; in reply-all only the parent's sender is named.
     named: set[str] = set()
     raw_tos = body.get("mail_tos")
+    # Card 1224: a planned room (its first letter has a `done when:` line) is a hub.
+    # With no --to-desk, a member's reply goes to the opener only (named, rings the
+    # opener); the other members get no copy. The opener's plain reply keeps the
+    # reply-all list, which reaches the other members as copies (no ring). Rooms
+    # without `done when:` and hidden threads keep reply-all.
+    from agent_coord.server import room_turn
+
+    if not (isinstance(raw_tos, list) and raw_tos):
+        hub = room_turn.room_root(c._cn, mail_id)
+        if hub is not None and room_turn.is_planned_text(hub.get("body") or ""):
+            hub_opener = _stored(hub.get("sender") or "")
+            if hub_opener and hub_opener != self_bare:
+                raw_tos = [hub_opener]
     if isinstance(raw_tos, list) and raw_tos:
         # --to-desk replaces the full dest list
         for item in raw_tos:
@@ -2231,11 +2234,6 @@ def _mail_thread_resolve(c: Book, body: dict[str, Any]) -> tuple[int, bool]:
     return mid, False
 
 
-def _mail_thread_resolve_mid(c: Book, body: dict[str, Any]) -> int:
-    """mail id int, or TREE/room name -> root mail id on that forest."""
-    return _mail_thread_resolve(c, body)[0]
-
-
 # mail-thread read scopes (#148, #155). branch is the default for a mail id
 # and is narrowed by the per-desk cursor. full is the whole branch.
 # A later branch read skips letters this desk sent (#222).
@@ -2322,17 +2320,6 @@ def _mail_thread_pick(nodes: list[dict], mid: int, scope: str) -> list[int]:
     root_id = int(nodes[0]["id"])
     rest = sorted(int(n["id"]) for n in nodes if int(n["id"]) != root_id)
     return [root_id] + rest[-MAIL_THREAD_SUMMARY_LATEST:]
-
-
-def _ids_in_tree_order(nodes: list[dict], ids: list[int], extra: int = 0) -> list[int]:
-    """ids in room lft order. extra is inserted when that letter is on this room."""
-    have = {int(i) for i in ids if int(i or 0)}
-    if extra:
-        have.add(int(extra))
-    order = [int(n["id"]) for n in nodes if int(n.get("id") or 0)]
-    if not order:
-        return [i for i in have]
-    return [i for i in order if i in have]
 
 
 def _mark_shown(c: Book, ids: list[int], desk: str) -> list[int]:
@@ -4510,7 +4497,7 @@ def _tw_exit_errors(c: Book, desk: str, watch_id: str) -> dict | None:
         return None
 
 
-# Card 1321: the lease token shape a tw start may store (wake.py makes 12 hex).
+# Card 1321: the lease token shape a tw start may store (wake/lease_gate.py makes 12 hex).
 _TW_LEASE_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 

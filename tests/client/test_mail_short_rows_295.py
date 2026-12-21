@@ -67,7 +67,7 @@ def _items(result):
 
 def test_inbox_rows_are_short(monkeypatch, capsys):
     _wall(monkeypatch, letters(3) + letters(2, start=2000, tree="agent-ux", root=1182), "inbox")
-    rc, line, row = _run(capsys, "inbox")
+    rc, line, row = _run(capsys, "inbox", rooms=True)
     assert rc == 0
     rows = _items(row["result"])
     assert len(rows) == 5
@@ -108,7 +108,7 @@ def test_inbox_pages_cover_every_letter_once_and_rooms_cover_all(monkeypatch, ca
     _wall(monkeypatch, letters(n), "inbox")
     seen = []
     for p in (1, 2, 3):
-        _, _, row = _run(capsys, "inbox", page=p)
+        _, _, row = _run(capsys, "inbox", page=p, rooms=True)
         seen += [r["id"] for r in _items(row["result"])]
         assert row["rooms"][0]["letters"] == n
         assert row["page"].get("next") == (f"--page {p + 1}" if p < 3 else None)
