@@ -111,4 +111,7 @@ def test_status_in_a_paired_shell_reports_the_session(tmp_path, monkeypatch):
     row = json.loads(paired.stdout.strip().splitlines()[-1])
     assert row == {"desk": "hookdesk", "watch_id": None, "session": name}
     assert bad.returncode == 1 and "no sitting mill connect" in bad.stderr
-    assert none.returncode == 1 and "no sitting mill connect" in none.stderr
+    # Auto-pair: a fresh shell with no MILL_SOCK rides the one sitting connect of this user.
+    assert none.returncode == 0, none.stderr
+    assert json.loads(none.stdout.strip().splitlines()[-1]) == {
+        "desk": "hookdesk", "watch_id": None, "session": sock.ROOT}

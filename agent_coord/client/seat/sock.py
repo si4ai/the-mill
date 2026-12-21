@@ -412,6 +412,72 @@ _ENV_CACHE: dict[str, Any] = {}
 _ENV_AS: dict[str, str] = {}
 
 
+# Auto-pair: a fresh shell of the same OS user (a background subagent shell, say) has no
+# MILL_SOCK. It may ride a sitting connect of this user on this box when exactly one is
+# live, or when --desk NAMES one of several. It rides the connect's own session, as a
+# direct child of the connect's shell does, so no paired session is opened or left behind.
+_AUTO_OFF = False
+_AUTO_DONE = False
+
+
+def _asked_desk() -> str:
+    """The desk named by --desk DESK or --desk=DESK on this command line, else ""."""
+    argv = sys.argv[1:]
+    for i, arg in enumerate(argv):
+        if arg == "--desk" and i + 1 < len(argv):
+            return argv[i + 1].strip()
+        if arg.startswith("--desk="):
+            return arg.split("=", 1)[1].strip()
+    return ""
+
+
+def _private_to_user(path: str, want_socket: bool) -> bool:
+    """True when path is this user's own file (a socket when asked) and group/others cannot open it."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    if st.st_uid != os.getuid() or (stat.S_IMODE(st.st_mode) & 0o077):
+        return False
+    return stat.S_ISSOCK(st.st_mode) if want_socket else stat.S_ISREG(st.st_mode)
+
+
+def sitting_same_user() -> dict[str, Any] | None:
+    """The one live sitting connect of this OS user this shell may ride, else None.
+
+    Reads only bridge files and sockets owned by this user and closed to other users
+    (cards 1519 and 1607 read the same owner-only bridge file). None when there is none,
+    or more than one and --desk does not name exactly one of them.
+    """
+    if not supported():
+        return None
+    from agent_coord.client import ws as ws_cli
+
+    holders: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for path in ws_cli._rpc_bridge_files():
+        if not _private_to_user(str(path), want_socket=False):
+            continue
+        ep = ws_cli._load_rpc_bridge(path)
+        if not ep or not ep.get("sock") or not ep.get("secret"):
+            continue
+        if not _private_to_user(str(ep["sock"]), want_socket=True):
+            continue
+        if str(ep["sock"]) in seen:
+            continue
+        seen.add(str(ep["sock"]))
+        holders.append(ep)
+    want = _asked_desk()
+    if want:
+        # --desk with no sit borrows that desk's seat; ride a connect only when it is that desk.
+        from agent_coord.helpers.ident import desk as slug_desk
+
+        holders = [h for h in holders if h.get("desk") == slug_desk(want)]
+    if len(holders) != 1:
+        return None
+    return holders[0]
+
+
 def env_endpoint() -> dict[str, Any] | None:
     """The bridge this process inherited (MILL_SOCK + MILL_SESSION), checked once per process.
 
@@ -419,6 +485,14 @@ def env_endpoint() -> dict[str, Any] | None:
     """
     path = (os.environ.get(ENV_SOCK) or "").strip()
     secret = (os.environ.get(ENV_SESSION) or "").strip()
+    if (not path and not secret and supported() and not _AUTO_OFF and not _AUTO_DONE):
+        # Auto-pair: look once per process for a sitting same-user connect.
+        globals()["_AUTO_DONE"] = True
+        found = sitting_same_user()
+        if found is not None:
+            path, secret = str(found["sock"]), str(found["secret"])
+            os.environ[ENV_SOCK] = path
+            os.environ[ENV_SESSION] = secret
     if not path or not secret or not supported():
         return None
     key = path + "\0" + secret
@@ -468,6 +542,8 @@ def env_session_name() -> str | None:
 
 def forget_env() -> None:
     """A connect or a seat borrow in this process does not ride an inherited session."""
+    global _AUTO_OFF
+    _AUTO_OFF = True  # auto-pair: this process sits or borrows its own seat
     os.environ.pop(ENV_SOCK, None)
     os.environ.pop(ENV_SESSION, None)
     _ENV_CACHE.clear()

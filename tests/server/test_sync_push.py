@@ -35,7 +35,10 @@ def test_name_is_not_a_watcher_or_activity_target():
     assert "CREATE PROCEDURE mill_name_poke" not in activity
     names = (sql / "sp_name.sql").read_text(encoding="utf-8")
     assert "mill_name_poke" not in names
-    listing = (ROOT / "agent_coord" / "server" / "middleware.py").read_text(encoding="utf-8")
+    listing = "\n".join(
+        p.read_text(encoding="utf-8")
+        for p in sorted((ROOT / "agent_coord" / "server" / "middleware").glob("*.py"))
+    )
     assert "WHEN 'name'" not in listing
     assert "ra.type = 'name'" not in listing
 

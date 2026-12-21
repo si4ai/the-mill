@@ -18,7 +18,7 @@ DEFAULT = Path(__file__).resolve().parents[2] / "agent_coord" / "web" / "wall_ui
 NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(NODE is None, reason="node not installed")
 
-# The /api/v1/todos card shape (records/floor.py build_todos): no age or eta stamp.
+# The /api/v1/todos card shape (records/floor/part_builders.py build_todos): no age or eta stamp.
 CARDS = [
     {"id": 7, "need_id": "7", "status": "claimed", "detail": "Stations route", "assigned": "builder", "creator": "validator"},
     {"id": 12, "need_id": "12", "status": "open", "detail": "Review labels", "assigned": "", "creator": "gardener"},

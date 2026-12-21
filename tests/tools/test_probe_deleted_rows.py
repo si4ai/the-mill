@@ -25,8 +25,15 @@ def test_probe_is_wall_rpc_not_a_skill_command() -> None:
 
 
 def test_probe_is_not_a_mill_subcommand() -> None:
-    src = (ROOT / "agent_coord" / "__main__.py").read_text(encoding="utf-8")
+    src = _cli_source()
     assert "probe-delete" not in src
+
+
+def _cli_source() -> str:
+    """agent_coord/__main__.py plus the agent_coord/cli/ modules it loads."""
+    paths = [ROOT / "agent_coord" / "__main__.py"]
+    paths += sorted((ROOT / "agent_coord" / "cli").glob("*.py"))
+    return "\n".join(x.read_text(encoding="utf-8") for x in paths)
 
 
 class _Fake:

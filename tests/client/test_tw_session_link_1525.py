@@ -80,13 +80,13 @@ def test_no_session_keeps_the_recipe(monkeypatch, capsys):
 @pytest.mark.parametrize(
     "args,want",
     [
-        (["--card", "3", "--", "git", "status"], ("ok", 3, None, ["git", "status"])),
-        (["--", "git", "status"], ("ok", None, None, ["git", "status"])),
-        (["--card", "3", "--pr", "4", "--", "x", "--", "y"], ("ok", 3, 4, ["x", "--", "y"])),
-        (["git", "--", "x"], ("ok", None, None, ["git", "--", "x"])),
-        (["--"], ("ok", None, None, [])),
-        (["--", "--card", "3"], ("ok", None, None, ["--card", "3"])),
-        (["--card", "3", "git"], ("ok", 3, None, ["git"])),
+        (["--card", "3", "--", "git", "status"], ("ok", 3, None, ["git", "status"], False)),
+        (["--", "git", "status"], ("ok", None, None, ["git", "status"], False)),
+        (["--card", "3", "--pr", "4", "--", "x", "--", "y"], ("ok", 3, 4, ["x", "--", "y"], False)),
+        (["git", "--", "x"], ("ok", None, None, ["git", "--", "x"], False)),
+        (["--"], ("ok", None, None, [], False)),
+        (["--", "--card", "3"], ("ok", None, None, ["--card", "3"], False)),
+        (["--card", "3", "git"], ("ok", 3, None, ["git"], False)),
     ],
 )
 def test_the_double_dash_ends_tw_flags(args, want):
