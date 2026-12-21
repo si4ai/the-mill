@@ -125,7 +125,7 @@ class _ThreadFull(_cli().argparse._StoreTrueAction):
     """mail-thread --full: alone, the whole branch (scope full) as before #295;
     with --room, every field of every letter and no paging (#295)."""
 
-    def __call__(self, parser, namespace, values, option_string=None):  # type: ignore[override]
+    def __call__(self, parser, namespace, values, option_string=None):  # type: ignore[override]  # argparse action signature is untyped
         namespace.full = True
         if not getattr(namespace, "scope", ""):
             namespace.scope = "full"
