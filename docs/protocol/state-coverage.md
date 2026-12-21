@@ -193,7 +193,7 @@ Edges seen in production that have no test: `unpark`, `pass_back` (shipped->clai
 | Path | Code | Intended | Logged |
 |---|---|---|---|
 | Wake `INSERT ... SELECT` copies `wake.state` as the from-state, with no edge check | `sql/sp_cmd.sql:381`, `:398`, `:424`; `sql/sp_push.sql:75`, `:117`; `sql/sp_mail.sql:349` | yes | yes, but the edge is not checked. Production has 1 off-edge row (wake retry_armed->taken `wake_deliver`, 2026-11-13 21:26 UTC). |
-| Edge table drift | `install/migrate.py:1816` and others: `INSERT IGNORE INTO transition_edge`. The card-1207 path deletes doing name-event edges (`install/migrate.py:2804`). Nothing prunes an edge that left the allowed list. | yes | The office has 113 edges and the code has 111. 2 stale edges remain: lease_live->expire `wake_expire` and lease_live->idle `wake_done`. |
+| Edge table drift | `install/migrate:1816` and others: `INSERT IGNORE INTO transition_edge`. The card-1207 path deletes doing name-event edges (`install/migrate:2804`). Nothing prunes an edge that left the allowed list. | yes | The office has 113 edges and the code has 111. 2 stale edges remain: lease_live->expire `wake_expire` and lease_live->idle `wake_done`. |
 | Literal inserts for hold free and doing clear | `sql/sp_hold.sql:223`; `sql/sp_doing.sql:85` | yes | yes; both edges are allowed |
 | Hold drop and desk release | `sql/sp_hold.sql:190` (writes `hold_drop` in the SP); `mill_hold_release_desk` (free transition) | yes | yes |
 | Keyless release of another desk's hold | `sql/sp_hold.sql:306` writes no row. `emit_hold_release` (`server/api/mill/rpc.py:3074`) runs after commit and may fail without an error. | yes | soft-fail (card 1463) |
@@ -201,7 +201,7 @@ Edges seen in production that have no test: `unpark`, `pass_back` (shipped->clai
 | Replace-body un-reads a handled letter | `server/mail_push.py:272` `UPDATE mail_to SET opened = NULL` in its own commit | yes | **no**; no edge, no row |
 | Wake expire roll-up | card 1456 | yes | **no**; production has 84 wake rows with no transition, 7 of them in 7d |
 | Wake state set in Python | `server/wake/fail_retry.py` (error, retry_armed), each followed by `put` | yes | yes, in a second statement |
-| Migration backfill | `install/migrate.py:2824`, `:2897` | yes | backfill rows |
+| Migration backfill | `install/migrate:2824`, `:2897` | yes | backfill rows |
 | Wall and system score points | `mill_wall_event` (`sql/sp_score.sql:653`); `score_system.py`; `score_tick.py` | yes | no transition (card 1454) |
 | Card delete (`mill_todo_delete`) | probe only | yes | no transition (T15) |
 | Client | no direct DB writes; the hold key is minted on the client | n/a | n/a |
