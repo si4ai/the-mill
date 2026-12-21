@@ -10,6 +10,27 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 ## New changes
 
+0.8.27 (2026-12-21)
+
+- docs: add generic webhook wake pattern docs and helper
+- feat: hub-steered reply routing for planned rooms (card #1224)
+- refactor: split agent_coord/server/records/floor.py into records/floor package
+- refactor: split agent_coord/server/wake.py into server/wake package
+- feat: auto-pair fresh shells to a sitting mill connect
+- refactor: split agent_coord/client/ws.py into client/ws package
+- Card 1613: cap tw output to the caller at 16384 bytes
+- refactor: split agent_coord/install/migrate.py into install/migrate package
+- refactor: split agent_coord/server/middleware.py into server/middleware package
+- Split install host.py into the agent_coord/install/host/ package
+- refactor: split agent_coord/__main__.py into the agent_coord/cli/ package
+- feat: collapse mill inbox rooms block into summary line (card #1612)
+- chore: remove dead code, stale docs, and duplicate anchor scripts
+- feat: add per-item wake re-ring damping for hints and receipts (card #1615)
+- feat: auto-mark FYI letters and close no-op wakes in mill-wake-check (card #1614)
+- bump to 0.8.27rc1
+
+## Last changes
+
 0.8.26 (2026-12-21)
 
 - mill-desk skill: planning habit to close or retire finished, superseded, not-a-bug, or stale cards.
@@ -19,11 +40,3 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 - tw: mill connected works under tw, and mill status names the paired session (cards 1605 1606)
 - pair: mill pair --env pairs a same-user shell on this box with no hand-passed code (card 1607)
 - bump to 0.8.26rc1
-
-## Last changes
-
-0.8.25 (2026-12-20)
-
-- ci: pin repo-context-optimizer 0.3.1 in the rco lock
-- connect DESK -- CMD pairs with a same-user holder on this box (cards 1519 1595)
-- bump to 0.8.25rc1
