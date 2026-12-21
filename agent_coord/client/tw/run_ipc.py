@@ -47,10 +47,19 @@ ALLOW = frozenset(
         "hold",
         "drop",
         "score",
+        "session",  # card 1605: mill connected; the CLI sends it as the RPC word session
     }
 )
 
 ERR_REFUSED = "command refused"
+
+
+def not_allowed(verb: str) -> str:
+    """Card 1605: the refusal for a mill verb a tw run does not forward."""
+    name = verb if verb and len(verb) <= 40 and all(c.isalnum() or c == "-" for c in verb) else "this command"
+    return "%s is not allowed under tw; tw forwards: %s" % (name, ", ".join(sorted(ALLOW)))
+
+
 ERR_CAP = "over cap"
 ERR_LONG = "line too long"
 ERR_REPLY_LONG = "reply too long"
@@ -559,7 +568,12 @@ def report_status() -> int:
     if not isinstance(reply, dict) or reply.get("ok") is not True:
         print(str((reply or {}).get("error") or bridge_hint()), file=sys.stderr)
         return 1
-    print(json.dumps({"desk": reply.get("desk"), "watch_id": reply.get("watch_id")}))
+    row: dict[str, Any] = {"desk": reply.get("desk"), "watch_id": reply.get("watch_id")}
+    # Card 1606: under tw in a paired session, name the session too, as status does outside tw.
+    paired = _paired_session_status()
+    if paired is not None and paired.get("session"):
+        row["session"] = paired["session"]
+    print(json.dumps(row))
     return 0
 
 
@@ -891,7 +905,8 @@ class RunGate:
 
         verb = canonical_command(str(frame.get("verb") or ""))
         if verb not in ALLOW:
-            return {"ok": False, "error": ERR_REFUSED}
+            # Card 1605: say why, and which verbs the run does forward.
+            return {"ok": False, "error": not_allowed(verb)}
         reason = self._reserve()
         if reason:
             return {"ok": False, "error": reason}

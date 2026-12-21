@@ -31,7 +31,26 @@ def _needs(planned, override=None):
 
 
 def test_docs_only_card_pull_request_plans_the_always_on_jobs_and_text_checks():
-    assert gp.plan({}, PR) == sorted(ALWAYS + ["analyze", "pr_text", "rco"])
+    assert gp.plan({}, PR) == sorted(ALWAYS + ["analyze", "pr_text", "rco", "hidden_code_report"])
+
+
+def test_hidden_code_report_runs_once_per_pull_request():
+    # planned on every pull request (docs-only and the fold into main), and
+    # not again on the merge queue, a push to main, a tag, or a manual run
+    assert "hidden_code_report" not in ALWAYS
+    assert "hidden_code_report" in gp.plan({}, PR)
+    assert "hidden_code_report" in gp.plan({}, dict(PR, PR_BASE_REF="main", PR_HEAD_REF="release/0.8.21"))
+    for env in (
+        {"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/release/0.8.21"},
+        {"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/main"},
+        {"EVENT_NAME": "push", "PUSH_REF": "refs/heads/main"},
+        {"EVENT_NAME": "push", "PUSH_REF": "refs/tags/v0.8.22"},
+        {"EVENT_NAME": "workflow_dispatch", "GITHUB_REF": "refs/heads/main"},
+    ):
+        assert "hidden_code_report" not in gp.plan({}, env), env
+    job = _jobs()["hidden_code_report"]
+    assert job["needs"] == "select"
+    assert job["if"] == "contains(fromJSON(needs.select.outputs.plan || '[]'), 'hidden_code_report')"
 
 
 def test_selected_suites_follow_the_select_flags():
