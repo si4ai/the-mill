@@ -324,16 +324,21 @@ def _arm_retry(
     pump()
 
 
-def _rering_wait(desk: str, mid: int, frame: dict[str, Any], **kw) -> str:
-    """Delay repeated pending mail without delaying a different, NEW letter."""
+def _rering_wait(desk: str, mid: int, frame: dict[str, Any], *, rkey=None, **kw) -> str:
+    """Delay repeated pending mail without delaying a different, NEW letter.
+
+    Card 1615: rkey is the item's re-ring key ((desk, letter id) for mail, a
+    non-mail item key otherwise). A non-mail item never goes stuck: past the
+    last backoff step it rings again once per last step.
+    """
     import time
 
-    key = (desk, mid)
+    key = rkey if rkey is not None else (desk, mid)
     with _wake()._GATE_LOCK:
         state = _wake()._RERINGS.get(key)
         if state is None:
             return ""
-        if state["n"] >= len(_wake().RERING_DELAYS):
+        if mid and state["n"] >= len(_wake().RERING_DELAYS):
             if not state.get("stuck"):
                 state["stuck"] = True
                 _wake()._wake_log(desk, frame, mid, "stuck-ring attempts=4 reason=no-new-mail")
