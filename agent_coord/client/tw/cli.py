@@ -134,6 +134,16 @@ def main(argv: list[str] | None = None) -> int:
     if status == "bad":
         print("tw: --card and --pr take a positive integer", file=sys.stderr)
         return 2
+    if card is None:
+        # Card 1607: mill pair --env --card N exports the card for this shell.
+        from agent_coord.client.seat.pair import ENV_TW_CARD
+
+        env_card = os.environ.get(ENV_TW_CARD, "").strip()
+        if env_card:
+            card = _positive(env_card)
+            if card is None:
+                print("tw: %s must be a positive integer" % ENV_TW_CARD, file=sys.stderr)
+                return 2
     if not command:
         print(_HELP, end="")
         return 2

@@ -222,6 +222,9 @@ pair tw
 pair pair_list
 pair pair_end
 pair pair_redeem
+pair pair_env
+pair pair_card
+pair pair_desk
 pair office
 pair yes
 pair sender_desk
