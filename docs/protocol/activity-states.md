@@ -51,7 +51,7 @@ stateDiagram-v2
 | copied | explicit (`asked`=0) | row | the desk is in the room but not named on the letter | not shown apart from unread |
 | handled | explicit (`opened` stamped) | row; log `unread->handled mark` from `mill mark` only (`rpc.py:4105`) | `mill mark` (`rpc.py:4081`), `mill reply` (parent, `rpc.py:1998`), or a whole `mill mail-thread` read (`rpc.py:2166-2188`, **no log**) | the agent unread count drops; a human open on the Wall is a soft cue only (`mail-paint.js:13`) |
 | answered | implicit (log only) | log `unread->answered` (`rpc.py:2003`; `mail_activity.py:181-198` always uses from_state unread) | `mill reply` on the parent | not shown |
-| delivered, woken | implicit (log only) | log (`agent_coord/server/wake.py:1783-1784`) | a webhook POST carries the letter | not shown |
+| delivered, woken | implicit (log only) | log (`agent_coord/server/wake/__init__.py` (`post_desk`)) | a webhook POST carries the letter | not shown |
 | receipt pending | explicit (`mail_to.receipt`=1, `opened` NULL) | row | `--receipt` on send/reply -> the first open pushes one `{kind: receipt}` (`sql/sp_opened.sql:9`) | receipt flag (`mail/mail.js:350`) |
 | removed | explicit (the `mail_to` row is gone) | row; no log | `mill remove mail:N D` (`sp_mail.sql:133`) | the letter leaves the desk's list |
 
@@ -293,12 +293,12 @@ stateDiagram-v2
 | State | Kind | Written | Entry -> exit | Wall |
 |---|---|---|---|---|
 | queued | explicit | row; log `none->queued` (`sql/sp_push.sql:74-76`) | `mill_push_put` (`sp_push.sql:11`) -> sent, missed or error | not shown |
-| sent, missed, error | explicit | row; log (`sp_push.sql:77-85`, `sql/sp_cmd.sql:381-407`, `wake.py:1555`) | the POST outcome; `sent->missed` when owed (`sp_cmd.sql:381`) | missed and error counts in the expire summary |
-| retry_armed | explicit | row; log `error->retry_armed` (`wake.py:1597-1607`) | webhook retry | not shown |
+| sent, missed, error | explicit | row; log (`sp_push.sql:77-85`, `sql/sp_cmd.sql:381-407`, `wake/fail_retry.py`) | the POST outcome; `sent->missed` when owed (`sp_cmd.sql:381`) | missed and error counts in the expire summary |
+| retry_armed | explicit | row; log `error->retry_armed` (`wake/fail_retry.py`) | webhook retry | not shown |
 | taken | explicit | row; log `->taken wake_deliver` (`sp_cmd.sql:424`, `sp_push.sql:117`, `sp_mail.sql:349`) | a connect sync or read hands it over | not shown |
 | lease live | implicit (log only) | log `ring->lease_live` (`wake_lease.py:76-96`) | a POST takes the lease -> done, expired or cleared | the desk's reach is "wake" (`rd-model.js:189-192`) |
 | lease done, expired, cleared | implicit (log only) | log (`wake_lease.py:111-150`) | `mill wake-done` (`rpc.py:4128`), the lease timeout, a clear | Stale wakes share (`rd-model.js:761`) |
-| stale done | implicit | **none**: logged only (`wake.py:1066`, `:1087-1092`) | `wake-done --lease OLD` | the score reads 0. Card **1452** |
+| stale done | implicit | **none**: logged only (`wake/lease_done.py` (`lease_done`)) | `wake-done --lease OLD` | the score reads 0. Card **1452** |
 | rolled up (expired summary) | explicit (cause `expired`, state `missed`) | row; **no log**, and untaken rows are deleted (`sp_push.sql:229-253`) | `mill_push_expire` | not shown. Card **1456** |
 
 Disagreements: 19 wake edges have no writer, listed below. The `ring` state is the from-state of `ring->lease_live`, but no edge into `ring` is ever written. The `tables.sql:442` comment says hand-back does not delete, and the roll-up does delete. Cards **1454** and **1456**. Modelled in `verify/spin/wake.pml` (leases, retries, missed); `ATOMIC_EMIT=1` hides some emit races.
