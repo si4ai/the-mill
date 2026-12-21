@@ -189,11 +189,3 @@ def add_inbox_score_parsers(sub) -> None:
         action="store_true",
         help="write ~/.mill/mill-score-register.ps1 (elevated sc create mill-score)",
     )
-
-    kimp = sub.add_parser(
-        "kpi-import",
-        help=_cli().argparse.SUPPRESS,
-        description="DEPRECATED. Prefer mill score.",
-    )
-    kimp.add_argument("project")
-    kimp.add_argument("--root", default=".")

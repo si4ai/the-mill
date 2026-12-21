@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """mill CLI over HTTPS. GitLab-style access token: Authorization: Bearer.
 
-mill here mints the token (like creating a GitLab PAT / PyPI token).
+mill join mints the token (like creating a GitLab PAT / PyPI token).
 Stored in ~/.mill/session/<owner>.token only. Never AGENT_COORD_TOKEN - agents share env.
 Never print the token.
 """

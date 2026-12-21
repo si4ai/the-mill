@@ -80,7 +80,6 @@ del _part
 _part = _load_part('flag_types')
 _resolve_send_body = _part._resolve_send_body
 _label_ord_arg = _part._label_ord_arg
-_add_target_arg = _part._add_target_arg
 seatless_connect_line = _part.seatless_connect_line
 _note_connect_exit = _part._note_connect_exit
 _ThreadFull = _part._ThreadFull

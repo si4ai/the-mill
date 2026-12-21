@@ -1,4 +1,4 @@
-"""Antigravity / Gemini CLI: mill here HINT then gemini or antigravity -p if on PATH."""
+"""Antigravity / Gemini CLI: mill HINT then gemini or antigravity -p if on PATH."""
 from __future__ import annotations
 
 from typing import Any

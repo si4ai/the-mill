@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from agent_coord.lib.observe import load_line, markdown_kpis, snapshot
+from agent_coord.lib.observe import load_line, snapshot
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -85,11 +85,3 @@ def test_snapshot_scorecards_from_book_not_markdown():
     view = snapshot(empty_floor, None)
     assert view.get("scorecards") == {}
     assert not view.get("kpis")
-
-
-def test_markdown_kpis_parser_still_seeds_from_last_table_shape():
-    """kpi-import seed parser still understands Last|Target tables (deprecated)."""
-    text = "| KPI | Last | Target |\n|---|---|---|\n| False steal | 0 | **0** |\n"
-    rows = markdown_kpis(text)
-    assert rows and rows[0]["kpi"] == "false-steal"
-    assert rows[0]["value"] == "0"

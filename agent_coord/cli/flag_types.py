@@ -69,28 +69,6 @@ def _label_ord_arg(raw: str) -> int:
     return got
 
 
-def _add_target_arg(raw: str) -> tuple[str, int]:
-    """argparse type for add/remove TARGET: type:id, never a bare id (#265).
-
-    Ids repeat across activity kinds, so the kind is always named.
-    """
-    import argparse
-
-    from agent_coord.const import ACTIVITY_TYPES
-
-    text = str(raw or "").strip()
-    kind, sep, num = text.partition(":")
-    kind = kind.strip().lower()
-    num = num.strip()
-    if not sep or kind not in ACTIVITY_TYPES or not num.isdigit() or int(num) <= 0:
-        raise argparse.ArgumentTypeError(
-            "TARGET is type:id (for example todo:256 or mail:1866), type one of "
-            + "|".join(ACTIVITY_TYPES)
-        )
-    return kind, int(num)
-
-
-
 def seatless_connect_line(who: str) -> str:
     """The one refusal for mill connect NAME with no seat on this computer (#281)."""
     return (

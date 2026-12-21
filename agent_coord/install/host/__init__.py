@@ -116,7 +116,6 @@ _part = _load_part("uninstall")
 winget_uninstall_argv = _part.winget_uninstall_argv
 uninstall_plan = _part.uninstall_plan
 uninstall = _part.uninstall
-uninstall_office = _part.uninstall_office
 del _part
 
 _part = _load_part("deps")
@@ -163,8 +162,6 @@ del _part
 
 _part = _load_part("mill_join")
 installed_skill_md = _part.installed_skill_md
-_join_home = _part._join_home
-mill_join = _part.mill_join
 del _part
 
 _part = _load_part("role_files")
@@ -200,12 +197,10 @@ _part = _load_part("wall_certs")
 _lan_sans = _part._lan_sans
 _openssl_env = _part._openssl_env
 _wall_leaf_issued_by_ca = _part._wall_leaf_issued_by_ca
-browser_trust_note = _part.browser_trust_note
 _trust_mill_ca_current_user = _part._trust_mill_ca_current_user
 _ensure_mill_ca = _part._ensure_mill_ca
 _mint_wall_leaf = _part._mint_wall_leaf
 _make_wall_cert = _part._make_wall_cert
-_firewall_https = _part._firewall_https
 del _part
 
 _part = _load_part("book_services")

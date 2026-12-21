@@ -303,18 +303,3 @@ def add_hold_mail_parsers(sub) -> None:
         help="with --label, keep an item that wears any named label (default: every named label)",
     )
     tr.add_argument("--json", action="store_true", dest="as_json", help="print the JSON result")
-
-    ch = sub.add_parser(
-        "clear-human",
-        help=_cli().argparse.SUPPRESS,
-    )
-    ch.add_argument("project")
-    ch.add_argument("ids", help="comma-separated mail ids")
-    ch.add_argument("--human", default="", help="human badge name")
-    ch.add_argument("--token", default="", help="human badge token")
-    ch.add_argument(
-        "--by-agent",
-        action="store_true",
-        default=False,
-        help="agent clear only if policy allows (explicit)",
-    )

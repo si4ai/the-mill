@@ -150,23 +150,6 @@ def add_install_connect_parsers(sub) -> None:
         help="agent path: MILL_AGENT=1; Hidden UAC helper auto-exit",
     )
 
-    dr = sub.add_parser(
-        "drain",
-        help=_cli().argparse.SUPPRESS,
-    )
-    dr.add_argument("project")
-    dr.add_argument(
-        "--eta",
-        "--eta-at",
-        dest="eta_at",
-        required=True,
-        help="ISO eta_at (host-local or Z)",
-    )
-    dr.add_argument("--reason", default="", help="optional short reason")
-    dr.add_argument("--down-for", dest="down_for_s", type=int, default=None, help="optional seconds")
-    dr.add_argument("--drain-id", default="", help="optional drain id")
-    dr.add_argument("--dst", default="*", help="MAIL dst (default *)")
-
     # Card 834: connect refuses a held seat by default (busy, exit 0); --take takes it.
     # -r/--refuse (#332) is kept; it is now the default.
     _REFUSE_HELP = "the default: refuse when another connect holds this desk's seat (busy, exit 0)"

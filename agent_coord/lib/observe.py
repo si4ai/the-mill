@@ -447,30 +447,6 @@ def board_view(
     return out
 
 
-def kpi_slug(name: str) -> str:
-    """SCORECARD.md cell -> agent_kpi.kpi. DEPRECATED one-shot seed only, not the wall path."""
-    s = re.sub(r"[^A-Za-z0-9._-]+", "-", (name or "").strip()).strip("-")[:64]
-    return s.lower() if s else ""
-
-
-def markdown_kpis(text: str) -> list[dict[str, str]]:
-    """First SCORECARD.md table as publishable rows (DEPRECATED seed). Never used by snapshot/floor."""
-    out: list[dict[str, str]] = []
-    for rec in scorecard_kpis(text):
-        key = kpi_slug(rec.get("kpi") or "")
-        if not key:
-            continue
-        out.append(
-            {
-                "kpi": key,
-                "value": (rec.get("value") or "")[:64],
-                "target": (rec.get("target") or "")[:64],
-                "note": (rec.get("note") or "")[:200],
-            }
-        )
-    return out
-
-
 def book_scorecards(kpis: list[dict[str, Any]] | None) -> dict[str, dict[str, Any]]:
     """Group judged agent_kpi rows into the wall SCORECARDS payload. Empty records => {}."""
     boards: dict[str, dict[str, Any]] = {}

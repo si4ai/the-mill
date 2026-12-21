@@ -7,26 +7,13 @@ import sys
 import threading
 import time
 
-from agent_coord.client.tw.link import open_session, serve
-from agent_coord.client.tw.notice import Notices
+from agent_coord.client.tw.link import serve
 from agent_coord.client.tw.proc import run_argv
 
 
 def _home(monkeypatch, tmp_path):
     monkeypatch.setattr("agent_coord.config.mill_home", lambda: tmp_path)
     monkeypatch.setattr("agent_coord.client.offices.desk_local_file", lambda *a, **k: None)
-
-
-def test_notices_match_once_and_stall_then_resume() -> None:
-    notes = Notices("hello", 5.0)
-    notes.start(0.0)
-    assert notes.feed("", 0, 4.9) == []
-    assert notes.feed("", 0, 5.0) == [("stall", "quiet")]
-    assert notes.feed("", 0, 9.0) == []
-    got = notes.feed("hello-step2", 11, 9.1)
-    assert ("resume", "output") in got
-    assert ("match", "pattern") in got
-    assert notes.feed("hello again", 22, 9.2) == []
 
 
 def test_pattern_and_no_wake_stay_off_the_stream(tmp_path, monkeypatch) -> None:

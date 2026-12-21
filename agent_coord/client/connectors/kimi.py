@@ -1,6 +1,6 @@
 """Kimi / Moonshot - stub for volunteers.
 
-Intended: mill here HINT then kimi CLI or Moonshot HTTP. Exact argv/URL TBD.
+Intended: mill HINT then kimi CLI or Moonshot HTTP. Exact argv/URL TBD.
 """
 from __future__ import annotations
 
@@ -11,6 +11,6 @@ VENDOR = "kimi"
 
 def poke(hint: dict[str, Any]) -> None:
     raise NotImplementedError(
-        "kimi: mill here WS is live; volunteer: kimi run or HTTP after HINT "
+        "kimi: mill WS is live; volunteer: kimi run or HTTP after HINT "
         f"{hint!r}"
     )

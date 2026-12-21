@@ -21,7 +21,7 @@ Covered code (the sync commits are in `run.sh`: `SYNC` for wake and holds, `SYNC
 
 `run.sh` prints `note: covered code changed since SYNC` (or `SYNC_080`) when any covered file differs from the pin.
 
-`activity_history.pml` is a design model of the card 1125 MVP (targeted at 0.8.14). Nothing is built, so it has no covered-code pin and no `SYNC` entry. Rerun A01-A09 and X01-X15 when the design in `docs/dev/card-1125-activity-history.md` changes. Once the build lands, add a pin and the covered writers (the replace-body procedure, the claim path, mail open and the todo and mail reads).
+`activity_history.pml` is a design model of the card 1125 MVP (targeted at 0.8.14). Nothing is built, so it has no covered-code pin and no `SYNC` entry. Rerun A01-A09 and X01-X15 when the activity_history design changes. Once the build lands, add a pin and the covered writers (the replace-body procedure, the claim path, mail open and the todo and mail reads).
 
 ## Run
 

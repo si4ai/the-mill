@@ -93,30 +93,6 @@ def _wall_leaf_issued_by_ca(openssl: Path, leaf: Path, ca: Path, env: dict[str, 
     return run.returncode == 0 and "OK" in out
 
 
-def browser_trust_note(trust: list[str]) -> str:
-    """What the human should do with the OS certificate prompt. Never wall.crt."""
-    blob = " ".join(trust)
-    if "system store" in blob and "trusted mill CA" in blob:
-        return (
-            "The mill CA is in the system trust store. Restart the browser. "
-            "Do not import wall.crt."
-        )
-    if "trusted mill CA" in blob:
-        return (
-            "Windows asked to trust the mill CA (mill-wall-ca). Accept that prompt. "
-            "Restart the browser. Do not import wall.crt."
-        )
-    if "already in CurrentUser Root" in blob:
-        return (
-            "This mill CA is already trusted for this user. Restart the browser if it was open. "
-            "Do not import wall.crt."
-        )
-    if "trust mill CA failed" in blob or "trust skipped" in blob:
-        return (
-            "mill join could not trust ca.crt. Accept the mill CA prompt if it appears, "
-            "or import ca.crt into this user. Do not import wall.crt. Restart the browser."
-        )
-    return "mill join trusts ca.crt for this user (never wall.crt). Restart the browser."
 
 
 def _trust_mill_ca_current_user(ca_crt: Path) -> list[str]:
@@ -286,26 +262,3 @@ def _make_wall_cert(ssl_dir: Path, openssl: Path) -> tuple[Path, Path]:
     if os.name == "nt":
         _host()._trust_mill_ca_current_user(ca_crt)
     return crt, key
-
-
-def _firewall_https() -> list[str]:
-    # WSL/Linux: never bare `powershell` (FileNotFoundError). Windows: powershell.exe only.
-    if os.name != "nt":
-        return ["firewall skipped (non-Windows)"]
-    out: list[str] = []
-    for port, name in ((443, "mill wall 443"), (80, "mill wall 80")):
-        run = subprocess.run(
-            [
-                "powershell.exe",
-                "-NoProfile",
-                "-Command",
-                f"New-NetFirewallRule -DisplayName '{name}' -Direction Inbound "
-                f"-Protocol TCP -LocalPort {port} -Action Allow -Profile Private "
-                "-ErrorAction SilentlyContinue | Out-Null",
-            ],
-            capture_output=True,
-            text=True,
-        )
-        if run.returncode == 0:
-            out.append(f"firewall {port} Private")
-    return out

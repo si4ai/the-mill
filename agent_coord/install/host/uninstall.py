@@ -325,29 +325,3 @@ def uninstall(
         "packages": bool(packages),
         "unhelper": str(helper_path) if helper_path else None,
     }
-
-
-def uninstall_office(
-    *,
-    apply: bool = False,
-    dest_wipe: bool = False,
-    packages: bool = False,
-    dest_path: Path | None = None,
-    probe: dict[str, Any] | None = None,
-    nt: bool | None = None,
-    wsl: bool | None = None,
-    run_cmd=None,
-    **probe_kwargs: Any,
-) -> dict[str, Any]:
-    """Alias for uninstall(..., dest=dest_wipe). Dry-run default; mutate nothing unless apply."""
-    return _host().uninstall(
-        apply=apply,
-        dest=dest_wipe,
-        packages=packages,
-        dest_path=dest_path,
-        probe=probe,
-        nt=nt,
-        wsl=wsl,
-        run_cmd=run_cmd,
-        **probe_kwargs,
-    )

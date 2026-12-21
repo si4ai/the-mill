@@ -354,7 +354,7 @@ def save_config(data: dict[str, Any], path: Path | None = None) -> Path:
     )
     lines = [
         "# Written by mill init. AGENT_COORD_* environment variables override this file.",
-        "# Office setup only. This is NOT a session token - clock in with mill here.",
+        "# Office setup only. This is NOT a session token - clock in with mill join.",
         "# trust = high | limited  (who may mint a project, role, or label; reclaim always host)",
         "",
     ]

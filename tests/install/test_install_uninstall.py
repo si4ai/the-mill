@@ -13,7 +13,6 @@ from agent_coord.install import (
     elevate_windows_scm_helper_argv,
     packaged_scripts_dir,
     uninstall,
-    uninstall_office,
     uninstall_plan,
     winget_uninstall_argv,
     windows_scm_unregister_ps1,
@@ -111,10 +110,6 @@ def test_dry_run_mutates_nothing(tmp_path: Path):
     assert out["mutated"] is False
     assert ran == []
     assert marker.is_file()
-    # alias
-    out2 = uninstall_office(apply=False, dest_wipe=True, packages=True, probe=_probe(), nt=True)
-    assert out2["dry_run"] is True
-    assert out2["mutated"] is False
 
 
 def test_dest_wipe_and_packages_flags_only_when_set(tmp_path: Path):

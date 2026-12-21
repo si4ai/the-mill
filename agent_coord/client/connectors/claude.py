@@ -1,4 +1,4 @@
-"""Claude Code: mill here HINT then `claude -p` when claude is on PATH."""
+"""Claude Code: mill HINT then `claude -p` when claude is on PATH."""
 from __future__ import annotations
 
 from typing import Any
