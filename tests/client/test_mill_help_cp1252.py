@@ -35,17 +35,21 @@ def test_mill_help_encodes_as_cp1252():
 def test_main_help_strings_are_cp1252():
     from pathlib import Path
 
-    text = Path(m_path()).read_text(encoding="utf-8")
-    for i, line in enumerate(text.splitlines(), 1):
-        if "help=" not in line and "add_parser(" not in line:
-            continue
-        try:
-            line.encode("cp1252")
-        except UnicodeEncodeError as exc:
-            raise AssertionError(f"agent_coord/__main__.py:{i} not cp1252: {exc}") from exc
+    for path in m_paths():
+        text = Path(path).read_text(encoding="utf-8")
+        for i, line in enumerate(text.splitlines(), 1):
+            if "help=" not in line and "add_parser(" not in line:
+                continue
+            try:
+                line.encode("cp1252")
+            except UnicodeEncodeError as exc:
+                raise AssertionError(f"{Path(path).name}:{i} not cp1252: {exc}") from exc
 
 
-def m_path():
+def m_paths():
+    from pathlib import Path
+
     import agent_coord.__main__ as m
 
-    return m.__file__
+    main = Path(m.__file__)
+    return [main, *sorted((main.parent / "cli").glob("*.py"))]

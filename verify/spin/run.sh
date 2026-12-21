@@ -32,7 +32,7 @@ COVERED="agent_coord/server/wake/ agent_coord/server/push.py agent_coord/server/
 agent_coord/server/records/push.py agent_coord/server/sql/sp_push.sql
 agent_coord/server/sql/sp_hold.sql agent_coord/server/records/hold.py
 agent_coord/server/api/mill/rpc.py agent_coord/client/http.py
-agent_coord/client/ws/ agent_coord/__main__.py agent_coord/server/sql/sp_join.sql agent_coord/server/sql/sp_name.sql agent_coord/server/sql/sp_beta_name.sql"
+agent_coord/client/ws/ agent_coord/__main__.py agent_coord/cli/ agent_coord/server/sql/sp_join.sql agent_coord/server/sql/sp_name.sql agent_coord/server/sql/sp_beta_name.sql"
 ROOT="$(git -C "$HERE" rev-parse --show-toplevel 2>/dev/null || true)"
 if [ -n "$ROOT" ] && git -C "$ROOT" cat-file -e "$SYNC^{commit}" 2>/dev/null; then
   # shellcheck disable=SC2086
