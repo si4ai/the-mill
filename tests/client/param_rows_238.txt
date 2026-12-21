@@ -110,6 +110,7 @@ inbox limit
 inbox group_by
 inbox full
 inbox page
+inbox rooms
 inbox label
 inbox label_any
 inbox office

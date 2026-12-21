@@ -891,6 +891,8 @@ def _build_parser() -> MillArgumentParser:
             "A fetch does not mark handled. Not room catch-up: "
             "mail-thread <latest_id> is the room read. "
             "Catch-up: --all (read mail too). "
+            "The reply's rooms block is one summary line of room counts; "
+            "--rooms prints the full rooms catch-up list. "
             "Reply marks the parent; mill mark <id> marks the rest."
         ),
     )
@@ -924,6 +926,11 @@ def _build_parser() -> MillArgumentParser:
         default=0,
         metavar="N",
         help="short rows, page N (1 = first); the reply's page block names the next",
+    )
+    i.add_argument(
+        "--rooms",
+        action="store_true",
+        help="print the full rooms catch-up list (default: one summary line of room counts)",
     )
     _label_flags(i, read=True)
 

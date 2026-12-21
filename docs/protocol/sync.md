@@ -83,7 +83,7 @@ Failure is the same object. `ok` is false, `result` is null, `error` is the text
 
 On success, the command prints **one** JSON object: the full host reply (`ok`, `mill`, `id`, `result`, `sync`). Empty `sync` is present. Bare arrays are not printed.
 
-`mill inbox` adds `rooms` when any letter in `result` sits on a TREE: one row per room with `tree`, `root_id`, `letters` (count on this page), and `catch_up` (`mill mail-thread <latest_id>`, the newest letter on this page, which reads that branch). Inbox does not mark. `catch_up` is the room read for that branch, not a workaround for a stamp. Whole-room catch-up is `mail-thread <id> --room`. `rooms` is client-side only and is left out under `--raw`.
+`mill inbox` adds `rooms` when any letter in `result` sits on a TREE: one row per room with `tree`, `root_id`, `letters` (count on this page), and `catch_up` (`mill mail-thread <latest_id>`, the newest letter on this page, which reads that branch). Inbox does not mark. `catch_up` is the room read for that branch, not a workaround for a stamp. Whole-room catch-up is `mail-thread <id> --room`. `rooms` is client-side only and is left out under `--raw`. Since card 1612 the default `rooms` is one summary line, e.g. `157 rooms (19 named, 138 unnamed hex threads); 2 on this inbox; list: mill rooms, or `--rooms` for the full list`; `--rooms` (or `--full`) on `mill inbox` prints the per-room rows. The desk room stash on disk is unchanged.
 
 `mill --raw <command>` prints `result` alone when `sync` is empty; `sync` merged onto a result object when both exist; `{"result": [...], "sync": [...]}` when `result` is a list and `sync` is not empty.
 
