@@ -208,7 +208,7 @@ Entry format:
 
 ### 14. Every push take swept the whole queue for expired rows
 - Pattern: 3, 5
-- Where: `agent_coord/server/sql/sp_mail.sql` (mill_push_take, at 6e6acda)
+- Where: `agent_coord/server/sql/sp_mail.sql` (mill_push_take)
 - Rows: every desk's queued rows on each take -> this desk's rows only
 - Before: about 12 ms added to each command. After: the take reads and deletes
   only the caller's rows
