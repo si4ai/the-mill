@@ -157,7 +157,7 @@ Slices, ordered by agent steps saved per week:
   apply. `--ab-only` runs just that.
 - Touches: `agent_coord/install/host/` (`update_pip_cmd`,
   `update_plan`, `run_update`, new `_verify_live` and `_rollback`),
-  `agent_coord/install/migrate.py` (`install_sql`, new `ab_check`),
+  `agent_coord/install/migrate/` (`install_sql`, new `ab_check`),
   `tools/check_sql.py` (reuse as a function), `agent_coord/__main__.py`
   (flags), `docs/dev/BUILD.md` (Release order step 6), `docs/install/HOST.md`
   (Update a running host, Stored procedures), `docs/protocol/cli-install.md`.
