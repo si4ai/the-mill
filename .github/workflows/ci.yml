@@ -230,9 +230,12 @@ jobs:
   # (never --strict here), and this job is not a required check. It sits
   # outside ci/test-select.toml on purpose: path-based selection runs nothing
   # for a file no rule lists, which is exactly the blind spot this scan covers,
-  # so it runs on every trigger whatever paths changed. Git only, standard
+  # so it runs on every pull request whatever paths changed, planned by
+  # ci/gate.toml event_jobs.pull_request. Git only, standard
   # library only: no pack, no install, no network.
   hidden_code_report:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.plan || '[]'), 'hidden_code_report')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
