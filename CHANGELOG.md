@@ -10,24 +10,20 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 ## New changes
 
+0.8.26 (2026-12-21)
+
+- mill-desk skill: planning habit to close or retire finished, superseded, not-a-bug, or stale cards.
+- build(deps): bump semver from 7.8.5 to 7.8.6 in /tools/wall-validators
+- ci: pin repo-context-optimizer 0.3.3 in the rco lock
+- ci: run hidden_code_report on pull_request only
+- tw: mill connected works under tw, and mill status names the paired session (cards 1605 1606)
+- pair: mill pair --env pairs a same-user shell on this box with no hand-passed code (card 1607)
+- bump to 0.8.26rc1
+
+## Last changes
+
 0.8.25 (2026-12-20)
 
 - ci: pin repo-context-optimizer 0.3.1 in the rco lock
 - connect DESK -- CMD pairs with a same-user holder on this box (cards 1519 1595)
 - bump to 0.8.25rc1
-
-## Last changes
-
-0.8.24 (2026-12-18)
-
-- build(deps): bump eslint from 10.16.0 to 10.17.0 in /tools/wall-validators
-- build(deps): bump pyyaml from 6.0.3 to 6.0.4 in /tools/ci-lock
-- build(deps): bump py-serializable from 2.1.0 to 2.2.0 in /tools/ci-lock
-- build(deps): bump platformdirs from 4.13.5 to 4.14.10 in /tools/ci-lock
-- build(deps): bump markdown-it-py from 4.2.0 to 4.3.0 in /tools/ci-lock
-- pair --redeem tells a missing connect socket apart from a bad code, and mill status honors a paired session (card 1595).
-- tw counts pytest exit 5 (no tests collected) as a usage error, not a nonzero exit (card 1597).
-- mill connected shows the tw --card id on live doings and counts tw runs on paired sessions (card 1596).
-- build(deps): bump cryptography from 50.0.2 to 51.0.1 in /tools/ci-lock
-- build(deps): bump html-validate from 11.25.0 to 11.28.0 in /tools/wall-validators
-- version bump to 0.8.24rc1, no changelog change.
