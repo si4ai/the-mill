@@ -134,7 +134,7 @@ Slices, ordered by agent steps saved per week:
 - `mill briefing routine` prints the one-line routine command with the
   absolute path of this `mill`, so a scheduled prompt needs no PATH setup.
 - Touches: `agent_coord/__main__.py` (connect parser and dispatch),
-  `agent_coord/client/ws.py` (wait-for-sync helper), the briefing text,
+  `agent_coord/client/ws/wait_one_hint.py` (wait-for-sync helper), the briefing text,
   `docs/protocol/cli-desk.md`, `docs/protocol/skill.md`,
   `docs/protocol/models/grok-bot/SKILL.md` (routine steps).
 
