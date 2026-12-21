@@ -65,7 +65,7 @@
  *          (53-75) -> rows_done (db.py 719-731), which commits after each read,
  *          so every read starts a fresh snapshot, even under REPEATABLE READ
  *   asgi.py ws_endpoint (669-676): the frame is read in a worker, then sent;
- *          the desk prints it when it arrives (client/ws.py 884-897)
+ *          the desk prints it when it arrives (client/ws/connect_markers.py 267-296)
  *
  * Ghosts: committed (the drop's COMMIT ran), replied (the desk saw the drop
  * reply). A sync is stale_commit when its hold read started after the commit
