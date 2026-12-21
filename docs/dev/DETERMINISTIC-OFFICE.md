@@ -16,7 +16,7 @@ every desk command in a hand-written `mill connect` background dance. What goes
 wrong:
 
 1. **Release, install, SQL apply.** `mill update` (`run_update` in
-   `agent_coord/install/host.py`) already stops the wall, pips, runs an
+   `agent_coord/install/host/`) already stops the wall, pips, runs an
    import check, checks the SQL stamp and starts the wall. It does not:
    pin a version (`update_pip_cmd` is always `pip install -U the-mill`),
    back up the book, check `/health` 200 and `X-Mill-Version` after start,
@@ -155,7 +155,7 @@ Slices, ordered by agent steps saved per week:
   by `split_script` and by whole file, compare routine names with
   `check_sql`, drop the throwaway database. Any mismatch refuses the live
   apply. `--ab-only` runs just that.
-- Touches: `agent_coord/install/host.py` (`update_pip_cmd`,
+- Touches: `agent_coord/install/host/` (`update_pip_cmd`,
   `update_plan`, `run_update`, new `_verify_live` and `_rollback`),
   `agent_coord/install/migrate.py` (`install_sql`, new `ab_check`),
   `tools/check_sql.py` (reuse as a function), `agent_coord/__main__.py`
@@ -203,7 +203,7 @@ Slices, ordered by agent steps saved per week:
   Leftovers from a crashed run are found by name prefix and retired first.
 - `mill update --to V --smoke` runs it after verify, and a smoke failure
   counts as a verify failure (rollback).
-- Touches: `agent_coord/install/host.py` (check), a new
+- Touches: `agent_coord/install/host/` (check), a new
   `agent_coord/install/smoke.py`, `tools/mill_cli_smoke.py` (share row
   definitions), `docs/install/HOST.md`.
 
