@@ -306,9 +306,8 @@ Setting a fixed switch to 0 is the pre-fix mutant, not an option on the pin.
 
 ## Card 1125: activity_history (MVP design for 0.8.14)
 
-Design model only: nothing is built. The design, findings and the mapping from
-the first draft's check ids are in `docs/dev/card-1125-activity-history.md`. The
-model describes the MVP agreed in room `card-1125-mvp` and on cards 1125 and
+The MVP shipped as `mill replace-body` with `activity_history`. This model is
+kept as the design check. It describes the MVP agreed in room `card-1125-mvp` and on cards 1125 and
 1133, not current mail or todo writers. There is no `SYNC` pin until the build
 lands. Check ids are A01-A09 and X01-X15; A* avoids colliding with `holds.pml`
 (H01-H13).

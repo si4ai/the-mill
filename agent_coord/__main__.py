@@ -425,28 +425,6 @@ def _label_ord_arg(raw: str) -> int:
     return got
 
 
-def _add_target_arg(raw: str) -> tuple[str, int]:
-    """argparse type for add/remove TARGET: type:id, never a bare id (#265).
-
-    Ids repeat across activity kinds, so the kind is always named.
-    """
-    import argparse
-
-    from agent_coord.const import ACTIVITY_TYPES
-
-    text = str(raw or "").strip()
-    kind, sep, num = text.partition(":")
-    kind = kind.strip().lower()
-    num = num.strip()
-    if not sep or kind not in ACTIVITY_TYPES or not num.isdigit() or int(num) <= 0:
-        raise argparse.ArgumentTypeError(
-            "TARGET is type:id (for example todo:256 or mail:1866), type one of "
-            + "|".join(ACTIVITY_TYPES)
-        )
-    return kind, int(num)
-
-
-
 def seatless_connect_line(who: str) -> str:
     """The one refusal for mill connect NAME with no seat on this computer (#281)."""
     return (
@@ -868,20 +846,6 @@ def _build_parser() -> MillArgumentParser:
     )
     tr.add_argument("--json", action="store_true", dest="as_json", help="print the JSON result")
 
-    ch = sub.add_parser(
-        "clear-human",
-        help=argparse.SUPPRESS,
-    )
-    ch.add_argument("project")
-    ch.add_argument("ids", help="comma-separated mail ids")
-    ch.add_argument("--human", default="", help="human badge name")
-    ch.add_argument("--token", default="", help="human badge token")
-    ch.add_argument(
-        "--by-agent",
-        action="store_true",
-        default=False,
-        help="agent clear only if policy allows (explicit)",
-    )
 
     i = sub.add_parser(
         "inbox",
@@ -1018,13 +982,6 @@ def _build_parser() -> MillArgumentParser:
         help="write ~/.mill/mill-score-register.ps1 (elevated sc create mill-score)",
     )
 
-    kimp = sub.add_parser(
-        "kpi-import",
-        help=argparse.SUPPRESS,
-        description="DEPRECATED. Prefer mill score.",
-    )
-    kimp.add_argument("project")
-    kimp.add_argument("--root", default=".")
 
     wall = sub.add_parser(
         "wall",
@@ -1127,22 +1084,6 @@ def _build_parser() -> MillArgumentParser:
         help="agent path: MILL_AGENT=1; Hidden UAC helper auto-exit",
     )
 
-    dr = sub.add_parser(
-        "drain",
-        help=argparse.SUPPRESS,
-    )
-    dr.add_argument("project")
-    dr.add_argument(
-        "--eta",
-        "--eta-at",
-        dest="eta_at",
-        required=True,
-        help="ISO eta_at (host-local or Z)",
-    )
-    dr.add_argument("--reason", default="", help="optional short reason")
-    dr.add_argument("--down-for", dest="down_for_s", type=int, default=None, help="optional seconds")
-    dr.add_argument("--drain-id", default="", help="optional drain id")
-    dr.add_argument("--dst", default="*", help="MAIL dst (default *)")
 
     # Card 834: connect refuses a held seat by default (busy, exit 0); --take takes it.
     # -r/--refuse (#332) is kept; it is now the default.

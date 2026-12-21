@@ -479,28 +479,6 @@ def trail_details(cn, nodes: list[tuple[str, int]]) -> dict[tuple[str, int], dic
     return out
 
 
-def mail_tos_names(cn, mail_ids: list[int]) -> dict[int, set[str]]:
-    """mail id -> dest desk names (for trail read access)."""
-    ids = sorted({int(i) for i in mail_ids if int(i or 0) > 0})
-    if not ids:
-        return {}
-    marks = ",".join(["%s"] * len(ids))
-    cur = cn.cursor()
-    try:
-        cur.execute(
-            "SELECT mt.id, n.name FROM mail_to mt JOIN name n ON n.id = mt.desk_id"
-            " WHERE mt.type = 'mail' AND mt.id IN (" + marks + ")",
-            ids,
-        )
-        rows = cur.fetchall()
-    finally:
-        cur.close()
-    out: dict[int, set[str]] = {}
-    for mid, nm in rows:
-        out.setdefault(int(mid), set()).add(str(nm or ""))
-    return out
-
-
 def is_hidden_tree(name: str) -> bool:
     """10-hex plan minted by mill_tree_add (not a room name)."""
     return bool(_HIDDEN_TREE.match(str(name or "")))

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from agent_coord.const import CONST_ADMIN, CONST_OFFICE, CONST_ROSTER
 from agent_coord.helpers.errors import CoordError
-from agent_coord.server.records import member as rec_member
 
 
 # Set by the wall from the socket peer. A client body cannot set this.
@@ -119,10 +118,6 @@ def is_admin_roster(cn, name) -> bool:
         return got is not None and int(got) == ADMIN_ROSTER_ID
     except (TypeError, ValueError):
         return False
-
-
-def role_admin_any(cn) -> bool:
-    return any(True for _ in rec_member.select(cn, CONST_ADMIN, "", CONST_ROSTER))
 
 
 def is_role_admin(cn, desk: str) -> bool:

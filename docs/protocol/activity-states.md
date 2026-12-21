@@ -212,7 +212,7 @@ stateDiagram-v2
 |---|---|---|---|---|
 | idle (born, no start yet) | implicit (row with no transition) | row | `mill_doing_task` (`sp_doing.sql:44`) -> active | not shown |
 | active | implicit (log only) | log `tw_start`, `tw_resume`, `tw_call` | tw start/resume (`doing.py:388-393`) | live doing text (`doing/doing-paint.js:114`) |
-| waiting | implicit (log only) | log `tw_wait` | tw stall (quiet output, `agent_coord/client/tw/notice.py:43`) | the waiting state (`rd/rd-model.js:192`) |
+| waiting | implicit (log only) | log `tw_wait` | tw stall (quiet output) | the waiting state (`rd/rd-model.js:192`) |
 | finished, failed | implicit (log only) | log `tw_finished`, `tw_failed` | tw exit/crash; also connect reconcile (`doing.py:180-213`) | history; the run is no longer live (`doing-paint.js:135`) |
 | stale | implicit (log only) | log `tw_stale` | the desk has been offline `STALE_AFTER_S` = 24 h (`doing.py:72`); swept at the cap or by the tick (`doing.py:116-174`) | stale flag (`doing-paint.js:115`) |
 | cleared | implicit (log only) | log `any->cleared clear` (`sp_doing.sql:79-100`) | desk reset, retire, or `mill_join_delete` (`sp_join.sql:127`, cause `clockout`) | gone |

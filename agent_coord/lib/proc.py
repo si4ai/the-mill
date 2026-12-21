@@ -8,12 +8,6 @@ import sys
 import zlib
 
 
-def this_process() -> tuple[int, int]:
-    pid = os.getpid()
-    tok = proc_token(pid)
-    return pid, int(tok or 0)
-
-
 def proc_token(pid: int) -> int | None:
     """Process start token if `pid` is alive; None if dead or unknown."""
     if pid is None or int(pid) <= 0:

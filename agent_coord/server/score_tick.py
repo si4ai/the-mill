@@ -591,34 +591,6 @@ def measure(*, dest: Path | None = None, window_s: int = WINDOW_S, now: datetime
     }
 
 
-def ensure_desk_scores(desk: str) -> dict[str, Any]:
-    """Mint mill-host KPI rows for this desk at mill connect. Empty Last, target 0."""
-    from agent_coord.server.records import connect
-    from agent_coord.server.records import score as rec_score
-
-    who = _desk_stored(desk)
-    notes = {
-        KPI_TICKS: "this desk extra mill heartbeat while sitting; target 0",
-        KPI_IDLE: "this desk idle mill JSON in window; target 0",
-        KPI_DROP: "this desk sit FIFO drop=1 in window; target 0",
-    }
-    cn = connect()
-    out: dict[str, Any] = {"ok": True, "desk": who, "rows": []}
-    try:
-        for kpi in DESK_KPIS:
-            rows = rec_score.upsert(cn, office_name(cn), who, kpi, "", TARGET, notes[kpi])
-            out["rows"].append({"kpi": kpi, "sql": rows})
-    except Exception as e:
-        out["ok"] = False
-        out["error"] = str(e)[:240]
-    finally:
-        try:
-            cn.close()
-        except Exception:
-            pass
-    return out
-
-
 def measure_book(cn) -> dict[str, int]:
     """COUNT mill-known book KPIs that already have a score row (opt-in)."""
     cur = cn.cursor()

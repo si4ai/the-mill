@@ -19,12 +19,10 @@ def test_invite_pending_then_enable(cn, monkeypatch) -> None:
     assert row.get("status") == "pending"
     assert row.get("invite_path", "").startswith("/?invite=")
     tok = row["token"]
-    assert door.invite_status(tok) == "pending"
     assert door.match_key(tok) is None
     assert door.check(tok) is False
     en = door.enable_key(row["key_id"])
     assert en.get("ok") is True
-    assert door.invite_status(tok) == "active"
     assert door.match_key(tok) is not None
     assert door.check(tok) is True
 

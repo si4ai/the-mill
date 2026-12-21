@@ -228,22 +228,3 @@ def extract_drain_from_records(
     candidates.sort(key=lambda x: x[0])
     newest = candidates[-1][1]
     return drain_public_dict(newest, now)
-
-
-def maintenance_banner_html(maint: Mapping[str, Any] | None) -> str:
-    """Wall banner HTML for intentional drain (not false API-down)."""
-    if not maint:
-        return ""
-    eta = str(maint.get("eta_at") or "")
-    phase = str(maint.get("phase") or "draining")
-    reason = str(maint.get("reason") or "").strip()
-    why = f" {reason}" if reason else ""
-    if phase == "overdue":
-        return (
-            f"<b>maintenance overdue.</b> ETA was {eta}.{why} "
-            "Desks reconnecting (<=120s cadence). Not a surprise API outage."
-        )
-    return (
-        f"<b>maintenance / draining.</b> ETA {eta}.{why} "
-        "Desks sleep until ETA, then reconnect. Not false API-down."
-    )
