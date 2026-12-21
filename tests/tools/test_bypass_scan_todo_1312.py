@@ -125,7 +125,7 @@ def test_allow_line_pins_the_migration_function():
     assert [a["function"] for a in allow] == ["_ensure_todo_claimed_at"]
     py = "def _ensure_todo_claimed_at(cn):\n    cn.execute(\"UPDATE todo SET claimed_at = NOW(6) WHERE status = 'claimed'\")\n"
     renamed = py.replace("_ensure_todo_claimed_at", "_ensure_todo_claimed_at2")
-    path = "agent_coord/install/migrate.py"
+    path = "agent_coord/install/migrate/column_steps.py"
     assert bs.report(bs.scan_py(path, py), allow)["findings"] == []
     rep = bs.report(bs.scan_py(path, renamed), allow)
     assert len(rep["findings"]) == 1 and len(rep["stale_allow"]) == len([a for a in allow])

@@ -16,7 +16,7 @@ from agent_coord.server.api.mill.rpc import _require_live_project as _REAL_LIVE 
 # name_type.sql is the hand-run pre-0.5 script to the 0.6 shape; 0.7.0 ensure() migrates after it.
 ALLOWED = {
     "agent_coord/server/sql/migrate_070_roster.sql",
-    "agent_coord/install/migrate.py",
+    "agent_coord/install/migrate/roster_doing_upgrades.py",
     "agent_coord/server/sql/name_type.sql",
 }
 
@@ -28,7 +28,7 @@ def test_grep_gate_no_old_tag_word():
 
 
 def test_migrate_py_names_old_word_only_in_the_split_string():
-    src = (ROOT / "agent_coord/install/migrate.py").read_text(encoding="utf-8")
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "agent_coord/install/migrate").glob("*.py")))
     lines = [ln for ln in src.splitlines() if OLD in ln.lower()]
     assert len(lines) <= 2, lines
 

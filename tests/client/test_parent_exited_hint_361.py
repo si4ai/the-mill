@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import inspect
 import json
+from pathlib import Path
 
 import pytest
 
@@ -45,10 +46,14 @@ def test_both_connect_loops_print_the_notice():
     from agent_coord.client.seat import session as seat_session
 
     assert "parent_exited_notice(desk)" in inspect.getsource(seat_session)
-    assert "parent_exited_notice(who, url=sit_url)" in inspect.getsource(ws)
+    # client/ws is a package since the ws.py split: read every module in it.
+    ws_src = "".join(
+        f.read_text(encoding="utf-8") for f in sorted(Path(ws.__file__).parent.glob("*.py"))
+    )
+    assert "parent_exited_notice(who, url=sit_url)" in ws_src
     assert '"reason": "parent exited"' not in inspect.getsource(seat_session)
     assert '"reason": "parent exited"' not in inspect.getsource(http)
-    assert '"reason": "parent exited"' not in inspect.getsource(ws)
+    assert '"reason": "parent exited"' not in ws_src
 
 
 def test_bridge_hint_posix_names_wrappers_and_one_call():

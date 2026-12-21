@@ -117,7 +117,7 @@ Entry format:
 - Pattern: 1
 - Where: `agent_coord/server/records/hold.py:31-80`,
   `agent_coord/server/api/mill/rpc.py:1726-1750`,
-  `agent_coord/server/records/floor.py:1794-1810`
+  `agent_coord/server/records/floor/` (formerly records/floor.py:1794-1810)
 - Rows: 18 -> 0 to 2 (one desk, one resource, or held rows only)
 - Before: 0.32 ms plus label subqueries. After: 0.03 to 0.05 ms
 - Fix: `WHERE h.desk_id = ?`, `WHERE h.resource_id = ?`, `WHERE h.desk_id IS NOT NULL`
@@ -128,7 +128,7 @@ Entry format:
 ### 6. Whole name catalog loaded to check one roster
 - Pattern: 1, 2
 - Where: `agent_coord/server/api/mill/rpc.py:35-57, 443-453`;
-  `agent_coord/server/records/floor.py:732, 1066-1073, 1546-1547, 1660, 1945`
+  `agent_coord/server/records/floor/` (formerly records/floor.py:732, 1066-1073, 1546-1547, 1660, 1945)
 - Rows: 326 -> 1 boolean
 - Before: 0.19 ms plus about 4 ms client. After: 0.028 ms
 - Fix: `SELECT 1 FROM name WHERE type='roster' AND name=? AND deleted IS NULL`;
@@ -142,7 +142,7 @@ Entry format:
 - Pattern: 1
 - Where: `agent_coord/server/push.py:314-337`,
   `agent_coord/server/sql/sp_activity.sql:118-137`;
-  same shape in `agent_coord/server/records/floor.py:1722-1791`
+  same shape in `agent_coord/server/records/floor/` (formerly records/floor.py:1722-1791)
 - Rows: 40 (table scan and filesort of 2,388) -> 0 or 1
 - Before: 1.18 ms. After: 0.07 ms (primary key lookup)
 - Fix: `SELECT ... FROM activity WHERE type=? AND id=?`. An index on
@@ -208,7 +208,7 @@ Entry format:
 
 ### 14. Every push take swept the whole queue for expired rows
 - Pattern: 3, 5
-- Where: `agent_coord/server/sql/sp_mail.sql` (mill_push_take)
+- Where: `agent_coord/server/sql/sp_mail.sql` (mill_push_take, at 6e6acda)
 - Rows: every desk's queued rows on each take -> this desk's rows only
 - Before: about 12 ms added to each command. After: the take reads and deletes
   only the caller's rows

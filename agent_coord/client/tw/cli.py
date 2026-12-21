@@ -15,6 +15,7 @@ _HELP = """\
 usage: tw CMD ARGS
        tw --card N --pr N CMD ARGS
        tw --card N -- CMD ARGS
+       tw --full CMD ARGS
        tw
        tw --help
        tw -h
@@ -27,11 +28,17 @@ usage: tw CMD ARGS
 run CMD while this process shares a parent with a sitting connect.
 one stderr line at start is the watch id, this pid, and the log path.
 the command output passes through and is copied to the log.
+when stdout and stderr together pass 16384 bytes, the caller sees the first
+8192 bytes, one marker line with the total bytes, lines and the log path, and
+the last 8192 bytes; the log keeps all of it. --full prints all of it.
+when the same command failed before on this desk, or printed the same output
+over 16384 bytes, one repeat line follows the record.
 tw exits with the command exit code.
 with no arguments, print this help.
 --list and -l list this desk's running runs.
 --list-json prints that list as one JSON object per run.
 --card N and --pr N are leading flags. N is a positive integer.
+--full is a leading flag too: print the whole command output, no 16384-byte cap.
 -- after them ends tw's flags; everything after it is the command.
 a flag is tw's own only when it is the whole command.
 """
@@ -45,37 +52,42 @@ def _positive(text: str) -> int | None:
     return bounded_int(int(text), positive=True)
 
 
-def _peel_links(args: list[str]) -> tuple[str, int | None, int | None, list[str]]:
+def _peel_links(args: list[str]) -> tuple[str, int | None, int | None, list[str], bool]:
     """Leading --card and --pr. 'bad' when a flag is present and not a positive integer."""
     card = None
     pr = None
     saw_card = False
     saw_pr = False
+    full = False
     index = 0
     while index < len(args):
         flag = args[index]
         if flag == "--card" and not saw_card:
             saw_card = True
             if index + 1 >= len(args):
-                return "bad", None, None, []
+                return "bad", None, None, [], False
             card = _positive(args[index + 1])
             if card is None:
-                return "bad", None, None, []
+                return "bad", None, None, [], False
             index += 2
             continue
         if flag == "--pr" and not saw_pr:
             saw_pr = True
             if index + 1 >= len(args):
-                return "bad", None, None, []
+                return "bad", None, None, [], False
             pr = _positive(args[index + 1])
             if pr is None:
-                return "bad", None, None, []
+                return "bad", None, None, [], False
             index += 2
+            continue
+        if flag == "--full" and not full:
+            full = True
+            index += 1
             continue
         break
     if index < len(args) and args[index] == "--":
         index += 1  # card 1531: one -- ends tw's own flags; what follows is the command
-    return "ok", card, pr, args[index:]
+    return "ok", card, pr, args[index:], full
 
 
 def _sitting() -> str:
@@ -130,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
             _recipe()
             return 1
         return _print_running(who, as_json=args == ["--list-json"])
-    status, card, pr, command = _peel_links(args)
+    status, card, pr, command, full = _peel_links(args)
     if status == "bad":
         print("tw: --card and --pr take a positive integer", file=sys.stderr)
         return 2
@@ -176,6 +188,7 @@ def main(argv: list[str] | None = None) -> int:
                 card=card,
                 pr=pr,
                 stdin_stream=sys.stdin.buffer,
+                full=full,
             )
         from agent_coord.client.ws import wait_for_sitting_desk
 
@@ -184,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
         _recipe()
         return 1
     return run_argv(
-        who, args, arm_forward=True, card=card, pr=pr, stdin_stream=sys.stdin.buffer
+        who, args, arm_forward=True, card=card, pr=pr, stdin_stream=sys.stdin.buffer, full=full
     )
 
 

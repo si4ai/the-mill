@@ -711,8 +711,8 @@ def _build_parser() -> MillArgumentParser:
 
     rp = sub.add_parser(
         "reply",
-        help="nest under mail_id; default reply-all (sender U mail_tos); "
-        "--body-file; --to-desk replaces",
+        help="nest under mail_id; default reply-all (sender U mail_tos), but in a planned room "
+        "(done when:) a member's reply goes to the opener only; --body-file; --to-desk replaces",
     )
     rp.add_argument("mail_id", type=int, help="parent mail id")
     rp.add_argument(

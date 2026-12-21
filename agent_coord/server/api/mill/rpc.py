@@ -2060,6 +2060,19 @@ def _h_reply(c: Book, body: dict[str, Any], project: str, owner: str | None) -> 
     # --to-desk names every dest; in reply-all only the parent's sender is named.
     named: set[str] = set()
     raw_tos = body.get("mail_tos")
+    # Card 1224: a planned room (its first letter has a `done when:` line) is a hub.
+    # With no --to-desk, a member's reply goes to the opener only (named, rings the
+    # opener); the other members get no copy. The opener's plain reply keeps the
+    # reply-all list, which reaches the other members as copies (no ring). Rooms
+    # without `done when:` and hidden threads keep reply-all.
+    from agent_coord.server import room_turn
+
+    if not (isinstance(raw_tos, list) and raw_tos):
+        hub = room_turn.room_root(c._cn, mail_id)
+        if hub is not None and room_turn.is_planned_text(hub.get("body") or ""):
+            hub_opener = _stored(hub.get("sender") or "")
+            if hub_opener and hub_opener != self_bare:
+                raw_tos = [hub_opener]
     if isinstance(raw_tos, list) and raw_tos:
         # --to-desk replaces the full dest list
         for item in raw_tos:
@@ -4484,7 +4497,7 @@ def _tw_exit_errors(c: Book, desk: str, watch_id: str) -> dict | None:
         return None
 
 
-# Card 1321: the lease token shape a tw start may store (wake.py makes 12 hex).
+# Card 1321: the lease token shape a tw start may store (wake/lease_gate.py makes 12 hex).
 _TW_LEASE_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
