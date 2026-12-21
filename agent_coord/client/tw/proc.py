@@ -584,6 +584,28 @@ def _pump(
                     pass
 
 
+def _drain_pumps(pumps: list[Any], lock: Any, counters: dict[str, int], idle: float = 2.0) -> None:
+    """Wait until every pump has read its pipe to the end before the cap finishes or the log closes.
+
+    A fixed join gave up after a few seconds, and on a slow or loaded host a pump still
+    copying output one byte at a time lost the rest: held bytes were never printed and the
+    log was closed under the pump. Keep waiting while the byte counters move, and stop only
+    when no pump has moved a byte for idle seconds (a grandchild still holds the pipe open).
+    """
+    last: tuple[int, ...] | None = None
+    since = time.monotonic()
+    while any(pump.is_alive() for pump in pumps):
+        for pump in pumps:
+            pump.join(0.05)
+        with lock:
+            now = tuple(int(counters.get(key, 0)) for key in ("stdout", "stderr", "stdin"))
+        if now != last:
+            last = now
+            since = time.monotonic()
+        elif time.monotonic() - since >= idle:
+            return
+
+
 def _argv_bytes(argv: list[str]) -> int:
     """Byte length of the arguments handed to the child. Separators are not counted."""
     total = 0
@@ -880,6 +902,7 @@ def run_argv(
     cap = None
     lock = threading.Lock()
     pumps: list[threading.Thread] = []
+    counters: dict[str, int] = {}
     procs: list[Any] = []
     finished: dict[str, Any] | None = None
     started = False
@@ -1083,8 +1106,7 @@ def run_argv(
                 proc.wait(timeout=2)
             except subprocess.TimeoutExpired:
                 _end_all(procs)
-        for pump in pumps:
-            pump.join(2)
+        _drain_pumps(pumps, lock, counters)
         with lock:
             cap.finish({"stdout": sys.stdout, "stderr": sys.stderr}, str(target))
         with lock:
@@ -1168,8 +1190,7 @@ def run_argv(
         if gate is not None:
             gate.begin_exit()
         _end_all(procs)
-        for pump in pumps:
-            pump.join(1)
+        _drain_pumps(pumps, lock, counters, idle=1.0)
         if restore is not None:
             restore()
         _close_job(job)
