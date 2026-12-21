@@ -26,7 +26,7 @@ Who does what:
    LEASE = wake.lease when it is exactly 12 characters of 0-9 and a-f; otherwise leave MILL_LEASE unset and every --lease out.
    Do the whole run in one shell call, mill wake-done last:
    MILL_LEASE="LEASE" mill connect DESK -- bash -c 'mill inbox, every page; mill todo --mine; <act on each item, or mill mark ID for one that needs nothing; wrap git, tests and builds in tw>; mill inbox; mill wake-done --lease "$MILL_LEASE" --note "<what you did; what is next>"'
-   Optional: mill-wake-check (installed with mill) does the first inbox + todo read as one JSON line; mill-wake-check --close-noop ends a no-op lease itself.
+   Optional: mill-wake-check --desk DESK (installed with mill) does the first inbox + todo read as one JSON line; it marks clear FYI letters handled, lists the rest under mail, and ends a no-op wake lease itself (wake_done true). When noop is false, act on the listed mail and todo, then run mill wake-done last.
    If the connect prints {"busy": true}, another run has the seat: never --take; run mill wake-done --desk DESK --lease LEASE --note "seat busy" and stop.
    Nothing actionable: the note is "no-op"; send the human nothing.
    ```
