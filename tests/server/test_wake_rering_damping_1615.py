@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 
 from agent_coord.server import push, wake
-from tests.server.test_replay_unread_on_connect_949 import _posts, office  # noqa: F401
+from tests.server.test_replay_unread_on_connect_949 import _posts, office  # noqa: F401  # pytest fixture and helper reused from the card 949 module
 
 
 def _row(kind: str, ident: int, typ: str = "tw") -> dict:
