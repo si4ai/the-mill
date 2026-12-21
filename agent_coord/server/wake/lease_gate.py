@@ -92,8 +92,38 @@ _LEASE_MAIL: dict[str, set[int]] = {}
 _DONE_MAIL: dict[str, set[int]] = {}
 # Same-letter re-rings: four retries at 1, 2, 4, 8 minutes, then a health signal.
 # Like the lease and transport retry state, this is wall-process memory.
-_RERINGS: dict[tuple[str, int], dict[str, Any]] = {}
+_RERINGS: dict[tuple[str, Any], dict[str, Any]] = {}  # card 1615: key is (desk, letter id) or (desk, item key)
 RERING_DELAYS = (60.0, 120.0, 240.0, 480.0)
+# Card 1615: repeat rings of the same unchanged non-mail item (a hint or receipt
+# row rung again on leave / unsent, or by a trailing POST) back off 5, 15, 60
+# minutes, then once per 60 minutes. Mail keeps RERING_DELAYS (card 949).
+# AGENT_COORD_WAKE_ITEM_RERING_S="300,900,3600" overrides; a bad value is the default.
+ITEM_RERING_DELAYS = (300.0, 900.0, 3600.0)
+
+
+def item_rering_delays() -> tuple[float, ...]:
+    """Card 1615: the non-mail re-ring backoff steps, the last one repeated."""
+    raw = os.environ.get("AGENT_COORD_WAKE_ITEM_RERING_S") or ""
+    try:
+        got = tuple(float(x) for x in raw.split(",") if x.strip())
+    except ValueError:
+        got = ()
+    if got and all(x > 0 for x in got):
+        return got
+    return _wake().ITEM_RERING_DELAYS
+
+
+def _rering_key(desk: str, frame: dict[str, Any], hint_id: int | None, mid: int):
+    """Card 1615: the per-item re-ring key. Mail: (desk, letter id), as card 949.
+    Other items: (desk, "item:" + idem or kind:type:id), never an int."""
+    if mid:
+        return (desk, mid)
+    ident = hint_id if hint_id is not None else frame.get("id")
+    if not str(frame.get("idem") or "").strip() and not ident:
+        return None  # no item identity: never damped
+    if frame.get("watch_id") and frame.get("kind") in _wake().TW_ALERTS:
+        return None  # card 1141: tw stall / match are mid-run alerts, never damped
+    return (desk, "item:" + _wake()._item_key(frame, hint_id))
 # Card 1140: desk -> the renewed end of its lease (monotonic), when a command
 # carrying the live token pushed it past lease start + lease_s().
 _UNTIL: dict[str, float] = {}

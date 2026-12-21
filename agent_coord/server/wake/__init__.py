@@ -109,6 +109,9 @@ _LEASE_MAIL = _part._LEASE_MAIL
 _DONE_MAIL = _part._DONE_MAIL
 _RERINGS = _part._RERINGS
 RERING_DELAYS = _part.RERING_DELAYS
+ITEM_RERING_DELAYS = _part.ITEM_RERING_DELAYS
+item_rering_delays = _part.item_rering_delays
+_rering_key = _part._rering_key
 _UNTIL = _part._UNTIL
 _LAPSED = _part._LAPSED
 _ENDED = _part._ENDED
@@ -246,9 +249,19 @@ def post_desk(
         # lookup. Checked and recorded in one lock hold (F144a, card 887).
         _wake_log(desk, frame, hint_id, "coalesced reason=lease")
         return "coalesced"
-    if mid and (trailing or ring or frame.get("outcome") == "missed"):
+    # Card 1615: every item has a re-ring key; a non-mail item is damped once it
+    # was rung before (a leave / trailing ring carries no other repeat marker).
+    rkey = _rering_key(desk, frame, hint_id, mid)
+    repeat = bool(trailing or ring or frame.get("outcome") == "missed")
+    if rkey is None:
+        repeat = False
+    elif not mid:
+        with _GATE_LOCK:
+            repeat = repeat or rkey in _RERINGS
+    if repeat:
         wait = _rering_wait(desk, mid, frame, hint_id=hint_id, reason=reason, room=room,
-                            trailing=trailing, ring=ring, pending_count=pending_count)
+                            trailing=trailing, ring=ring, pending_count=pending_count,
+                            rkey=rkey)
         if wait:
             return wait
     try:
@@ -276,10 +289,18 @@ def post_desk(
     with _GATE_LOCK:
         if mid:
             _LEASE_MAIL.setdefault(desk, set()).add(mid)
-            old = _RERINGS.get((desk, mid))
+            old = _RERINGS.get(rkey)
             n = old["n"] + 1 if old else 0
-            _RERINGS[(desk, mid)] = {
-                "n": n, "next": time.monotonic() + RERING_DELAYS[min(n, len(RERING_DELAYS) - 1)],
+            delays = RERING_DELAYS
+            _RERINGS[rkey] = {
+                "n": n, "next": time.monotonic() + delays[min(n, len(delays) - 1)],
+            }
+        elif rkey is not None:
+            old = _RERINGS.get(rkey)
+            n = old["n"] + 1 if old else 0
+            delays = item_rering_delays()
+            _RERINGS[rkey] = {
+                "n": n, "next": time.monotonic() + delays[min(n, len(delays) - 1)],
             }
     from agent_coord.server.records import push as rec_push
 
