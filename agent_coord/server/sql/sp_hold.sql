@@ -10,6 +10,7 @@ DROP FUNCTION IF EXISTS MILL_HOLD_KH;
 DROP PROCEDURE IF EXISTS mill_hold_select;
 DROP PROCEDURE IF EXISTS mill_hold_release_desk;
 DROP PROCEDURE IF EXISTS mill_hold_release_other;
+DROP PROCEDURE IF EXISTS mill_hold_refuse_other;
 DROP PROCEDURE IF EXISTS mill_hold_free_transition;
 
 DELIMITER //
@@ -278,8 +279,9 @@ END //
 
 
 -- Card 931 / F223: release one hold owned by another desk. Auth (Admin, or high-trust stale)
--- is checked in Python before this call. The caller writes the hold_force transition (meta.by = p_by;
--- card 1207: no doing row); the holder's seat token is untouched. p_expect is the holder Python approved against; release
+-- is checked in Python before this call. This procedure writes the transition row in its own transaction
+-- (card 1271; card 1207: no doing row): hold_force with meta.by = p_by on a release, hold_refuse when the hold
+-- was already free or changed hands. The holder's seat token is untouched. p_expect is the holder Python approved against; release
 -- only when the row's desk_id still matches (check-then-act race guard). The age gate runs in
 -- Python (hold_stale_days config).
 CREATE PROCEDURE mill_hold_release_other(
@@ -335,17 +337,52 @@ BEGIN
     SET v_gone = ROW_COUNT();
     IF v_gone = 1 THEN
       CALL mill_activity_put('hold', p_id, v_ts, v_by, NULL, 'drop', NULL);
+      CALL mill_transition_put('hold', p_id, 'held', 'free', 'hold_force', v_expect,
+        'holder', CONCAT('hold:', p_id, ':', v_expect), JSON_OBJECT('by', v_by));
       SET v_roster = (SELECT roster_id FROM activity WHERE type = 'hold' AND id = p_id);
       SET v_reason = '';
     ELSE
       SET v_reason = 'kept';
     END IF;
   END IF;
+  IF v_gone = 0 THEN
+    CALL mill_transition_put('hold', p_id, 'any', 'refused', 'hold_refuse', v_by,
+      'waiter', CONCAT('hold:', p_id, ':', v_by),
+      JSON_OBJECT('op', 'drop', 'asker', v_by, 'holder', v_holder));
+  END IF;
   IF @mill_req_tx IS NULL THEN COMMIT; END IF;
   SELECT p_id AS id,
          IF(v_gone = 1, 'released', IF(v_reason = '' OR v_reason = 'kept', 'kept', v_reason)) AS op,
          IF(v_gone = 1, 1, 0) AS ok,
          v_holder AS was_holder, v_reason AS reason;
+END //
+
+-- Card 1271: a keyless drop that Python refused (the override needs Admin, or a stale holder) leaves its
+-- hold_refuse row here, in its own transaction. A failed write raises to the caller: the refusal is never
+-- answered without its row (SPIN K30 / K31).
+CREATE PROCEDURE mill_hold_refuse_other(
+  IN p_id BIGINT UNSIGNED,
+  IN p_by VARCHAR(64)
+)
+BEGIN
+  DECLARE v_by BIGINT UNSIGNED;
+  DECLARE v_holder BIGINT UNSIGNED;
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    ROLLBACK;
+    RESIGNAL;
+  END;
+  IF @mill_req_tx IS NULL THEN START TRANSACTION; END IF;
+  SET v_by = MILL_NAME_GET('desk', p_by);
+  IF v_by IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'no such desk (MILL_NAME_GET)';
+  END IF;
+  SELECT desk_id INTO v_holder FROM hold WHERE id = p_id FOR UPDATE;
+  CALL mill_transition_put('hold', p_id, 'any', 'refused', 'hold_refuse', v_by,
+    'waiter', CONCAT('hold:', p_id, ':', v_by),
+    JSON_OBJECT('op', 'drop', 'asker', v_by, 'holder', v_holder));
+  IF @mill_req_tx IS NULL THEN COMMIT; END IF;
+  SELECT p_id AS id, 1 AS ok;
 END //
 
 CREATE PROCEDURE mill_hold_select(IN p_project VARCHAR(64))

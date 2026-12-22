@@ -152,8 +152,8 @@ def emit_refuse(
 ) -> None:
     """H7 any->refused / hold_refuse (waiter blocked).
 
-    Card 1267: takes and key drops are logged by sp_hold.sql in their own transaction.
-    op="drop" is the keyless override refused in Python; meta then matches the SQL rows.
+    Card 1271: sp_hold.sql writes every hold refusal in its own transaction (takes, key
+    drops, keyless drops). Kept for the card 981 tests; op="drop" gives the meta the SQL rows use.
     """
     hid = int(hold_id)
     did = int(desk_id)

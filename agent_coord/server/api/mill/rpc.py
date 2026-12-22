@@ -3299,39 +3299,8 @@ def _h_drop(c: Book, body: dict[str, Any], project: str, owner: str | None) -> A
     key = resource_name(str(body.get("resource") or ""))
     out = rec_hold.drop(c._cn, _stored(project), _stored(owner or ""), key, body.get("key"))
     if out.get("released"):
-        if out.get("forced"):
-            emit_hold_release(c._cn, out, owner)
         _poke(c, "hold", out.get("id"), "drop", owner=owner)
-    elif out.get("id") and body.get("key") is None:
-        # Key failures are logged atomically by mill_hold_drop. This is the Python
-        # authorization refusal of the keyless override (the hold was not changed).
-        from agent_coord.server import hold_activity as ha
-
-        actor_id = ha.desk_id_for(c._cn, owner)
-        holder_id = ha.desk_id_for(c._cn, out.get("owner"))
-        if actor_id:
-            ha.emit_refuse(c._cn, hold_id=int(out["id"]), desk_id=actor_id,
-                           holder_desk_id=holder_id, op="drop")
     return out
-
-
-def emit_hold_release(cn, out: dict[str, Any], owner: str | None) -> None:
-    """H4 (the holder drops) or H5 (another desk forces; meta.by) after a released drop. Card 1207: the
-    transition row is the hold's only move record (no doing row). Soft-fail, as every emitter."""
-    try:
-        from agent_coord.server import hold_activity as ha
-
-        hid = int(out.get("id") or 0)
-        actor_id = int(ha.desk_id_for(cn, owner) or 0)
-        was = str(out.get("was_owner") or "").strip()
-        holder_id = int(ha.desk_id_for(cn, was) or 0)
-        if hid > 0 and holder_id > 0:
-            if not out.get("forced") and was and owner and was == str(owner).strip():
-                ha.emit_drop(cn, hold_id=hid, desk_id=holder_id)
-            else:
-                ha.emit_force(cn, hold_id=hid, desk_id=holder_id, by_desk_id=actor_id or None)
-    except Exception:
-        pass
 
 
 def _hold_list(c: Book, project: str) -> Any:

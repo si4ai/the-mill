@@ -79,7 +79,7 @@ def _holder(cn, res: str) -> str | None:
 
 
 def _drop_row(cn, hid: int) -> dict | None:
-    """Card 1207: the drop is the hold's newest hold_drop / hold_force transition row (as rpc's _h_drop writes
+    """Card 1207: the drop is the hold's newest hold_drop / hold_force transition row (as the hold procedures write
     it: desk_id the holder; a force names the acting desk in meta.by). doing keeps no move row."""
     rows = rows_done(
         cn,
@@ -99,15 +99,9 @@ def _drop_row(cn, hid: int) -> dict | None:
 
 
 def _drop(cn, desk: str, res: str, key: str | None = None) -> dict:
-    """Drop as rpc's _h_drop does: the records call, then its transition row (card 1207).
-    A key drop writes its row in mill_hold_drop; the override's row is written here."""
-    from agent_coord.server.api.mill.rpc import emit_hold_release
-
-    out = rec_hold.drop(cn, R, desk, res, key)
-    if out.get("released") and out.get("forced"):
-        emit_hold_release(cn, out, desk)
-        cn.commit()
-    return out
+    """Drop as rpc's _h_drop does. mill_hold_drop and mill_hold_release_other write the
+    hold_drop / hold_force row in their own transaction (cards 1207, 1271)."""
+    return rec_hold.drop(cn, R, desk, res, key)
 
 
 def _token(cn, desk: str) -> str | None:
