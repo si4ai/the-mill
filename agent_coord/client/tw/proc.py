@@ -559,22 +559,55 @@ def _mirror(stream: Any, chunk: bytes) -> None:
     stream.flush()
 
 
+_LOG_LINE_MAX = 4096
+
+
+def _hold_log_line(sink: Any, held: dict[str, bytearray], key: str, chunk: bytes) -> None:
+    """Add a byte to its stream's pending log line. Call with the pump lock held.
+
+    The two pipes are read by two threads, so bytes written one at a time would
+    cut one stream's line with the other's. A stream's line reaches the log whole,
+    at its newline, or after _LOG_LINE_MAX bytes of a line with none.
+    """
+    line = held.setdefault(key, bytearray())
+    line += chunk
+    if chunk == b"\n" or len(line) >= _LOG_LINE_MAX:
+        _release_log_line(sink, held, key)
+
+
+def _release_log_line(sink: Any, held: dict[str, bytearray], key: str) -> None:
+    """Write what a stream still holds, an unterminated last line included. Call with the pump lock held."""
+    line = held.pop(key, None)
+    if line and sink is not None:
+        sink.write(bytes(line))
+        sink.flush()
+
+
 def _pump(
-    stream: Any, sink: Any, key: str, lock: Any, counters: dict[str, int], mirror: Any, cap: Any = None
+    stream: Any,
+    sink: Any,
+    key: str,
+    lock: Any,
+    counters: dict[str, int],
+    mirror: Any,
+    cap: Any = None,
+    held: dict[str, bytearray] | None = None,
 ) -> None:
     if stream is None:
         return
+    if held is None:
+        held = {}
     while True:
         # one byte. a 4096 read on a pipe waits until that many bytes or exit.
         chunk = stream.read(1)
         if not chunk:
+            with lock:
+                _release_log_line(sink, held, key)
             return
         with lock:
             counters[key] = counters.get(key, 0) + len(chunk)
             counters[key + "_last"] = chunk
-            if sink is not None:
-                sink.write(chunk)
-                sink.flush()
+            _hold_log_line(sink, held, key, chunk)
             if cap is not None:
                 cap.feed(key, chunk, mirror)
             elif mirror is not None:
@@ -903,6 +936,7 @@ def run_argv(
     lock = threading.Lock()
     pumps: list[threading.Thread] = []
     counters: dict[str, int] = {}
+    held: dict[str, bytearray] = {}
     procs: list[Any] = []
     finished: dict[str, Any] | None = None
     started = False
@@ -1017,14 +1051,14 @@ def run_argv(
         pumps.append(
             threading.Thread(
                 target=_pump,
-                args=(proc.stdout, sink, "stdout", lock, counters, sys.stdout, cap),
+                args=(proc.stdout, sink, "stdout", lock, counters, sys.stdout, cap, held),
                 daemon=True,
             )
         )
         pumps.append(
             threading.Thread(
                 target=_pump,
-                args=(proc.stderr, sink, "stderr", lock, counters, sys.stderr, cap),
+                args=(proc.stderr, sink, "stderr", lock, counters, sys.stderr, cap, held),
                 daemon=True,
             )
         )
@@ -1199,6 +1233,9 @@ def run_argv(
             with lock:
                 cap.finish({"stdout": sys.stdout, "stderr": sys.stderr}, str(target))
         if sink is not None:
+            with lock:
+                for key in list(held):
+                    _release_log_line(sink, held, key)
             sink.close()
         if finished is not None:
             _store_finished(who, watch_id, finished)

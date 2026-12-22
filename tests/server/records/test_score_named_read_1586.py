@@ -68,9 +68,11 @@ def test_each_desk_reads_its_own_end_reason(three_desks, asker) -> None:
     assert out["latest"] == "reason-%d" % i
 
 
-def test_a_desk_with_no_series_reads_the_newest_updated(three_desks) -> None:
+def test_a_desk_with_no_series_is_told_so_and_gets_the_others(three_desks) -> None:
+    # Card 1593: no silent fall back to the newest-updated desk's series.
     out = _read(three_desks, NUMERIC, "someone-else")
-    assert out["owner"] == DESKS[-1]
+    assert "has no series named" in out["note"]
+    assert sorted(o["desk"] for o in out["others"]) == sorted(DESKS)
 
 
 def test_points_stay_limited_per_series(three_desks) -> None:

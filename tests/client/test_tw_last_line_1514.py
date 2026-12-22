@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -92,3 +93,63 @@ def test_tw_shows_the_same_last_line_as_pytest_run_directly(tmp_path, monkeypatc
     assert _last_stdout_line(got) == _last_stdout_line(direct.stdout)
     # addopts -q plus an explicit -q is -qq: pytest leaves out the totals, with or without tw.
     assert ("1 failed, 1 passed" in _last_stdout_line(got)) is has_totals
+
+
+class _Turns:
+    """Hands out reads to two streams in strict turn, so a byte of one lands between bytes of the other."""
+
+    def __init__(self) -> None:
+        self.cond = threading.Condition()
+        self.turn = "out"
+        self.open = {"out", "err"}
+
+    def wait(self, who: str) -> None:
+        with self.cond:
+            other = "err" if who == "out" else "out"
+            self.cond.wait_for(lambda: self.turn == who or other not in self.open, timeout=5)
+            self.turn = other
+            self.cond.notify_all()
+
+    def close(self, who: str) -> None:
+        with self.cond:
+            self.open.discard(who)
+            self.cond.notify_all()
+
+
+class _TurnStream:
+    def __init__(self, turns: _Turns, who: str, data: bytes) -> None:
+        self.turns, self.who, self.data = turns, who, data
+
+    def read(self, n: int) -> bytes:
+        self.turns.wait(self.who)
+        if not self.data:
+            self.turns.close(self.who)
+            return b""
+        head, self.data = self.data[:n], self.data[n:]
+        return head
+
+
+def test_stdout_and_stderr_bytes_never_split_each_others_log_lines(tmp_path) -> None:
+    from agent_coord.client.tw import proc
+
+    turns = _Turns()
+    out = _TurnStream(turns, "out", b"x" * 40 + b"\nlast line, no newline")
+    err = _TurnStream(turns, "err", b"err tail")
+    lock = threading.Lock()
+    counters: dict[str, int] = {}
+    log = tmp_path / "turns.log"
+    with open(log, "wb") as sink:
+        pumps = [
+            threading.Thread(target=proc._pump, args=(out, sink, "stdout", lock, counters, None)),
+            threading.Thread(target=proc._pump, args=(err, sink, "stderr", lock, counters, None)),
+        ]
+        for pump in pumps:
+            pump.start()
+        for pump in pumps:
+            pump.join(10)
+    data = log.read_bytes()
+    assert len(data) == 40 + 1 + len(b"last line, no newline") + len(b"err tail")
+    assert b"x" * 40 + b"\n" in data
+    assert b"err tail" in data
+    assert b"last line, no newline" in data
+

@@ -3463,7 +3463,8 @@ def _h_score(c: Book, body: dict[str, Any], project: str, owner: str | None) -> 
         raise CoordError(f"score: desks only read scores; use {hint}")
     limit = int(body.get("limit") or 10)
     if name:
-        got = ss.shape(rec_score.points(c._cn, roster, name, max(limit, ss.TREND_POINTS)), limit)
+        rows = rec_score.points(c._cn, roster, name, max(limit, ss.TREND_POINTS))
+        got = ss.shape(rows, limit)
         if not got:
             # Card 980: mail activity views are derived from transition rows; no point series required.
             if name in (
@@ -3522,8 +3523,12 @@ def _h_score(c: Book, body: dict[str, Any], project: str, owner: str | None) -> 
                 return ca.score_view_for_name(c._cn, name, desk_id=did)
             raise CoordError(f"score: no score {name} on {project}; see mill help score for its names (mill score {project} lists every series and is long)")
         # One series per desk that records NAME: the caller's own when it has one, else the first.
-        mine = [g for g in got if g.get("owner") == _stored(owner or "")]
+        me = _stored(owner or "")
+        mine = [g for g in got if g.get("owner") == me]
         one = mine[0] if mine else got[0]
+        base = one
+        # Card 1593: a roster-owned series (cards) is nobody's own and not another desk's.
+        own_missing = not mine and not any(g.get("owner") == roster for g in got)
         if name == "cards":
             one = _cards_score_view(c, one, project, owner)
         if name == DOING_ERRORS_SCORE:
@@ -3612,6 +3617,16 @@ def _h_score(c: Book, body: dict[str, Any], project: str, owner: str | None) -> 
                 one.update(ca.score_view_for_name(c._cn, name, desk_id=did))
             except Exception:
                 pass
+        # Card 1593: the asker's own series first, in full; every other desk's one line, no points.
+        others = ss.other_desks(rows, {me, roster})
+        if own_missing and one is base:
+            return {
+                "score": name,
+                "note": f"{owner or 'you'} has no series named {name} on {project}; other desks record it",
+                "others": others,
+            }
+        if others:
+            one = {**one, "others": others}
         return one
     shaped = ss.shape(rec_score.points(c._cn, roster, "", ss.TREND_POINTS), 0)
     out = {"roster": project, "scores": shaped}
