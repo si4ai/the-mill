@@ -6,12 +6,18 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      pip:
+        patterns: ["*"]
   # The hashed CI locks (#634); regenerate with the command in each header.
   - package-ecosystem: pip
     directory: /tools/ci-lock
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      ci-lock:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -24,6 +30,9 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      wall-validators:
+        patterns: ["*"]
   # Service images used in workflows. Dependabot does not yet rewrite
   # services/container lines in Actions YAML (dependabot-core/5819),
   # so this Dockerfile carries the same pin as ci.yml pytest_sql (#763).
@@ -32,3 +41,6 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      docker:
+        patterns: ["*"]

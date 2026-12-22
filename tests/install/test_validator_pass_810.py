@@ -25,7 +25,11 @@ def _mod():
     return mod
 
 
-def _fake(states: dict[str, list[tuple[str, str]]], subjects: list[str]):
+def _fake(
+    states: dict[str, list[tuple[str, str]]],
+    subjects: list[str],
+    bases: dict[int, str] = {},
+):
     seen: list[str] = []
 
     def fetch(path: str):
@@ -34,7 +38,9 @@ def _fake(states: dict[str, list[tuple[str, str]]], subjects: list[str]):
             return {"commits": [{"commit": {"message": s + "\n\nbody (#999)"}} for s in subjects]}
         for n, sha in SHA.items():
             if path == f"/repos/{REPO}/pulls/{n}":
-                return {"number": n, "head": {"sha": sha}}
+                # the shared checker requires a subject PR only when its base is
+                # the queue target; a folded card PR has a release branch base
+                return {"number": n, "head": {"sha": sha}, "base": {"ref": (bases or {}).get(n, "main")}}
             if path == f"/repos/{REPO}/commits/{sha}/statuses?per_page=100&page=1":
                 # newest first, posted by the Validator app (#811)
                 return [{"context": c, "state": st, "creator": {"login": BOT, "type": "Bot"}} for c, st in states.get(sha, [])]
@@ -58,7 +64,7 @@ def test_queue_entry_passes_when_the_queued_pr_has_validator_success() -> None:
     # card 1567: the PR being merged is the pr-N of the queue branch; the other
     # "(#N)" subjects are already merged and are only reported
     fetch, _ = _fake({SHA[150]: [("validator", "success")], SHA[151]: [("other", "failure"), ("validator", "success")]},
-                     ["#1 first (#150)", "#2 second (#151)"])
+                     ["#1 first (#150)", "#2 second (#151)"], bases={150: "release/0.8.28"})
     rc, lines = _run("merge_group", _mg(), fetch)
     assert rc == 0, lines
     assert [ln.split(":")[0] for ln in lines] == ["OK", "REPORT"], lines
@@ -66,10 +72,11 @@ def test_queue_entry_passes_when_the_queued_pr_has_validator_success() -> None:
 
 def test_folded_card_pr_without_a_pass_is_reported_not_failed() -> None:
     # a fold queues the release PR; its card PRs merged earlier with no Validator review
-    fetch, _ = _fake({SHA[151]: [("validator", "success")]}, ["#1 first (#150)", "#2 second (#151)"])
+    fetch, _ = _fake({SHA[151]: [("validator", "success")]}, ["#1 first (#150)", "#2 second (#151)"],
+                     bases={150: "release/0.8.28"})
     rc, lines = _run("merge_group", _mg(), fetch)
     assert rc == 0, lines
-    assert any(ln.startswith("REPORT") and "PR #150" in ln and "missing" in ln for ln in lines), lines
+    assert any(ln.startswith("REPORT") and "PR #150" in ln and "not required" in ln for ln in lines), lines
 
 
 def test_queue_entry_fails_when_one_pr_lacks_a_pass() -> None:
