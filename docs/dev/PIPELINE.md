@@ -72,7 +72,7 @@ queue lands entries as merge commits.
 | `validator_pass / validator_pass` | yes, only when the base is `main` (reports only) | yes, only when the base is `main` (the gate) | no | no | no |
 | `pr_text / event` | yes | no | no | no | no |
 | `pytest_windows` | only when the base is `main` | only when the base is `main` | yes | no | yes on `main` |
-| `pytest_macos` (no-SQL suite) | only when the base is `main` | only when the base is `main` | yes | no | no (judged by `ci_gate`) |
+| `pytest_macos` (no-SQL suite) | no | no | yes, on a fold of `release/*` into `main` only | no | no (judged by `ci_gate`) |
 | `actionlint` | yes | yes | yes | yes | no (judged by `ci_gate`) |
 | `rco` (report) | yes | no | yes | no | no |
 
@@ -285,7 +285,7 @@ out at the workflow pin) with this repo's `ci/gate.toml`. It writes the
 list of jobs that must run for this commit: the path-selected suites, the
 fixed event rules (`pr_text` and `rco` on a pull request, `analyze` on a
 pull request, a queue run and a push, `validator_pass` and
-`pytest_windows` and `pytest_macos` on every merge into `main`, the full suites on a fold of
+`pytest_windows` on every merge into `main`, `pytest_macos` and the full suites on a fold of
 a `release/*` branch into `main`, a `v*` tag or a manual run), and the
 jobs every event runs.
 The final `ci_gate` job has `needs:` on every job and `if: always()`. It

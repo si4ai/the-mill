@@ -8,9 +8,10 @@ always = ["reuse", "build_pack", "check_pack", "mill_cli_smoke",
           "precheck", "pytest_sql", "pytest_no_sql", "actionlint", "role_trailer_report"]
 # path-selected: planned when ci/test_select.py sets the flag
 flagged = ["pytest_no_sql_run", "pytest_sql_run"]
-# every merge into main: the Validator pass, Windows and macOS (no-SQL
-# suite); a fixed rule, so a wrong select flag turns the gate red
-into_main = ["validator_pass", "pytest_windows", "pytest_macos"]
+# every merge into main: the Validator pass and Windows (a required check
+# on main); a fixed rule, so a wrong select flag turns the gate red.
+# macOS (no-SQL suite) runs on a fold only, see [fold].
+into_main = ["validator_pass", "pytest_windows"]
 # hidden_code_report: the diff scan runs once per pull request, not again on
 # merge_group, push to main, a tag, or a manual run
 event_jobs.pull_request = ["pr_text", "rco", "analyze", "hidden_code_report"]
@@ -21,8 +22,8 @@ event_jobs.workflow_dispatch = ["pytest_full_no_sql", "pytest_full_sql"]
 # Windows, before publish
 tag = ["pytest_full_no_sql", "pytest_full_sql", "pytest_windows"]
 
-# the release fold into main runs both full suites
+# the release fold into main runs both full suites and macOS
 [fold]
-jobs = ["pytest_full_no_sql", "pytest_full_sql"]
+jobs = ["pytest_full_no_sql", "pytest_full_sql", "pytest_macos"]
 base = "main"
 head_prefix = "release/"
