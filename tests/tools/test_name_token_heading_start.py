@@ -22,7 +22,7 @@ import check_pack as cp  # noqa: E402
 # Invented or off-vocab tokens, assembled so no literal lower-case
 # form sits in this file and enters the tree vocab.
 NAME = "Qu" + "illonde"
-OFF = "Le" + "git"
+OFF = "Vrel" + "mox"  # not in the bundled english word list at the current si4ai/.github pin
 VOCAB = frozenset({"help", "scope", "finding", "briefing", "scan"})
 
 HEADING_PASS = [
