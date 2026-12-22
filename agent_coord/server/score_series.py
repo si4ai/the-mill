@@ -106,6 +106,24 @@ def _at(v: Any) -> str:
     return s[5:16] if len(s) >= 16 else s
 
 
+def other_desks(rows: list[dict], skip: set[str]) -> list[dict]:
+    """Card 1593: one line per other desk's series of the name: desk, latest, updated; no points.
+
+    rows are the raw point rows of a named read (several per series); the newest-updated series is first.
+    skip names the asker and the roster, whose series are not another desk's.
+    """
+    seen: set[int] = set()
+    lines: list[dict] = []
+    for r in rows:
+        sid = int(r.get("id") or 0)
+        owner = str(r.get("owner") or "")
+        if sid in seen or not owner or owner in skip:
+            continue
+        seen.add(sid)
+        lines.append({"desk": owner, "latest": str(r.get("latest") or ""), "updated": _at(r.get("updated"))})
+    return lines
+
+
 def shape(rows: list[dict], limit: int) -> list[dict]:
     """Group point rows by score id: one dict per score, newest points first."""
     out: list[dict] = []

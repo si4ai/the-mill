@@ -357,7 +357,8 @@ BEGIN
   SELECT v_id AS id, v_ts AS updated, p_kpi AS kpi;
 END //
 
--- 0.7.6 (#302): retire (soft-delete) the score a read of p_kpi returns. Points and
+-- 0.7.6 (#302): retire (soft-delete) the score a read of p_kpi returns: the caller's own series
+-- when it has one (card 1593), else the newest-updated. Points and
 -- the row stay; the score leaves reads and lists. Allowed: Admin (p_admin = 1), the
 -- desk that owns a desk-owned row, or a desk that recorded a point on it.
 CREATE PROCEDURE mill_score_retire(
@@ -392,7 +393,8 @@ BEGIN
     JOIN member m ON m.desk_id = s.desk_id AND m.name_id = v_proj
     JOIN activity a ON a.type = 'score' AND a.id = s.id AND a.deleted IS NULL
    WHERE s.kpi = p_kpi
-   ORDER BY s.updated DESC
+   -- card 1593: the caller's own series first; before, a desk was refused when another desk wrote last.
+   ORDER BY IFNULL(s.desk_id = v_desk, 0) DESC, s.updated DESC
    LIMIT 1 FOR UPDATE;
   IF v_id IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'score: no such score on this roster';
