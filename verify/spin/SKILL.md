@@ -100,8 +100,8 @@ drop frees the other run's hold, no TTL, a soft-fail refusal row). `OWNER=2`
 is the card's release-key design as PR #490 (head 047b9f5, not merged) builds
 it: K15-K17, K20, K21, K27, K28, K31 pass; K18, K19 are reachability goals;
 K22 and K29 are by design; K23 (per-desk stale rule), K25 and K26 (a receiver
-that relies on a letter copy without `mill hold X --key K`) and K30 (a refused
-keyless drop's row is soft-fail) are findings; K24 is the counterfactual #490
+that relies on a letter copy without `mill hold X --key K`) are findings; K30 (a refused
+keyless drop's row soft-failed before card 1271; fixed, K31 is the code) is modelled; K24 is the counterfactual #490
 rules out; M32-M37 are its mutations. `OWNER=1` (K05-K14, M25-M31) is the
 run-token design of letter 6649, kept as the comparison. When #490 lands, add
 its procedures to the `holds.pml` row above, flip the `OWNER` default to 2,

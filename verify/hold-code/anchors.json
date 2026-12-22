@@ -240,6 +240,20 @@
       "marker": "def key_hash(key: str) -> str:\n    return hashlib.sha256(str(key).encode(\"utf-8\")).hexdigest()",
       "property": "only the sha256 of the key reaches the server",
       "lines": "16-17"
+    },
+    {
+      "id": "release-other-force-row",
+      "path": "agent_coord/server/sql/sp_hold.sql",
+      "marker": "      CALL mill_transition_put('hold', p_id, 'held', 'free', 'hold_force', v_expect,",
+      "property": "the override's hold_force row is written in the release transaction (card 1271, SPIN K30)",
+      "lines": "340-341"
+    },
+    {
+      "id": "keyless-refuse-row",
+      "path": "agent_coord/server/sql/sp_hold.sql",
+      "marker": "CREATE PROCEDURE mill_hold_refuse_other(",
+      "property": "a refused keyless drop writes hold_refuse in its own transaction and raises on failure (card 1271, SPIN K30/K31)",
+      "lines": "363"
     }
   ]
 }

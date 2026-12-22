@@ -235,6 +235,15 @@ def may_drop_other(cn, actor: str, holder: str, *, hold_id: int = 0, since=None)
     return True, ""
 
 
+def refuse_other(cn, hold_id: int, actor: str) -> list[dict]:
+    """Record a keyless drop that may_drop_other refused (card 1271). The row is written by
+    mill_hold_refuse_other in its own transaction; a failed write raises, so the refusal is
+    never returned without it."""
+    from agent_coord.server.records.name import bare
+
+    return call(cn, "mill_hold_refuse_other", [int(hold_id), bare(actor, CONST_DESK)])
+
+
 def delete_other(cn, hold_id: int, actor: str, *, expect: str) -> list[dict]:
     """Release another desk's hold as actor (card 931). Auth checked by caller.
 
@@ -307,6 +316,7 @@ def drop(cn, project: str, desk: str, resource: str, key: str | None = None) -> 
             cn, who, holder, hold_id=nid, since=None
         )
         if not allowed:
+            refuse_other(cn, nid, desk)
             return {
                 "ok": False,
                 "released": False,

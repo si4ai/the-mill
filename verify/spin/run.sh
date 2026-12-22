@@ -154,7 +154,7 @@ V24|holds|-DREAD_DROP=1 -DSAME_SHELL=1|ltl:sync_after_reply|pass|F3: in one shel
 K01|holds|-DRUNS=1 -DOWNER=0|ltl:one_owner|violated|card 1267 COUNTEREXAMPLE (today): two runs of one desk both own the hold (the second take is refreshed, same id)
 K02|holds|-DRUNS=1 -DOWNER=0|ltl:keep|violated|card 1267 today: a losing run of the same desk drops the hold the other run still uses (drop checks the desk only)
 K03|holds|-DRUNS=1 -DOWNER=0 -DDIE=1|liveltl:dead_frees|violated|card 1267 today: no TTL, a dead run keeps its hold forever (as H11)
-K04|holds|-DRUNS=1 -DOWNER=0|ltl:refusals_logged|violated|FINDING (modelled): today the refusal transition is written after the hold commit and soft-fails, so a refusal can go unrecorded
+K04|holds|-DRUNS=1 -DOWNER=0|ltl:refusals_logged|violated|modelled design before card 1267: the refusal transition is written after the hold commit and soft-fails (fixed by card 1271)
 K05|holds|-DRUNS=1 -DOWNER=1|ltl:one_owner|pass|run-token design (letter 6649): at most one live run believes it owns the hold (same desk or not)
 K06|holds|-DRUNS=1 -DOWNER=1|ltl:keep|pass|run-token design (letter 6649): a slow live run never loses a hold it keeps renewing (one-shot borrows between commands)
 K07|holds|-DRUNS=1 -DOWNER=1 -DDIE=1|liveltl:dead_frees|pass|run-token design (letter 6649): the hold of a dead run frees after the TTL
@@ -187,8 +187,8 @@ K26|holds|-DRUNS=1 -DOWNER=2 -DHANDOFF=1 -DREKEY=2|ltl:keep|violated|key design:
 K27|holds|-DRUNS=1 -DOWNER=2 -DHANDOFF=1 -DREKEY=1|ltl:keep|pass|PR #490 hand-off: the receiver relies on the hold once mill hold X --key K answered handoff (K spent, new kh, holder moved, one transaction); the copy of the sender frees nothing
 K28|holds|-DRUNS=1 -DOWNER=2 -DHANDOFF=1 -DREKEY=1|ltl:one_owner|pass|PR #490 hand-off: still one owner
 K29|holds|-DRUNS=1 -DOWNER=2 -DADMIN=1|ltl:keep|violated|key design, by design (trust matrix): an Admin keyless drop takes the hold of a live run; its key is then spent
-K30|holds|-DRUNS=1 -DOWNER=2|ltl:drop_refusals_logged|violated|FINDING (#490): a refused keyless drop is recorded by rpc.py _h_drop through emit_refuse (_safe_put, soft-fail) after the decision, so a refused drop can go unrecorded (card 1271)
-K31|holds|-DRUNS=1 -DOWNER=2 -DDROP_LOG_TX=1|ltl:drop_refusals_logged|pass|fix for K30: the keyless refusal row is written in the drop transaction, as #490 does for keyed drops and takes
+K30|holds|-DRUNS=1 -DOWNER=2|ltl:drop_refusals_logged|violated|modelled before card 1271: a refused keyless drop was recorded after the decision and soft-failed, so a refused drop could go unrecorded
+K31|holds|-DRUNS=1 -DOWNER=2 -DDROP_LOG_TX=1|ltl:drop_refusals_logged|pass|fix for K30, the code now (card 1271): the keyless refusal row is written in the drop transaction, as #490 does for keyed drops and takes
 M32|holds|-DRUNS=1 -DOWNER=2 -DMUT_SPLIT_TAKE|ltl:one_owner|violated|mutation of the key design: read-then-write take gives two owners (keeps K15 from being vacuous)
 M33|holds|-DRUNS=1 -DOWNER=2 -DMUT_SAME_DESK_REFRESH|ltl:one_owner|violated|mutation of the key design: a same-desk take refreshes, as today (keeps K15 from being vacuous)
 M34|holds|-DRUNS=1 -DOWNER=2 -DMUT_DROP_DESK|ltl:keep|violated|mutation of the key design: the drop checks the desk, not the key (keeps K16 from being vacuous)
