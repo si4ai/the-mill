@@ -234,7 +234,7 @@ class _Cur:
         self.rows = rows
         self.sql = ""
 
-    def execute(self, sql, params=None):  # noqa: ANN001
+    def execute(self, sql, params=None):
         self.sql = sql
 
     def fetchall(self):
@@ -280,8 +280,8 @@ def test_digest_with_no_office_words_has_no_tags():
     assert rows[0]["tags"] == []
 
 
-def test_non_digest_rows_carry_no_tags():
+def test_non_digest_rows_carry_no_tags(monkeypatch):
     cn = _Cn([("room", 8, 1, 0, 1, "2026-01-02", "2026-01-01", "desk-a", "x", "x")])
-    rec_tree._room_member_names_by_root = lambda cn, rid: ["desk-a"]  # noqa: ARG005
+    monkeypatch.setattr(rec_tree, "_room_member_names_by_root", lambda cn, rid: ["desk-a"])
     rows = rec_tree.list_mail_rooms(cn)
     assert "tags" not in rows[0]
