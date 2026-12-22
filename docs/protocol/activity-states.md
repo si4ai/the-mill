@@ -6,7 +6,7 @@ It was read from the code at main `f6daf985`. The cited server, web and tw files
 
 The six activity types in `activity.type` (`agent_coord/server/sql/tables.sql:142`) are `mail`, `todo`, `doing`, `hold`, `score` and `wake`. Connect moves are logged under `doing`. Label, tree and roster are names (`name.type`, `tables.sql:67`) and have no transition log. The headings use those spellings. Where the CLI word differs, the section says so once.
 
-Paths are from the repo root. `rpc.py` is `agent_coord/server/api/mill/rpc.py`; SQL files are in `agent_coord/server/sql/`. A line number points at the procedure or the branch that makes the move. "Gap" marks a place where the code has no path, or does something a desk would not expect. Gaps are reported, not fixed here, and each real gap is a card in the list at the end.
+Paths are from the repo root. `rpc.py` is the package `agent_coord/server/api/mill/rpc/` (one file per domain: `mail.py`, `cards.py`, `holds.py`, `desks.py`, `trail.py`, `tw.py`, `trees.py`, `scores.py`, `dispatch.py`; its `__init__.py` table says which); a `rpc.py:N` line number below was taken before the split and is a hint, so find the function by name; SQL files are in `agent_coord/server/sql/`. A line number points at the procedure or the branch that makes the move. "Gap" marks a place where the code has no path, or does something a desk would not expect. Gaps are reported, not fixed here, and each real gap is a card in the list at the end.
 
 Placeholders: `R` roster, `NEED` card need, `N` id, `D` desk, `F` body file, `NAME` hold or score name, `V` number, `WATCH` a tw watch id.
 

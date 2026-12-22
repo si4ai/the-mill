@@ -1,6 +1,6 @@
 ---
 name: verify-todo-code-who-may
-description: Check that the mill's Python CLI and stored procedures allow only the 0.8.0 todo transitions T1-T14 (who may claim, assign, take over, unclaim, pass, pass --done, pass --back, retire, reclaim). Use when a change touches sp_cmd.sql (cmd_claim, cmd_unclaim, cmd_pass, MILL_CARD_MOVES), sp_todo.sql (mill_todo_write, mill_todo_retire, mill_todo_reclaim), or api/mill/rpc.py (_h_claim, _h_assign, _h_yield, _h_pass, _h_unpark, _todo_retire_one, _h_note), or when someone asks whether the wrong desk can move a card.
+description: Check that the mill's Python CLI and stored procedures allow only the 0.8.0 todo transitions T1-T14 (who may claim, assign, take over, unclaim, pass, pass --done, pass --back, retire, reclaim). Use when a change touches sp_cmd.sql (cmd_claim, cmd_unclaim, cmd_pass, MILL_CARD_MOVES), sp_todo.sql (mill_todo_write, mill_todo_retire, mill_todo_reclaim), or api/mill/rpc/cards.py (_h_claim, _h_assign, _h_yield, _h_pass, _h_unpark, _todo_retire_one, _h_note), or when someone asks whether the wrong desk can move a card.
 ---
 
 # Verify todo who-may (T1-T14) against the code
@@ -22,18 +22,18 @@ Sync commit (in `run.sh` as `SYNC`, currently 4ee4a347ebc141fe27648cf4e72e56c7a9
 
 | Step | Code |
 | :--- | :--- |
-| T1, T2 create | `rpc.py` `_h_open`; `sp_todo.sql` `mill_todo_insert` |
-| T3 unpark | `rpc.py` `_h_unpark`; `sp_todo.sql` `card:unpark_status` in `mill_todo_write` |
-| T4 claim | `rpc.py` `_h_claim`; `sp_cmd.sql` `cmd_claim`, `MILL_CARD_MOVES`, `card:claimed_by`, `card:deleted` |
-| T5 assign | `rpc.py` `_h_assign`; `sp_todo.sql` `card:assign_guard` |
+| T1, T2 create | `rpc/cards.py` `_h_open`; `sp_todo.sql` `mill_todo_insert` |
+| T3 unpark | `rpc/cards.py` `_h_unpark`; `sp_todo.sql` `card:unpark_status` in `mill_todo_write` |
+| T4 claim | `rpc/cards.py` `_h_claim`; `sp_cmd.sql` `cmd_claim`, `MILL_CARD_MOVES`, `card:claimed_by`, `card:deleted` |
+| T5 assign | `rpc/cards.py` `_h_assign`; `sp_todo.sql` `card:assign_guard` |
 | T6 take-over | `sp_cmd.sql` `cmd_claim` take-over / `card:stale_prior` |
-| T7 unclaim | `rpc.py` `_h_yield`; `sp_cmd.sql` `cmd_unclaim`, `card:who_may_unclaim` |
-| T8 ship | `rpc.py` `_h_pass`; `sp_cmd.sql` `cmd_pass` ship, `card:who_may_ship` |
+| T7 unclaim | `rpc/cards.py` `_h_yield`; `sp_cmd.sql` `cmd_unclaim`, `card:who_may_unclaim` |
+| T8 ship | `rpc/cards.py` `_h_pass`; `sp_cmd.sql` `cmd_pass` ship, `card:who_may_ship` |
 | T9 done | `sp_cmd.sql` `cmd_pass` done, `card:who_may_done` |
 | T10, T11 back | `sp_cmd.sql` `cmd_pass` back, `card:who_may_back` |
-| T12 retire | `rpc.py` `_todo_retire_one`; `sp_todo.sql` `mill_todo_retire` |
-| T13 reclaim | `rpc.py` `_todo_retire_one`; `sp_todo.sql` `mill_todo_reclaim` |
-| T14 note | `rpc.py` `_h_note`; `sp_todo.sql` `mill_todo_write` body only |
+| T12 retire | `rpc/cards.py` `_todo_retire_one`; `sp_todo.sql` `mill_todo_retire` |
+| T13 reclaim | `rpc/cards.py` `_todo_retire_one`; `sp_todo.sql` `mill_todo_reclaim` |
+| T14 note | `rpc/` `_h_note`; `sp_todo.sql` `mill_todo_write` body only |
 
 `run.sh` prints `note: covered code changed since SYNC` when any of those files differ.
 

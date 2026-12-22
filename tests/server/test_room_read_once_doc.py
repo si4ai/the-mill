@@ -10,7 +10,7 @@ def test_regression_row_f20_documented():
 
 
 def test_mail_thread_does_not_build_the_cast_for_a_yes_no():
-    src = (ROOT / "agent_coord" / "server" / "api" / "mill" / "rpc.py").read_text(encoding="utf-8")
+    src = (ROOT / "agent_coord" / "server" / "api" / "mill" / "rpc" / "mail.py").read_text(encoding="utf-8")
     start = src.index("def _h_mail_thread(")
     body = src[start : src.index("\ndef ", start + 10)]
     assert "room_participants(" not in body

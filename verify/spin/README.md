@@ -453,7 +453,7 @@ holds. `-DRUNS=0`, the default, leaves the models above unchanged.
 
 - `OWNER=0` is the code today: release/0.8.16 head 77ed251, hold code unchanged
   since v0.8.15 (`mill_hold_upsert`, `mill_hold_delete` in `sp_hold.sql`;
-  `_h_hold` in `rpc.py`, `emit_refuse` through `_safe_put` in
+  `_h_hold` in `rpc/holds.py`, `emit_refuse` through `_safe_put` in
   `hold_activity.py`).
 - `OWNER=2` is card 1267 as the owner set it (2026-11-20, 10:09-10:12 PM
   Pacific), checked against PR #490 head 047b9f5 (landed as a9d5f2e): a take of a

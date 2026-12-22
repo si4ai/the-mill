@@ -19,7 +19,7 @@ parsing. `verify/wake-code` (PR #330) covers unread-mail *wake* retry (card
 
 ## orthogonality
 
-- `OversizedBodyRefused`: `tests/client/test_tokens.py` (CLI resolve) and todo detail #292; this check keeps server `_h_send` / `_h_reply` refusing `len > 4096` (`rpc.py:1557-1558`, `1914-1915`) instead of storing a truncated body.
+- `OversizedBodyRefused`: `tests/client/test_tokens.py` (CLI resolve) and todo detail #292; this check keeps server `_h_send` / `_h_reply` refusing `len > 4096` (`rpc/mail.py`) instead of storing a truncated body.
 - `NoOrphanMail`: `tests/server/test_mail_to_empty.py` (scenario); this check keeps the marker in `mill_mail_insert` (`sp_mail.sql:281-283`).
 - `FirstOpenKept` / `HandledIsFinal`: SPIN E01 (design); this check keeps `AND opened IS NULL` on the open UPDATE (`sp_opened.sql:34-36`).
 - `OneReceiptPerRecipient`: SPIN E01 / E03; this check keeps `v_prev IS NULL ... push_receipt` (`sp_opened.sql:41`) and `FOR UPDATE` (`sp_opened.sql:31`).
