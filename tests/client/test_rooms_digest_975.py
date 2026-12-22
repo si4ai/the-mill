@@ -72,7 +72,7 @@ def test_dispatch_ws_rooms_digest_without_require_live_ws_patch(monkeypatch) -> 
 
 
 def test_list_mail_rooms_digest_shapes_without_members_walk(monkeypatch):
-    """Unit: digest builds tags=[] and never calls the members helper."""
+    """Unit: digest builds without tags for plain text and never calls the members helper."""
     from agent_coord.server.records import tree as rec_tree
 
     class _Cur:
@@ -86,6 +86,7 @@ def test_list_mail_rooms_digest_shapes_without_members_walk(monkeypatch):
             "created",
             "starter",
             "root_line",
+            "root_text",
         )
 
         def execute(self, sql, params=None):  # noqa: ANN001
@@ -94,7 +95,7 @@ def test_list_mail_rooms_digest_shapes_without_members_walk(monkeypatch):
         def fetchall(self):
             return [
                 (
-                    "demo-room",
+                    "plain-room",
                     41,
                     3,
                     1,
@@ -103,6 +104,7 @@ def test_list_mail_rooms_digest_shapes_without_members_walk(monkeypatch):
                     "2026-01-01 00:00:00",
                     "desk-a",
                     "first line of opener",
+                    "first line of opener\nmore text",
                 )
             ]
 
@@ -124,7 +126,7 @@ def test_list_mail_rooms_digest_shapes_without_members_walk(monkeypatch):
     assert calls["n"] == 0
     assert rows == [
         {
-            "tree": "demo-room",
+            "tree": "plain-room",
             "root_id": 41,
             "size": 3,
             "breadth": 2,
@@ -153,6 +155,7 @@ def test_list_mail_rooms_digest_cuts_long_first_line(monkeypatch):
             "created",
             "starter",
             "root_line",
+            "root_text",
         )
 
         def execute(self, sql, params=None):  # noqa: ANN001
@@ -169,6 +172,7 @@ def test_list_mail_rooms_digest_cuts_long_first_line(monkeypatch):
                     "2026-01-01 00:00:00",
                     "2026-01-01 00:00:00",
                     "desk-b",
+                    long_line,
                     long_line,
                 )
             ]

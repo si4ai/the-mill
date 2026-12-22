@@ -109,8 +109,8 @@ def add_inbox_score_parsers(sub) -> None:
             "breadth = distinct member desks (senders U recipients). "
             "Sort runs in SQL. --all (Admin) includes hex-minted plan names. "
             "--digest prints one short block per room (name, opener, letter and "
-            "member counts, first/last dates, root first line, tags=[]) in one "
-            "SQL query with no model calls (card 975)."
+            "member counts, first/last dates, root first line, tags) in one "
+            "SQL query with no model calls (cards 975, 976)."
         ),
     )
     rms.add_argument(
@@ -135,8 +135,8 @@ def add_inbox_score_parsers(sub) -> None:
         action="store_true",
         help=(
             "one short block per room: name, opener, letter count, member count, "
-            "first and last activity dates, root first line, tags=[] (card 975); "
-            "one SQL query, every named room, no paging"
+            "first and last activity dates, root first line, office-function tags "
+            "(cards 975, 976); one SQL query, every named room, no paging"
         ),
     )
     rview.add_argument(

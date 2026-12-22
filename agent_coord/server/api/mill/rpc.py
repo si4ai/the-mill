@@ -4450,8 +4450,8 @@ def _h_rooms(c: Book, body: dict[str, Any], project: str, owner: str | None) -> 
     (default recency); --asc flips the order. Sort is SQL ORDER BY.
     breadth = distinct member desks (senders U recipients).
     --digest (card 975): one short block per room (name, opener, letter and
-    member counts, first/last dates, root first line, tags=[]); one SQL query,
-    no per-room members walk. Works on live /ws (card 979).
+    member counts, first/last dates, root first line, office-function tags);
+    one SQL query, no per-room members walk. Works on live /ws (card 979).
     """
     from agent_coord.server.admin.guard import require_admin
     from agent_coord.server.records import tree as rec_tree

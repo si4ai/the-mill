@@ -1,0 +1,74 @@
+# function: mill-meta
+# format: phrase<TAB>weight[<TAB>wikidata_id]
+# weights: 3=anchor (exclusive) 2=normal 1=ambiguous (needs same-function anchor)
+# wikidata_id: blank in pass 1
+# source: FUNCTION-LINGO.md + docs/skills/office-*/RESEARCH.md + common industry terms
+agent-ux	3
+auditor coach	3
+build-room	2
+builder desk	3
+card	1
+claims path	2
+cloud office	2
+cold test	3
+concept tags	3
+connect wait	2
+day-one command	2
+dogfood	2
+doing line	2
+findings room	2
+focus label	2
+function lingo	3
+gardener desk	3
+glass tests	2
+hint handler	2
+hold	1
+human_required gate	2
+hypo ladder	3
+label	1
+lan office	2
+leftover work	2
+loop 1	3
+loop 2	3
+mail	1
+mill command	2
+mill desk	3
+mill primitive	2
+mill protocol	2
+mill rooms digest	3
+mill version	2
+office alias	2
+office host	3
+office skill	3
+office-engineering	2
+office-finance	2
+office-legal	2
+office-marketing	2
+office-ops	2
+office-people	2
+office-qa	2
+office-research	2
+office-sales	2
+office-support	2
+pack cut	3
+parked todo	2
+pass gate	2
+presence here	2
+room	1
+room digest	3
+room-concept-lists	2
+room-concepts-zero-token	2
+roster guard	2
+score	1
+scout desk	3
+seat join	2
+skill.md	2
+sor outside mill	2
+the-mill roster	2
+tree	1
+validator remasure	3
+waiting_on field	2
+wall contract	2
+wall glance	3
+webhook wake	2
+zero token	3

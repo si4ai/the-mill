@@ -1,0 +1,76 @@
+# shared ambiguous phrases
+# format: phrase<TAB>function,function,...
+# a weight-1 phrase counts only beside a same-function weight-3 anchor in the same letter
+account	finance,sales
+approval	finance,legal,marketing,people,sales
+artifact	engineering
+asset	marketing
+audit	finance,legal
+backlog	support
+block	legal
+blocked	sales
+branch	engineering
+brief	marketing,research
+budget	finance
+build	engineering
+campaign	marketing
+card	mill-meta
+challenge	research
+channel	marketing
+checklist	people
+clear	legal
+close	finance,ops,sales,support
+coding	finance
+contract	legal,sales
+coverage	qa
+customer issue	support
+decision	research
+deploy	engineering,ops
+drain	ops
+escalate	legal
+escalation	ops,support
+evidence	qa
+exception	finance
+experiment	research
+fail	qa
+findings	research
+forecast	finance,sales
+handoff	marketing,people,sales
+hold	legal,mill-meta
+incident	ops,support
+insight	research
+kpi	marketing
+label	mill-meta
+launch	marketing
+lead score	sales
+license	legal
+mail	mill-meta
+merge	engineering
+offer	people,sales
+onboarding	people
+opinion	legal
+panel	people
+park	research
+pass	qa
+payment	finance
+pipeline	engineering,ops,people,sales
+po	finance
+priority	support
+publish	marketing
+quality gate	qa
+queue	support
+recommendation	research
+reject	qa
+release	engineering,ops,qa
+req	people
+resolution	ops,support
+review	engineering,legal,marketing,people,qa,research
+room	mill-meta
+score	mill-meta,people
+severity	ops
+ship	engineering
+sla	ops,support
+survey	research
+ticket	engineering,ops,qa,support
+tree	mill-meta
+verify	qa
