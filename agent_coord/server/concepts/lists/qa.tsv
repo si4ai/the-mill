@@ -1,0 +1,79 @@
+# function: qa
+# format: phrase<TAB>weight[<TAB>wikidata_id]
+# weights: 3=anchor (exclusive) 2=normal 1=ambiguous (needs same-function anchor)
+# wikidata_id: blank in pass 1
+# source: FUNCTION-LINGO.md + docs/skills/office-*/RESEARCH.md + common industry terms
+acceptance criteria	3
+acceptance testing	3
+assertion failure	2
+automated test	2
+boundary case	2
+browser matrix	2
+bug report	3
+chaos test	2
+checklist verify	2
+claims ready	2
+confirmation test	3
+coverage	1
+coverage gap	2
+defect	2
+e2e test	2
+edge case	2
+end to end test	2
+evidence	1
+evidence path	2
+exit criteria	3
+expected vs actual	3
+fail	1
+fail verdict	2
+flake rate	2
+flaky test	3
+golden file	2
+independent verify	2
+integration test	2
+known failure	2
+load test	2
+manual test	2
+minimal repro	2
+mutation test	2
+negative test	2
+oracle check	2
+pair testing	3
+pass	1
+pass fail evidence	3
+pass verdict	2
+performance test	2
+positive test	2
+quality gate	1
+quarantine test	2
+re-test	2
+regression	2
+regression test	3
+reject	1
+release	1
+repro steps	2
+review	1
+severity crash	2
+severity report	2
+sign-off	2
+smoke test	3
+snapshot test	2
+soak test	2
+staging verify	2
+system test	2
+test case	3
+test coverage	3
+test data	2
+test environment	2
+test evidence	2
+test fixture	3
+test matrix	2
+test plan	3
+test run	3
+test suite	3
+ticket	1
+uat	2
+user acceptance	2
+validator fail	2
+verify	1
+xfail	2

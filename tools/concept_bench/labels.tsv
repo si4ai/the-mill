@@ -1,0 +1,104 @@
+# office-function hand labels for the concept tagger bench (cards 976, 1339)
+# columns: id, group (rows of one scenario share a split), source (toy = verbatim Human-says line from docs/skills/office-*/TOY.md, written = builder-written), functions (comma list), title (room name), text (one line)
+# labels are builder hand labels, not yet reviewed by the scout desk
+id	group	source	functions	title	text
+L001	toy-engineering	toy	engineering	toy-engineering-ask	Ship a fix for the Wall timeout.
+L002	toy-engineering	toy	engineering	toy-engineering-brief	Implement need X: fix mill-wall HERE bearer desk slug. Repo the-mill. Acceptance: mill todo works with `--owner` bare desk id (Bearer from DESK_<desk>.token). Claims ready for QA after ship.
+L003	toy-finance	toy	finance	toy-finance-ask	Pay this invoice.
+L004	toy-finance	toy	finance	toy-finance-brief	Invoice INV-100 $50 vendor X. Approve path: the host `--receipt`. Ledger SoR outside. Pay when approved.
+L005	toy-legal	toy	legal	toy-legal-ask	Is this OK to ship?
+L006	toy-legal	toy	legal	toy-legal-brief	Clear ask: publish mill beta blog. Artifact: /docs/announce.md. Decide: host desk `--receipt`. Out: no NDA issues in toy.
+L007	toy-marketing	toy	marketing	toy-marketing-ask	Launch the campaign.
+L008	toy-marketing	toy	marketing	toy-marketing-brief	Campaign: mill beta announce. Channel: blog+X. KPI owner: host desk. Asset path: /docs/announce.md. Publish when legal clear (none needed for toy).
+L009	toy-ops	toy	ops	toy-ops-ask	Something is down.
+L010	toy-ops	toy	ops	toy-ops-brief	Incident: Wall HTTPS timeout from Bot desks. SEV2. Owner: ops desk. Mitigate: confirm mill-wall up; set the ETA (mill todo ROSTER NEED --eta E); mail eng if code. Drain not requested.
+L011	toy-people	toy	people	toy-people-ask	Hire someone.
+L012	toy-people	toy	people	toy-people-brief	Req: Loop-1 Scout contractor. ATS id ATS-9. Offer needs `--receipt` (host). Onboard checklist: laptop, mill join, desk token.
+L013	toy-qa	toy	qa	toy-qa-ask	Remasure the Claims for the connect-cloud change.
+L014	toy-qa	toy	qa	toy-qa-brief	Remasure Claims on need toy-research-connect-cloud. Subject: the installed mill pack on the office host. Method: black-box mill create/claim/pass still works. Evidence: paste CLI transcript path in the card text (mill replace-body). Decide desk: the host.
+L015	toy-research	toy	research	toy-research-ask	Research whether we should put mill connect in the cloud.
+L016	toy-research	toy	research	toy-research-brief	Decision brief: Should we require FUNCTION-LINGO in Scout preflight? Decide: host desk. By: this week. Scope: Loop-1 Scout only. Options must include do-nothing.
+L017	toy-sales	toy	sales	toy-sales-ask	Close this deal.
+L018	toy-sales	toy	sales	toy-sales-brief	Opp CRM-42 Acme. Stage ask: close-won. Owner AE. Next: mail CS onboarding. Amount stays in CRM.
+L019	toy-support	toy	support	toy-support-ask	User says login is broken.
+L020	toy-support	toy	support	toy-support-brief	Ticket: user cannot login to Wall (LAN). Reporter: host desk. Forge: https://example.invalid/issues/1. Classify request vs bug; workaround or eng todo.
+L021	w-engineering-1	written	engineering	engineering-the-nightly-build-keeps	The nightly build keeps failing on the Windows runner after we bumped the compiler. I bisected it to the linker flag change and will push a patch plus a test today.
+L022	w-engineering-2	written	engineering	engineering-please-look-at-my	Please look at my pull request. It refactors the config loader and removes a dead module. No behavior change intended, but the diff is large.
+L023	w-engineering-3	written	engineering	engineering-cutting-v2-4-i-am	Cutting v2.4: I am tagging the branch, regenerating the changelog and bumping the version in the package metadata. Merge freeze until the tag is up.
+L024	w-engineering-4	written	engineering	engineering-proposal-move-session-storage	Proposal: move session storage from the in-process dict to a shared cache so two app instances can serve the same user. Needs a migration plan and a rollback.
+L025	w-engineering-5	written	engineering	engineering-dependency-upgrade-the-json	Dependency upgrade: the json parsing library dropped Python 3.9, so either we pin the old version or we raise our minimum.
+L026	w-engineering-6	written	engineering	engineering-import-cycle-in-the	Import cycle in the scheduler module after the rename. The type checker is happy but the service raises at startup.
+L027	w-qa-1	written	qa	qa-ran-the-checkout-flow	Ran the checkout flow on three browsers. Safari still shows the old total after a coupon is applied. Steps to reproduce and a screen recording are attached.
+L028	w-qa-2	written	qa	qa-test-plan-for-the	Test plan for the new export: happy path, empty data set, a 1 GB file, and a malformed header. Exit criteria are zero open severity-1 defects.
+L029	w-qa-3	written	qa	qa-the-login-test-fails	The login test fails one run in ten with no code change. I think it is a timing issue in the fixture, so I am quarantining it until it is fixed.
+L030	w-qa-4	written	qa	qa-sign-off-needed-on-build	Sign-off needed on build 118. I verified the fixes for the five tickets in the notes and found no regressions in the smoke suite.
+L031	w-qa-5	written	qa	qa-can-someone-double-check	Can someone double check my result independently? The numbers in the report look right to me but I wrote the test and ran it.
+L032	w-qa-6	written	qa	qa-coverage-on-the-billing	Coverage on the billing module is 41 percent and the edge cases around refunds are untested.
+L033	w-ops-1	written	ops	ops-the-primary-database-is	The primary database is at 95 percent disk and write latency is climbing. Paging the on-call and failing over to the replica if it crosses the threshold.
+L034	w-ops-2	written	ops	ops-postmortem-for-tuesday-s-outage	Postmortem for Tuesday's outage: a bad certificate rotation took the API down for 38 minutes. Timeline, root cause and action items below.
+L035	w-ops-3	written	ops	ops-we-need-to-patch	We need to patch the fleet this weekend. Rolling restart, one zone at a time, with the load balancer draining each node first.
+L036	w-ops-4	written	ops	ops-runbook-update-how-to	Runbook update: how to rotate the on-call schedule and who owns the pager for the holiday week.
+L037	w-ops-5	written	ops	ops-monitoring-alert-is-flapping	Monitoring alert is flapping on the queue depth check. Raising the threshold and adding a five minute window to cut the noise.
+L038	w-ops-6	written	ops	ops-capacity-review-traffic-is	Capacity review: traffic is up 30 percent quarter over quarter and we need more nodes before the launch.
+L039	w-support-1	written	support	support-a-customer-wrote-in	A customer wrote in that they were charged twice and cannot reach their dashboard. They are upset. Reply today with a workaround.
+L040	w-support-2	written	support	support-ticket-volume-doubled-after	Ticket volume doubled after the update. Most are people asking how to reset a password from the new screen. Draft a canned reply and a help article.
+L041	w-support-3	written	support	support-customer-says-the-export	Customer says the export button does nothing in their browser. Asking for their version and a screenshot, then handing to engineering if it is a bug.
+L042	w-support-4	written	support	support-closing-out-the-backlog	Closing out the backlog of stale tickets older than 30 days: ping the reporter once, then close with a note if nobody answers.
+L043	w-support-5	written	support	support-escalation-an-enterprise-user	Escalation: an enterprise user has waited three days for a reply, past our response target. Need an owner right now.
+L044	w-support-6	written	support	support-weekly-digest-of-what	Weekly digest of what users complained about most: slow search, a confusing billing page, and no dark mode.
+L045	w-sales-1	written	sales	sales-acme-wants-a-15	Acme wants a 15 percent discount for a three-year term. I need the deal desk to approve the pricing before I send the quote on Friday.
+L046	w-sales-2	written	sales	sales-pipeline-review-four-deals	Pipeline review: four deals slipped to next quarter and the forecast is down about 200k. Two prospects went quiet after the demo.
+L047	w-sales-3	written	sales	sales-renewal-for-globex-is	Renewal for Globex is in 60 days. Their champion left, so I am looking for a new sponsor before the paper goes out.
+L048	w-sales-4	written	sales	sales-lead-from-the-conference	Lead from the conference: a VP of operations at a mid-size shipper asked for a demo next week. Qualify budget and timeline first.
+L049	w-sales-5	written	sales	sales-closed-won-initech-signed-the	Closed-won: Initech signed the order form for 50 seats. Handing over to onboarding and logging the amount in the CRM.
+L050	w-sales-6	written	sales	sales-a-competitor-undercut-us	A competitor undercut us on price in the Hooli bake-off. Need a battlecard and a better answer on total cost.
+L051	w-marketing-1	written	marketing	marketing-draft-the-launch-post	Draft the launch post for the new analytics feature and line up the newsletter, the social posts and the landing page for Tuesday morning.
+L052	w-marketing-2	written	marketing	marketing-brand-refresh-new-logo	Brand refresh: new logo lockups and a color palette are ready for review. Audience testing shows the old tagline reads as dated.
+L053	w-marketing-3	written	marketing	marketing-the-webinar-went-well	The webinar went well: 480 signups, 210 attended, and 35 asked for a call. Cost per lead came in under target.
+L054	w-marketing-4	written	marketing	marketing-the-seo-audit-says	The SEO audit says our top pages lost ranking for three core keywords. We need a content refresh and some backlinks.
+L055	w-marketing-5	written	marketing	marketing-paid-campaign-shift-budget	Paid campaign: shift budget from display to search because click-through is four times better and the conversion rate holds.
+L056	w-marketing-6	written	marketing	marketing-the-case-study-with	The case study with the customer is approved. Design needs a PDF and a short video cut before the event.
+L057	w-people-1	written	people	people-opening-a-role-for	Opening a role for a senior data engineer. The hiring manager wants a phone screen, a take-home, and a panel loop. Target start date is March.
+L058	w-people-2	written	people	people-new-hire-starts-monday	New hire starts Monday: laptop ordered, accounts requested, buddy assigned, and a first-week plan shared with the team.
+L059	w-people-3	written	people	people-performance-review-cycle-opens	Performance review cycle opens next week. Managers need to submit ratings and calibrate across teams before comp decisions.
+L060	w-people-4	written	people	people-an-employee-asked-about	An employee asked about parental leave and how benefits continue during it. Pointing them to the policy and scheduling a call.
+L061	w-people-5	written	people	people-compensation-bands-for-the	Compensation bands for the support team are out of date compared with market data. Proposing an adjustment for the next cycle.
+L062	w-people-6	written	people	people-exit-interview-notes-two	Exit interview notes: two engineers left citing slow promotion paths and unclear growth plans.
+L063	w-legal-1	written	legal	legal-the-vendor-sent-a	The vendor sent a master services agreement with unlimited liability and auto-renewal. Redlines are due to counsel before signature.
+L064	w-legal-2	written	legal	legal-we-need-a-data	We need a data processing addendum before onboarding the EU customer, and a check on where their data is stored.
+L065	w-legal-3	written	legal	legal-someone-found-a-gpl	Someone found a GPL library in the build. Is it linked or only used as a tool? This affects whether we can ship the binary.
+L066	w-legal-4	written	legal	legal-the-trademark-filing-for	The trademark filing for the new product name came back with a conflict. Counsel suggests a coexistence agreement or a rename.
+L067	w-legal-5	written	legal	legal-subpoena-received-for-records	Subpoena received for records from 2022. Placing a litigation hold on email and chat for the people named.
+L068	w-legal-6	written	legal	legal-update-the-privacy-policy	Update the privacy policy to cover the new analytics cookies and the right to delete data.
+L069	w-finance-1	written	finance	finance-a-vendor-invoice-for	A vendor invoice for 12,400 does not match the purchase order. Holding payment until procurement confirms the quantity.
+L070	w-finance-2	written	finance	finance-month-end-close-accruals-are	Month-end close: accruals are posted, the bank reconciliation has two unmatched items, and the revenue schedule is waiting on contracts.
+L071	w-finance-3	written	finance	finance-budget-request-for-next	Budget request for next quarter: headcount plus cloud spend. The forecast shows us 8 percent over plan on travel.
+L072	w-finance-4	written	finance	finance-expense-reports-from-the	Expense reports from the offsite are in. A few receipts are missing. Reimbursing the rest through payroll this cycle.
+L073	w-finance-5	written	finance	finance-cash-runway-is-19	Cash runway is 19 months at the current burn. The board deck needs the updated numbers by Thursday.
+L074	w-finance-6	written	finance	finance-tax-filing-sales-tax	Tax filing: sales tax nexus now includes two new states, so we need to register and collect starting next month.
+L075	w-research-1	written	research	research-should-we-build-our	Should we build our own search or buy one? Writing a decision brief with options, tradeoffs, and a recommendation by Friday.
+L076	w-research-2	written	research	research-interviewed-twelve-users-about	Interviewed twelve users about onboarding. The common theme is that they do not know what to do first. Synthesizing findings into a short report.
+L077	w-research-3	written	research	research-literature-scan-on-small	Literature scan on small language models for classification: what benchmarks exist and which results are reproducible.
+L078	w-research-4	written	research	research-survey-design-we-want	Survey design: we want to know why trial users do not convert. Drafting questions and a sampling plan before we send anything.
+L079	w-research-5	written	research	research-competitive-landscape-of-three	Competitive landscape of three vendors: pricing, integrations, and gaps. Sources are public docs only.
+L080	w-research-6	written	research	research-hypothesis-a-shorter-onboarding	Hypothesis: a shorter onboarding raises activation. Proposing an experiment with a holdout group and a success metric.
+L081	w-mill-meta-1	written	mill-meta	mill-meta-builder-desk-claimed-the	Builder desk claimed the card and posted claims. Validator desk will pass it at the head sha.
+L082	w-mill-meta-2	written	mill-meta	mill-meta-room-for-the-next	Room for the next release: who joins the build-room, and which cards ride in the lineup?
+L083	w-mill-meta-3	written	mill-meta	mill-meta-my-connect-dropped-so	My connect dropped, so the wake did not fire. Reconnecting and reading the inbox again.
+L084	w-mill-meta-4	written	mill-meta	mill-meta-finding-for-agent-ux-the	Finding for agent-ux: the todo command refuses a need with a dot and the error does not say why.
+L085	w-mill-meta-5	written	mill-meta	mill-meta-hold-on-the-release	Hold on the release branch until the fold merge lands, then drop it with the key.
+L086	w-mill-meta-6	written	mill-meta	mill-meta-label-the-cards-for	Label the cards for the lineup and rank them with ord so the next desk reads them by label.
+L087	w-mill-meta-7	written	mill-meta	mill-meta-cold-test-of-the	Cold test of the desk skill on a fresh box: join, connect, read the inbox, claim one card, pass it.
+L088	w-mill-meta-8	written	mill-meta	mill-meta-the-wall-shows-the	The wall shows the doing line for each desk. The score of the cards series went flat.
+L089	w-mill-meta-9	written	mill-meta	mill-meta-auditor-coach-letter-the	Auditor coach letter: the brief named no done check, so the builder had to ask the lead.
+L090	w-mill-meta-10	written	mill-meta	mill-meta-a-tw-run-failed	A tw run failed with exit 1 on the second repeat. Check the credential helper before the rerun.
+L091	w-mill-meta-11	written	mill-meta	mill-meta-sync-the-hint-handler	Sync the hint handler route so the webhook wake rings the desk once per mail.
+L092	w-mill-meta-12	written	mill-meta	mill-meta-retire-the-stale-card	Retire the stale card and mail the asker. The room can close with state done.
+L093	w-multi-1	written	engineering,qa	multi-fixed-the-null-pointer	Fixed the null pointer in the importer and added a regression test. QA, please verify on the staging build.
+L094	w-multi-2	written	engineering,support	multi-customer-reports-the-export	Customer reports the export crashes with large files. I reproduced it and am filing a bug for engineering with the stack trace.
+L095	w-multi-3	written	legal,sales	multi-the-prospect-s-procurement-sent	The prospect's procurement sent redlines on the order form. Legal needs to review the liability clause before I can close.
+L096	w-multi-4	written	legal,marketing	multi-the-ad-copy-claims	The ad copy claims best in class. Legal has to clear that claim before the campaign goes live.
+L097	w-multi-5	written	finance,people	multi-the-offer-is-approved	The offer is approved for the new analyst. Finance must confirm the budget line and the payroll start date.
+L098	w-multi-6	written	ops,support	multi-outage-in-the-eu	Outage in the EU region. Support is telling customers there is an incident while the on-call mitigates.
+L099	w-multi-7	written	finance,legal	multi-the-audit-asks-for	The audit asks for signed contracts to support the revenue we booked last quarter.
+L100	w-multi-8	written	marketing,research	multi-survey-results-show-buyers	Survey results show buyers care about price over features. Passing the findings to marketing for messaging.

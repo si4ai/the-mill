@@ -1,0 +1,54 @@
+# mill-only stopwords (do not score as office-function tags)
+# pass 1: curated from mill CLI + FUNCTION-LINGO legend; regenerate from CLI later
+# matcher should also strip `mill ...` command lines and code spans before matching
+agent_coord
+assign
+attach
+body-file
+claim
+connect
+connect-wait
+create todo
+desk
+detach
+doing
+focus
+hint
+human_required
+inbox
+join
+lease
+leftover
+mail-thread
+mark
+mill attach
+mill drop
+mill hold
+mill inbox
+mill label
+mill note
+mill prune
+mill rooms
+mill score
+mill trail
+pass --back
+pass --done
+ping
+presence
+prune
+receipt
+remasure
+reply
+roster
+send
+superseded
+todo
+todo --mine
+trail
+unclaim
+unwatch
+waiting_on
+wake
+wake-done
+wall
+watch

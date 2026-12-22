@@ -49,6 +49,7 @@ agent_coord = [
   "web/wall_ui/**/*.md",
   "web/wall_ui/**/*.svg",
   "server/sql/*",
+  "server/concepts/lists/*",
   "install/scripts/*",
 ]
 
