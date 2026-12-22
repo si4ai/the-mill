@@ -61,8 +61,10 @@ def test_selected_suites_follow_the_select_flags():
 def test_fold_into_main_adds_windows_validator_and_the_full_suites():
     fold = dict(PR, PR_BASE_REF="main", PR_HEAD_REF="release/0.8.21")
     got = gp.plan({}, fold)
-    for job in ("pytest_windows", "pytest_macos", "validator_pass", "pytest_full_no_sql", "pytest_full_sql"):
+    for job in ("pytest_windows", "validator_pass", "pytest_full_no_sql", "pytest_full_sql"):
         assert job in got, job
+    # pytest_macos is dropped from the plan until hosted macos runners are reliable.
+    assert "pytest_macos" not in got
     card_onto_main = gp.plan({}, dict(PR, PR_BASE_REF="main"))
     assert "pytest_windows" in card_onto_main and "validator_pass" in card_onto_main
     assert "pytest_macos" not in card_onto_main
@@ -135,8 +137,8 @@ def test_no_workflow_publishes_ci_gate_from_the_jobs_api():
         assert "ci_gate.py" not in text and "ci_gate_signal" not in text and "checks: write" not in text, p.name
 
 
-def test_macos_runs_the_no_sql_suite_on_a_fold_only():
-    """pytest_macos: macOS on a release fold into main only, no SQL (no MySQL there)."""
+def test_macos_is_dropped_from_the_plan():
+    """pytest_macos stays in ci.yml but is not planned on any event until hosted macos runners are reliable."""
     job = _jobs()["pytest_macos"]
     assert job["runs-on"] == "macos-latest"
     assert "tools/ci-lock/ci-macos.txt" in str(job)
@@ -146,7 +148,8 @@ def test_macos_runs_the_no_sql_suite_on_a_fold_only():
     assert "pytest_macos" not in gp.plan({}, {"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/main"})
     assert "pytest_macos" not in gp.plan({}, {"EVENT_NAME": "push", "PUSH_REF": "refs/heads/main"})
     assert "pytest_macos" not in gp.plan({}, {"EVENT_NAME": "push", "PUSH_REF": "refs/tags/v0.8.22"})
-    assert "pytest_macos" in gp.plan({}, dict(PR, PR_BASE_REF="main", PR_HEAD_REF="release/0.8.28"))
+    assert "pytest_macos" not in gp.plan({}, dict(PR, PR_BASE_REF="main", PR_HEAD_REF="release/0.8.28"))
+    assert "pytest_macos" not in gp.plan({}, {"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/main", "MQ_HEAD_REF": "release/0.8.28"})
 
 
 def test_actionlint_runs_on_every_event():
