@@ -8,7 +8,7 @@
  *   design  docs/requirements/beta/activity-states-080.md (PR #226, c2a91f9), sections doing,
  *           hold, seat focus and name retire; the Builder's handoff (lock order, invariants)
  *   code    main 8a80dc1 (v0.8.0; lane B PR #224, re-read at the release):
- *     api/mill/rpc.py   _run_command: with --doing the command and its doing row are one
+ *     api/mill/rpc/dispatch.py   _run_command: with --doing the command and its doing row are one
  *                       request transaction; without --doing a pass or drop still calls
  *                       _doing_finish after the command, but mill_doing_finish writes no
  *                       row (F186): the ship, done or drop move ends the entry on read

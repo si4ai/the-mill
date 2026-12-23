@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SERVER = ROOT / "agent_coord" / "server"
-RPC = SERVER / "api" / "mill" / "rpc.py"
+RPC = SERVER / "api" / "mill" / "rpc"
 
 FORBIDDEN_MODULES = (
     "open_prs_score.py",
@@ -60,12 +60,12 @@ def test_shipped_server_has_no_dev_score_modules():
 
 
 def test_rpc_score_paths_have_no_dev_score_wiring():
-    text = RPC.read_text(encoding="utf-8")
+    text = "\n".join(p.read_text(encoding="utf-8") for p in sorted(RPC.glob("*.py")))
     hits = _IMPORT_DEV.findall(text)
-    assert not hits, f"rpc.py still imports dev score modules: {hits}"
+    assert not hits, f"rpc package still imports dev score modules: {hits}"
     for tok in _DEV_SCORE_TOKENS:
-        assert tok not in text, f"rpc.py still names dev score token {tok!r}"
+        assert tok not in text, f"rpc package still names dev score token {tok!r}"
     # Product cards guards must not attach escapes (Validator Fail / revert).
     assert '"escapes"' not in text and "'escapes'" not in text, (
-        "rpc.py _cards_score_view still surfaces guards.escapes"
+        "rpc/scores.py _cards_score_view still surfaces guards.escapes"
     )

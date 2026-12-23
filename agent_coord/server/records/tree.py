@@ -488,6 +488,8 @@ ROOM_SORTS = frozenset({"recency", "size", "depth", "breadth", "created", "start
 
 
 ROOM_ROOT_LINE_CAP = 200
+# opener text the digest tagger reads (card 976): cut in SQL, one query
+ROOM_TAG_TEXT_CAP = 2000
 
 
 def list_mail_rooms(
@@ -507,7 +509,9 @@ def list_mail_rooms(
     Hex-minted plan names are omitted unless include_hidden.
     digest=True (card 975): one SQL query, no per-room members walk; each row
     carries tree, starter, size, breadth, created, last_at, root (first line,
-    capped), and tags=[] (hook for card 976). Depth and members are omitted.
+    capped), and tags (card 976: up to three {function, weight} office-function
+    tags from the room name and the opener's first 2000 characters, no model
+    calls). Depth and members are omitted.
     """
     key = str(sort or "recency").strip().lower() or "recency"
     if key not in ROOM_SORTS:
@@ -565,7 +569,8 @@ SELECT
   ) AS last_at,
   rm.created AS created,
   sn.name AS starter,
-  SUBSTRING_INDEX(rm.body, CHAR(10), 1) AS root_line
+  SUBSTRING_INDEX(rm.body, CHAR(10), 1) AS root_line,
+  LEFT(rm.body, {ROOM_TAG_TEXT_CAP}) AS root_text
 FROM tree root
 JOIN name n ON n.id = root.name_id AND n.type = 'tree' AND n.trashed IS NULL
 JOIN mail rm ON rm.type = 'mail' AND rm.id = root.id
@@ -581,6 +586,9 @@ ORDER BY {order_sql}
         raw_rows = [dict(zip(cols, r)) for r in cur.fetchall()]
     finally:
         cur.close()
+    from agent_coord.server.concepts.matcher import default_tagger
+
+    tagger = default_tagger()
     out: list[dict[str, Any]] = []
     for row in raw_rows:
         root_id = int(row.get("root_id") or 0)
@@ -595,8 +603,10 @@ ORDER BY {order_sql}
             "root": str(row.get("root_line") or "")[:ROOM_ROOT_LINE_CAP],
         }
         if digest:
-            # Stable empty hook for card 976 concept tags; no members walk.
-            item["tags"] = []
+            # Office-function tags (card 976) from the room name and opener text.
+            item["tags"] = tagger.top_tags(
+                [f"{item['tree']}\n{row.get('root_text') or ''}"]
+            )
         else:
             item["depth"] = int(row.get("depth") or 0)
             item["members"] = _room_member_names_by_root(cn, root_id)

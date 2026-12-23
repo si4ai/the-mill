@@ -1,0 +1,82 @@
+# function: engineering
+# format: phrase<TAB>weight[<TAB>wikidata_id]
+# weights: 3=anchor (exclusive) 2=normal 1=ambiguous (needs same-function anchor)
+# wikidata_id: blank in pass 1
+# source: FUNCTION-LINGO.md + docs/skills/office-*/RESEARCH.md + common industry terms
+api breakage	2
+architecture decision	2
+artifact	1
+backward compatible	2
+branch	1
+branch protection	3
+breaking change	2
+bug fix	2
+build	1
+build artifact	2
+build log	2
+changelog	3
+cherry-pick	2
+ci checks	2
+ci pipeline	2
+code change	2
+code freeze	3
+code owner	2
+code review	3
+codebase	3
+commit message	3
+compile error	3
+container image	2
+contributor	2
+dependency bump	2
+deploy	1
+deprecation	2
+feature flag	3
+feature work	2
+flaky ci	2
+forge pr	2
+ga release	2
+git commit	3
+green build	2
+hotfix	2
+implement	2
+integration branch	2
+interface change	2
+issue tracker	2
+library consumer	2
+lint	2
+maintainer	2
+merge	1
+merge conflict	3
+merge queue	2
+module boundary	2
+monorepo	2
+nightly build	2
+package build	2
+pipeline	1
+pull request	3
+pull request review	2
+rebase	2
+red build	2
+refactor	3
+release	1
+release candidate	3
+release notes	2
+request changes	2
+review	1
+reviewer	2
+sdk	2
+semver	3
+ship	1
+source control	3
+spike	2
+squash merge	2
+static analysis	2
+tag release	2
+tech debt	3
+ticket	1
+trunk based	2
+typecheck	2
+unit test failure	2
+version bump	2
+wheel package	2
+working software	2

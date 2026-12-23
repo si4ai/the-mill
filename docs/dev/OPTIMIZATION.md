@@ -51,7 +51,7 @@ Entry format:
 
 ### 1. Room read fetches the whole room to answer yes/no questions
 - Pattern: 1, 2, 3
-- Where: `agent_coord/server/api/mill/rpc.py:1190-1300` (mail-thread),
+- Where: `agent_coord/server/api/mill/rpc/` (mail-thread),
   `agent_coord/server/records/mail.py:429-494, 608-620, 687-751, 780-837`,
   `agent_coord/server/admin/guard.py:27-34`
 - Rows: participant check on a 719-letter room reads 719 letters with bodies
@@ -70,7 +70,7 @@ Entry format:
 ### 2. Inbox fetches the whole mailbox, then drops read letters in code
 - Pattern: 1, 2, 5, 6
 - Where: `agent_coord/server/sql/sp_mail.sql:388-411`,
-  `agent_coord/server/api/mill/rpc.py:221-268`
+  `agent_coord/server/api/mill/rpc/`
 - Rows: busiest desk 1,281 -> 0; others about 1,000 -> 100; bodies on every row
 - Before: 8.3 to 11.8 ms (filesort of all rows). After: rewrite alone 1.3 to
   1.8 ms; rewrite plus index 0.12 to 0.51 ms
@@ -87,7 +87,7 @@ Entry format:
 
 ### 3. Todo list filters done cards, rosters and search text in code
 - Pattern: 1, 2, 4
-- Where: `agent_coord/server/api/mill/rpc.py:308-405`,
+- Where: `agent_coord/server/api/mill/rpc/`,
   `agent_coord/client/http.py:558-634`, `agent_coord/server/sql/sp_todo.sql:254-291`
 - Rows: default list 248 -> 103 (145 done cards with about 870-byte bodies
   dropped); id peek 248 -> 1; `--all` makes one call per live roster (14)
@@ -104,7 +104,7 @@ Entry format:
 
 ### 4. Send scans every seat to read one desk's last update
 - Pattern: 1, 2
-- Where: `agent_coord/server/api/mill/rpc.py:840-867`
+- Where: `agent_coord/server/api/mill/rpc/`
 - Rows: up to 70 seats with recent-activity JSON -> 1 timestamp per recipient
 - Before: 2.9 to 3.4 ms. After: under 0.05 ms
 - Fix: `SELECT desk_id, updated FROM join WHERE desk_id IN (...)`
@@ -116,7 +116,7 @@ Entry format:
 ### 5. Connect and hold peek read every hold
 - Pattern: 1
 - Where: `agent_coord/server/records/hold.py:31-80`,
-  `agent_coord/server/api/mill/rpc.py:1726-1750`,
+  `agent_coord/server/api/mill/rpc/`,
   `agent_coord/server/records/floor/` (formerly records/floor.py:1794-1810)
 - Rows: 18 -> 0 to 2 (one desk, one resource, or held rows only)
 - Before: 0.32 ms plus label subqueries. After: 0.03 to 0.05 ms
@@ -127,7 +127,7 @@ Entry format:
 
 ### 6. Whole name catalog loaded to check one roster
 - Pattern: 1, 2
-- Where: `agent_coord/server/api/mill/rpc.py:35-57, 443-453`;
+- Where: `agent_coord/server/api/mill/rpc/`;
   `agent_coord/server/records/floor/` (formerly records/floor.py:732, 1066-1073, 1546-1547, 1660, 1945)
 - Rows: 326 -> 1 boolean
 - Before: 0.19 ms plus about 4 ms client. After: 0.028 ms
@@ -154,7 +154,7 @@ Entry format:
 
 ### 8. Mark checks each id with a full letter fetch and a loop
 - Pattern: 1, 4
-- Where: `agent_coord/server/api/mill/rpc.py:2432-2450`
+- Where: `agent_coord/server/api/mill/rpc/`
 - Rows: letter, body and every recipient per id, two calls per id -> 1 boolean per id
 - Before: 2 procedure calls per id. After: one primary key query for all ids (0.03 ms)
 - Fix: `SELECT id FROM mail_to WHERE type='mail' AND desk_id=? AND id IN (...)`
@@ -162,7 +162,7 @@ Entry format:
 
 ### 9. Room name lookups read the whole tree
 - Pattern: 1, 2
-- Where: `agent_coord/server/api/mill/rpc.py:915-936, 1060-1080, 1424-1432, 2321-2325`
+- Where: `agent_coord/server/api/mill/rpc/`
 - Rows: up to 719 -> 1
 - Before: 0.95 ms plus about 9 ms client. After: 0.03 to 0.10 ms
 - Fix: `EXISTS`, `WHERE name_id=? AND lft=1`, or

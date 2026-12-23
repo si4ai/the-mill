@@ -1,6 +1,6 @@
 ---
 name: verify-mail-code-recovery
-description: Check that the mill's mail send/reply/open guards still implement fail-loud body size limits, no orphan letters, first-open kept, and one receipt per recipient. Use when a change touches rpc.py _h_send/_h_reply/_h_mark, sp_mail.sql mill_mail_insert, or sp_opened.sql mill_mail_open, or when someone asks whether an oversized letter is refused, an empty recipient set can leave an orphan row, or a second open can rewrite the first stamp or double a receipt.
+description: Check that the mill's mail send/reply/open guards still implement fail-loud body size limits, no orphan letters, first-open kept, and one receipt per recipient. Use when a change touches rpc/mail.py _h_send/_h_reply/_h_mark, sp_mail.sql mill_mail_insert, or sp_opened.sql mill_mail_open, or when someone asks whether an oversized letter is refused, an empty recipient set can leave an orphan row, or a second open can rewrite the first stamp or double a receipt.
 ---
 
 # verify mail delivery and recovery against the code
@@ -21,7 +21,7 @@ first-open / one-receipt rules those assume. Package:
 
 Sync commit (in `run.sh` as `SYNC`, currently ce115f8eb70e7e360b80974ec62e177e7771199f):
 
-- body refuse: `rpc.py` `_h_send` / `_h_reply` (1557-1558, 1914-1915)
+- body refuse: `rpc/mail.py` `_h_send` / `_h_reply`
 - orphan refuse: `sp_mail.sql` `mill_mail_insert` (281-283)
 - open lock + first stamp: `sp_opened.sql` `mill_mail_open` (29-36, 41)
 

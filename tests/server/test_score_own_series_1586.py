@@ -42,9 +42,12 @@ def test_a_bare_name_reads_the_askers_series(three_desks, asker) -> None:
     assert out["owner"] == asker
 
 
-def test_an_asker_with_no_series_reads_the_first(three_desks) -> None:
+def test_an_asker_with_no_series_is_told_so_and_gets_one_line_per_desk(three_desks) -> None:
+    # Card 1593: no silent fall back to the newest-updated desk's series.
     out = three_desks._h_score(_Book(), {"name": NAME}, "the-mill", "auditor")
-    assert out["owner"] == "builder"
+    assert "owner" not in out and "points" not in out
+    assert "auditor has no series named" in out["note"]
+    assert [o["desk"] for o in out["others"]] == ["builder", "validator", "gardener"]
 
 
 def test_the_roster_list_carries_no_error_blocks(monkeypatch) -> None:

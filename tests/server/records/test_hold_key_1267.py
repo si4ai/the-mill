@@ -203,6 +203,85 @@ def test_forced_drop_by_admin_still_works(book, monkeypatch) -> None:
     assert len(force) == 1 and _meta(force[0]) == {"by": _did(cn, ADMIN)}
 
 
+def _fail_row_on(cn, hid: int, reason: str):
+    """Make the transition insert of one hold and reason fail, to prove the row shares the transaction."""
+    import contextlib
+
+    @contextlib.contextmanager
+    def armed():
+        name = f"t1271_{reason}_{hid}"
+        cur = cn.cursor()
+        cur.execute(f"DROP TRIGGER IF EXISTS {name}")
+        cur.execute(
+            f"CREATE TRIGGER {name} BEFORE INSERT ON transition FOR EACH ROW "
+            f"IF NEW.activity_type = 'hold' AND NEW.activity_id = {int(hid)} AND NEW.reason = '{reason}' THEN "
+            "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'forced row failure'; END IF"
+        )
+        try:
+            yield
+        finally:
+            cur.execute(f"DROP TRIGGER IF EXISTS {name}")
+            cur.close()
+
+    return armed()
+
+
+def _hold_id(cn, res: str) -> int:
+    return int(rows_done(
+        cn,
+        "SELECT h.id FROM hold h JOIN name n ON n.id = h.resource_id WHERE n.type = 'res' AND n.name = %s",
+        (res,),
+    )[0]["id"])
+
+
+def test_refused_keyless_drop_leaves_its_row(book, monkeypatch) -> None:
+    """SPIN K04 SPIN K30: a refused keyless drop writes hold_refuse (op drop) in the procedure's transaction."""
+    cn = book
+    monkeypatch.setenv("AGENT_COORD_TRUST", "limited")
+    res = "h1267/keyless-refused"
+    _take(cn, A, res)
+    rec_join.mark_socket(cn, A, up=True)
+    for want in (1, 2):
+        out = _drop(cn, B, res)
+        assert out["released"] is False, out
+        ref = [r for r in _rows(cn, res) if r["reason"] == "hold_refuse"]
+        assert len(ref) == want, ref
+        assert _meta(ref[-1]) == {"op": "drop", "asker": _did(cn, B), "holder": _did(cn, A)}
+    assert _holder(cn, res) == A
+
+
+def test_refused_keyless_drop_is_not_answered_without_its_row(book, monkeypatch) -> None:
+    """SPIN K30: when the refusal row cannot be written the command fails; it never answers unrecorded."""
+    cn = book
+    monkeypatch.setenv("AGENT_COORD_TRUST", "limited")
+    res = "h1267/keyless-norow"
+    _take(cn, A, res)
+    rec_join.mark_socket(cn, A, up=True)
+    hid = _hold_id(cn, res)
+    with _fail_row_on(cn, hid, "hold_refuse"):
+        with pytest.raises(Exception) as ei:
+            _drop(cn, B, res)
+    assert "forced row failure" in str(ei.value)
+    assert [r for r in _rows(cn, res) if r["reason"] == "hold_refuse"] == []
+    assert _holder(cn, res) == A
+
+
+def test_forced_drop_is_not_committed_without_its_row(book, monkeypatch) -> None:
+    """SPIN K30: the override's hold_force row shares the release transaction; no row, no release."""
+    cn = book
+    monkeypatch.setenv("AGENT_COORD_TRUST", "limited")
+    res = "h1267/force-norow"
+    _take(cn, A, res)
+    rec_join.mark_socket(cn, A, up=True)
+    hid = _hold_id(cn, res)
+    with _fail_row_on(cn, hid, "hold_force"):
+        with pytest.raises(Exception) as ei:
+            _drop(cn, ADMIN, res)
+    assert "forced row failure" in str(ei.value)
+    assert _holder(cn, res) == A
+    assert [r for r in _rows(cn, res) if r["reason"] == "hold_force"] == []
+
+
 def test_handoff_spends_the_key_and_mints_a_new_one(book) -> None:
     """K25: the receiver re-keys; the sender's copy is spent and cannot free it."""
     cn = book

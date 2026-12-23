@@ -6,7 +6,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SQL = (ROOT / "agent_coord" / "server" / "sql" / "sp_beta_name.sql").read_text(encoding="utf-8")
 FN = (ROOT / "agent_coord" / "server" / "sql" / "fn_name.sql").read_text(encoding="utf-8")
-RPC = (ROOT / "agent_coord" / "server" / "api" / "mill" / "rpc.py").read_text(encoding="utf-8")
+RPC_DIR = ROOT / "agent_coord" / "server" / "api" / "mill" / "rpc"
+RPC = "\n".join(p.read_text(encoding="utf-8") for p in sorted(RPC_DIR.glob("*.py")))
 
 
 def _proc(text: str, name: str) -> str:

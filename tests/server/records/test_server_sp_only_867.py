@@ -1,6 +1,6 @@
 """The server calls stored procedures only (card 867, beta lane L2). Rows F150-F154.
 
-The card guards used to run in rpc.py (_pass_one, _h_yield, _h_claim) and then
+The card guards used to run in rpc/cards.py (_pass_one, _h_yield, _h_claim) and then
 write the new status with a second call: a check-then-write race, since two
 desks could pass the same check before either wrote. They now run inside one
 SP call under the card's row lock, with the same refusal texts. The raw-SQL

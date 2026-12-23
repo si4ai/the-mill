@@ -41,8 +41,8 @@ package keeps the SQL/Python *markers* those assume.
   `hold_refresh` (`handoff-new-kh`).
 - `RefusalRecorded`: SPIN K17/M36; this check keeps the `hold_refuse` rows
   before the commit in `mill_hold_upsert` and `mill_hold_drop`. The keyless
-  refusal written by `_h_drop` after the decision is SPIN K30 (card 1271),
-  not modelled here.
+  refusal (`mill_hold_refuse_other`) and the override's hold_force row
+  (`mill_hold_release_other`) are written in their own transactions (card 1271, SPIN K30/K31).
 - `ExpectGuardHolds` / `AlreadyFreeHonest`: F223 pytest covers Admin/stale
   scenarios; this check keeps `desk_id = v_expect`, `holder changed`, and
   `already free`, and no own-desk `kept` branch (`release-other-no-own-kept`,
@@ -94,5 +94,5 @@ token-free).
 - no auto-expire / no TTL: re-anchored here as `known/no_ttl` (same class as
   SPIN H11). Card 1013 (`hold-no-auto-expire`, loop:2); card 1267 keeps no
   expiry by design (SPIN K22). The known check is model-side (letter 4252).
-- card 941: the override's `hold_force` row is still written after the commit.
-- card 1271: a refused keyless drop's row is soft-fail (SPIN K30).
+- card 941 and card 1271: the override's `hold_force` row and a refused keyless drop's row are
+  written in the procedure's transaction (SPIN K30/K31); a failed write raises.

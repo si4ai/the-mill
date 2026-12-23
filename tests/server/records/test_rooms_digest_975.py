@@ -173,3 +173,24 @@ def test_digest_is_one_sql_query_no_members_walk(cn, digest_office, monkeypatch)
     assert calls["n"] == 0, "digest must not walk members per room"
 
 
+
+
+def test_digest_tags_a_room_from_its_opener_text(cn, digest_office):
+    """Card 976: office words in the opener become weighted function tags."""
+    book = digest_office["book"]
+    rpc._h_send(
+        book,
+        {
+            "src": "dg_a",
+            "dst": "dg_b",
+            "body": "short title\nThe vendor invoice does not match the purchase order",
+            "name": "dg-pay",
+        },
+        "dg",
+        "dg_a",
+    )
+    out = rpc._h_rooms(book, {"digest": True}, "dg", "dg_a")
+    row = {r["tree"]: r for r in _dg(out["rooms"])}["dg-pay"]
+    assert row["tags"][0]["function"] == "finance"
+    assert row["tags"][0]["weight"] >= 2
+    assert row["root"] == "short title"

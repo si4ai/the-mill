@@ -1,0 +1,74 @@
+# function: people
+# format: phrase<TAB>weight[<TAB>wikidata_id]
+# weights: 3=anchor (exclusive) 2=normal 1=ambiguous (needs same-function anchor)
+# wikidata_id: blank in pass 1
+# source: FUNCTION-LINGO.md + docs/skills/office-*/RESEARCH.md + common industry terms
+advance candidate	2
+approval	1
+ats	3
+background check	3
+badge access	2
+bar raiser	2
+benefits	2
+buddy program	2
+calibrated hire	2
+calibration	2
+candidate	2
+careers page	2
+checklist	1
+coding interview	2
+comp band	2
+debrief	3
+diversity hiring	2
+employer brand	2
+equipment request	2
+equity grant	2
+handoff	1
+headcount	3
+hired	2
+hiring manager	3
+hris	3
+internal transfer	2
+interview	2
+interview loop	3
+interview notes	2
+job description	3
+leave request	2
+leveling	2
+manager 1:1	2
+new hire	2
+offboarding	3
+offer	1
+offer letter	3
+onboarding	1
+onboarding checklist	3
+onsite	2
+open role	2
+org chart	2
+panel	1
+parental leave	2
+payroll change	2
+performance improvement	2
+performance review	3
+phone screen	2
+pip	2
+pipeline	1
+probation	2
+promotion packet	2
+pto	3
+recruiter	3
+referral	2
+reject candidate	2
+reporting line	2
+req	1
+requisition	3
+review	1
+score	1
+skip level	2
+sourcer	2
+start date	2
+succession	2
+take home	2
+talent review	2
+title change	2
+virtual interview	2

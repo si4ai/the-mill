@@ -1,0 +1,74 @@
+# function: finance
+# format: phrase<TAB>weight[<TAB>wikidata_id]
+# weights: 3=anchor (exclusive) 2=normal 1=ambiguous (needs same-function anchor)
+# wikidata_id: blank in pass 1
+# source: FUNCTION-LINGO.md + docs/skills/office-*/RESEARCH.md + common industry terms
+1099	2
+account	1
+accounts payable	3
+accounts receivable	3
+accrual	3
+ach payment	2
+amortization	2
+ap run	3
+approval	1
+approval chain	2
+audit	1
+audit package	2
+bank feed	2
+budget	1
+budget vs actual	2
+burn rate	2
+capex	2
+card expense	2
+cash position	2
+chargeback	2
+chart of accounts	3
+close	1
+close the books	2
+coding	1
+cost center	3
+credit memo	2
+deferred revenue	2
+depreciation	2
+exception	1
+expense report	3
+forecast	1
+forecast model	2
+general ledger	3
+gl coding	3
+goods receipt	2
+headcount budget	2
+invoice	3
+journal entry	3
+ledger	2
+month-end close	3
+opex	2
+payable	2
+payment	1
+payroll	3
+period close	2
+petty cash	2
+po	1
+procurement request	2
+purchase order	3
+receipt match	2
+receivable	2
+reconciliation	3
+refund posting	2
+remittance	2
+revenue recognition	2
+runway	2
+sales tax	2
+segregation of duties	2
+sox control	2
+spend ask	2
+tax filing	2
+three way match	2
+treasury	2
+variance	2
+vat	2
+vendor invoice	2
+vendor payment	2
+w9	2
+wire transfer	2

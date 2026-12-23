@@ -1,0 +1,75 @@
+# function: marketing
+# format: phrase<TAB>weight[<TAB>wikidata_id]
+# weights: 3=anchor (exclusive) 2=normal 1=ambiguous (needs same-function anchor)
+# wikidata_id: blank in pass 1
+# source: FUNCTION-LINGO.md + docs/skills/office-*/RESEARCH.md + common industry terms
+a/b test	3
+approval	1
+asset	1
+audience list	2
+blog post	2
+brand approval	3
+brand guidelines	2
+brief	1
+campaign	1
+campaign brief	3
+case study	2
+channel	1
+click rate	2
+cms publish	2
+content calendar	3
+conversion rate	3
+copy	2
+copy deck	3
+creative	2
+creative asset	3
+cta	2
+dam asset	2
+demand gen	2
+email drip	2
+embargo	3
+enablement kit	2
+faq for support	2
+funnel	2
+go to market	2
+gtm	2
+handoff	1
+hero image	2
+influencer	2
+keyword	2
+kpi	1
+landing page	3
+launch	1
+launch checklist	2
+lead magnet	2
+marketing campaign	3
+messaging	2
+meta description	2
+newsletter	3
+nurture	2
+open rate	2
+organic search	2
+organic social	2
+paid ads	2
+paid social	2
+persona	2
+positioning	2
+ppc	2
+press release	3
+product marketing	2
+publish	1
+reach metric	3
+review	1
+review cycle	2
+sales one-pager	2
+segment	2
+seo	3
+social post	2
+style guide	2
+target audience	2
+tone of voice	2
+top of funnel	2
+unsubscribe	2
+utm	3
+webinar	2
+whitepaper	2

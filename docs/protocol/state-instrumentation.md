@@ -2,7 +2,7 @@
 
 State map for card 1001 children (0.8.6). Sync: `origin/main` `ce115f8`.
 
-**Sources:** `docs/protocol/activity-states.md`; `verify/spin/{wake,mail,holds,doing,todo}.pml`; verify packages wake/mail/hold/doing-code (PRs #330-#334) and todo-code (#270); code under `agent_coord/server/{wake,push,hold_blocked,score_tick,score_series}.py`, `api/mill/rpc.py`, `sql/*.sql`.
+**Sources:** `docs/protocol/activity-states.md`; `verify/spin/{wake,mail,holds,doing,todo}.pml`; verify packages wake/mail/hold/doing-code (PRs #330-#334) and todo-code (#270); code under `agent_coord/server/{wake,push,hold_blocked,score_tick,score_series}.py`, `api/mill/rpc/`, `sql/*.sql`.
 
 **Rule:** one durable server event per protocol transition.
 
@@ -129,7 +129,7 @@ Letter: **none -> live -> deleted**. Per recipient (`mail_to`): **unread -> hand
 | M10 | live | delivered to desk | push row / live frame | `push_queue.created` `sp_push.sql:31`; outcome later | **980 delivered** (partial: outcome not a time series event) |
 | M11 | delivered | woken | wake POST for mail | log `_wake_log` only | **980 woken** + **1002** |
 | M12 | handled/unread | answered | reply under thread | reply `mail.created` | **980 answered** |
-| M13 | * | refused | body `len>4096` | raise only `rpc.py:1557-1558`, `1914-1915` (**no event**) | **gap -> 980** size-limit hit **dropped, card 1454: no writer** |
+| M13 | * | refused | body `len>4096` | raise only `rpc/mail.py` (**no event**) | **gap -> 980** size-limit hit **dropped, card 1454: no writer** |
 | M14 | insert | rolled back | no recipients | SIGNAL `sp_mail.sql` orphan guard | refuse path; **980** should count refuses **dropped, card 1454: no writer** |
 
 ### Failure / recovery
@@ -288,7 +288,7 @@ States: **no_row | free | held** (desk_id null vs set). No TTL in code (`holds.p
 
 ## 6. Score (`activity.type=score`) - 0.8.6 target, per plan
 
-Score **stays an activity**. Desks **no longer write** it; the **server** writes every point/definition from real state changes in wake/mail/todo/doing/hold (new card **score-read-only** under 1001). Current ce115f8 still has desk `mill score` (`rpc.py:3108` `_h_score`) and SPIN `Writer` desks in `verify/spin/score.pml`.
+Score **stays an activity**. Desks **no longer write** it; the **server** writes every point/definition from real state changes in wake/mail/todo/doing/hold (new card **score-read-only** under 1001). Current ce115f8 still has desk `mill score` (`rpc/scores.py` `_h_score`) and SPIN `Writer` desks in `verify/spin/score.pml`.
 
 ### States (unchanged shape)
 
@@ -322,7 +322,7 @@ Desk-side publish paths to revisit for score-read-only are listed for the build 
 | Event | Fits on | Notes |
 |-------|---------|-------|
 | Owed wake never fired | **1002** (and fix **1005**) | unread/push owed with no successful wake in bound |
-| Size-limit hit | **980** | send + reply refuse `rpc.py:1557-1558`, `1914-1915`; also read/notice paths if capped |
+| Size-limit hit | **980** | send + reply refuse `rpc/mail.py`; also read/notice paths if capped |
 | Retries per command | **cross-cut** | every child records client/server retry count+outcome on its commands |
 | Why wake fired | **1002** | hold_release \| room_or_fyi_mail \| rering_handled \| version_notice \| other |
 

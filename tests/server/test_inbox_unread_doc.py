@@ -10,7 +10,7 @@ def test_regression_row_f21_documented():
 
 
 def test_inbox_handler_uses_the_page_procedure():
-    src = (ROOT / "agent_coord" / "server" / "api" / "mill" / "rpc.py").read_text(encoding="utf-8")
+    src = (ROOT / "agent_coord" / "server" / "api" / "mill" / "rpc" / "mail.py").read_text(encoding="utf-8")
     start = src.index("def _h_inbox(")
     body = src[start : src.index("\ndef ", start + 10)]
     assert "rec_mail.inbox(" in body

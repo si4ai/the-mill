@@ -1,0 +1,75 @@
+# function: legal
+# format: phrase<TAB>weight[<TAB>wikidata_id]
+# weights: 3=anchor (exclusive) 2=normal 1=ambiguous (needs same-function anchor)
+# wikidata_id: blank in pass 1
+# source: FUNCTION-LINGO.md + docs/skills/office-*/RESEARCH.md + common industry terms
+addendum	2
+amendment	2
+aml review	2
+approval	1
+audit	1
+audit trail	2
+block	1
+block ship	2
+board consent	2
+ccpa	2
+clause	2
+clean copy	2
+clear	1
+clear ship	2
+clearance	2
+clickwrap	2
+compliance	2
+contract	1
+copyright notice	2
+counsel	3
+countersign	2
+customer agreement	2
+data processing agreement	3
+dpa	3
+e-signature	3
+escalate	1
+executed agreement	2
+execution version	2
+export control	2
+fallback clause	2
+gdpr	2
+governing law	3
+hold	1
+in-house counsel	2
+indemnity	3
+intellectual property	3
+kyb	2
+legal hold notice	3
+legal matter	3
+legal ops	2
+liability cap	3
+license	1
+mark up	2
+msa	3
+nda	3
+negotiation	2
+open source license	2
+opinion	1
+order form	2
+outside counsel	2
+patent	2
+playbook clause	2
+privacy policy	3
+privacy review	2
+privilege	2
+records hold	2
+redline	3
+retention policy	2
+review	1
+sanctions check	2
+security questionnaire	2
+signature packet	2
+soc2 ask	2
+sow	2
+statement of work	2
+subprocessor	2
+terms of service	3
+trademark	2
+vendor agreement	2
+withhold	2
