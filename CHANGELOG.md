@@ -10,6 +10,21 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 ## New changes
 
+0.8.28 (2026-12-22)
+
+- ci: pin repo-context-optimizer 0.3.7 in the rco lock
+- ci: run pytest_macos on release folds only and group dependabot updates
+- fix(tw): write each stream's log line whole so stdout and stderr do not split each other
+- card 1593: named score read lists the asker's own series first and one line per other desk; retire score takes the asker's own series
+- ci: drop pytest_macos from the gate plan until hosted macos runners are reliable
+- holds: write the keyless drop refusal and the hold_force row in the procedure transaction (card 1271)
+- feat: `mill rooms --digest` tags rooms with office functions from shipped phrase lists (cards 976, 1339)
+- refactor: split agent_coord/server/api/mill/rpc.py into the agent_coord/server/api/mill/rpc/ package, no behavior change
+- build: sync ci-lock updates and raise runtime floors for 0.8.28
+- bump to 0.8.28rc1
+
+## Last changes
+
 0.8.27 (2026-12-21)
 
 - docs: add generic webhook wake pattern docs and helper
@@ -28,15 +43,3 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 - feat: add per-item wake re-ring damping for hints and receipts (card #1615)
 - feat: auto-mark FYI letters and close no-op wakes in mill-wake-check (card #1614)
 - bump to 0.8.27rc1
-
-## Last changes
-
-0.8.26 (2026-12-21)
-
-- mill-desk skill: planning habit to close or retire finished, superseded, not-a-bug, or stale cards.
-- build(deps): bump semver from 7.8.5 to 7.8.6 in /tools/wall-validators
-- ci: pin repo-context-optimizer 0.3.3 in the rco lock
-- ci: run hidden_code_report on pull_request only
-- tw: mill connected works under tw, and mill status names the paired session (cards 1605 1606)
-- pair: mill pair --env pairs a same-user shell on this box with no hand-passed code (card 1607)
-- bump to 0.8.26rc1
