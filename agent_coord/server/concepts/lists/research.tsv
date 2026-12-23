@@ -1,0 +1,70 @@
+# function: research
+# format: phrase<TAB>weight[<TAB>wikidata_id]
+# weights: 3=anchor (exclusive) 2=normal 1=ambiguous (needs same-function anchor)
+# wikidata_id: blank in pass 1
+# source: FUNCTION-LINGO.md + docs/skills/office-*/RESEARCH.md + common industry terms
+a/b experiment	2
+affinity map	3
+assumption	2
+benchmark study	2
+bias check	2
+brief	1
+challenge	1
+citation	2
+competitive analysis	2
+concept test	2
+confidence interval	2
+confound	2
+consent form research	2
+control group	2
+dataset	3
+decide	2
+decision	1
+decision brief	3
+decision record	2
+diary study	3
+ethnography	2
+experiment	1
+experiment design	3
+field study	2
+findings	1
+findings memo	3
+hypothesis	3
+incentive	2
+insight	1
+interview guide	2
+limitations	2
+literature review	3
+market sizing	2
+methods note	2
+observational study	2
+opportunity area	2
+p-value	2
+park	1
+participant	2
+persona research	3
+pre-registration	2
+primary research	2
+problem statement	2
+protocol	2
+prototype test	2
+qualitative coding	3
+recommendation	1
+recruiting participants	2
+replication	2
+research backlog	2
+research question	3
+review	1
+riskiest assumption	2
+sample size	3
+secondary research	2
+statistical significance	2
+survey	1
+synthesis	3
+synthesize	2
+theme	2
+transcript	2
+treatment group	2
+usability study	3
+user interview	3
+validation plan	2

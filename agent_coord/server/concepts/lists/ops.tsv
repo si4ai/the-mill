@@ -1,0 +1,76 @@
+# function: ops
+# format: phrase<TAB>weight[<TAB>wikidata_id]
+# weights: 3=anchor (exclusive) 2=normal 1=ambiguous (needs same-function anchor)
+# wikidata_id: blank in pass 1
+# source: FUNCTION-LINGO.md + docs/skills/office-*/RESEARCH.md + common industry terms
+action item	2
+alert	2
+alert fatigue	2
+blameless	3
+blue green	2
+canary deploy	2
+capacity	2
+change freeze	2
+change request	3
+close	1
+dashboard alert	2
+degraded	2
+deploy	1
+deploy window	2
+disk full	2
+drain	1
+drain window	2
+error budget	3
+error rate	2
+escalation	1
+failback	2
+failover	2
+follow-the-sun	3
+full outage	2
+health check	2
+impact stopped	2
+incident	1
+incident closed	2
+incident commander	3
+latency spike	2
+maintenance window	3
+memory pressure	2
+mitigation	3
+noise alert	2
+observability	2
+on-call	2
+on-call rotation	3
+oncall handoff	2
+oncall schedule	2
+outage	3
+page	2
+pager	2
+pagerstorm	2
+partial outage	2
+pipeline	1
+playbook	2
+postmortem	3
+release	1
+resolution	1
+restore service	2
+rollback	2
+rollback plan	3
+root cause	2
+runbook	3
+runbook step	2
+saturation	2
+service health	3
+sev1	3
+sev2	3
+sev3	3
+severity	1
+site reliability	2
+sla	1
+slo	2
+sre	2
+stakeholder comms	2
+status page	2
+ticket	1
+toil	2
+triage	2
+uptime	3

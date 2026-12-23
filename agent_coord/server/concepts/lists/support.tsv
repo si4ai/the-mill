@@ -1,0 +1,75 @@
+# function: support
+# format: phrase<TAB>weight[<TAB>wikidata_id]
+# weights: 3=anchor (exclusive) 2=normal 1=ambiguous (needs same-function anchor)
+# wikidata_id: blank in pass 1
+# source: FUNCTION-LINGO.md + docs/skills/office-*/RESEARCH.md + common industry terms
+account access	2
+agent assist	3
+backlog	1
+billing question	2
+bug intake	2
+canned response	2
+case note	2
+chat support	2
+close	1
+close ticket	2
+csat	3
+customer	2
+customer effort	2
+customer issue	1
+customer reply	2
+customer ticket	3
+customer unblocked	3
+email support	2
+end user	2
+enterprise support	2
+escalation	1
+escalation path	2
+faq update	2
+feature request intake	2
+first contact resolution	2
+first response	3
+functional escalation	2
+help center	3
+hierarchical escalation	2
+how to question	2
+impact urgency	2
+incident	1
+incident vs request	2
+kb article	2
+knowledge base	3
+l1 support	3
+l2 support	3
+l3 support	3
+macro	2
+macro reply	3
+nps followup	2
+password reset request	2
+phone support	2
+priority	1
+queue	1
+refund request	2
+reopen	2
+reopen ticket	3
+resolution	1
+resolved ticket	2
+response time	2
+satisfaction survey	2
+self service	2
+service desk	3
+service request	3
+severity ticket	2
+sla	1
+sla breach	2
+sla met	2
+sla timer	2
+support case	2
+support handoff	2
+support queue	3
+ticket	1
+ticket backlog	2
+ticket priority	2
+time to resolve	2
+user report	2
+vip customer	2
+workaround	2

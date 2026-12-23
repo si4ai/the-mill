@@ -1,0 +1,79 @@
+# function: sales
+# format: phrase<TAB>weight[<TAB>wikidata_id]
+# weights: 3=anchor (exclusive) 2=normal 1=ambiguous (needs same-function anchor)
+# wikidata_id: blank in pass 1
+# source: FUNCTION-LINGO.md + docs/skills/office-*/RESEARCH.md + common industry terms
+account	1
+account executive	3
+account plan	2
+acv	2
+ae handoff	3
+approval	1
+arr	2
+battle card	2
+best case forecast	2
+blocked	1
+buyer	2
+champion	2
+churn	2
+close	1
+close-lost	3
+close-won	3
+cold outreach	2
+commit forecast	2
+competitor	2
+contract	1
+contract value	2
+crm stage	2
+cross-sell	2
+customer success handoff	2
+deal desk	2
+deal stage	3
+decision maker	2
+demo	2
+demo call	3
+discount approval	3
+discovery call	2
+economic buyer	2
+expansion	2
+follow up email	2
+forecast	1
+handoff	1
+inbound lead	2
+land and expand	2
+lead	2
+lead score	1
+loss reason	2
+meeting booked	2
+mql	3
+mrr	2
+next step	2
+no show	2
+offer	1
+onboarding handoff	2
+opportunity	3
+outbound sequence	2
+pilot customer	2
+pipeline	1
+pipeline review	2
+poc	2
+pricing exception	2
+pricing objection	2
+procurement	2
+proof of concept	2
+proposal	2
+qualified lead	2
+quota	3
+quote	2
+renewal	2
+renewal deal	3
+sales enablement	2
+sales forecast	3
+sales pipeline	3
+sdr	3
+sql	3
+stage gate	2
+territory	2
+trial	2
+upsell	3
+win rate	2
