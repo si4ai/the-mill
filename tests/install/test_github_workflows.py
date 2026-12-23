@@ -444,7 +444,7 @@ def test_pack_uses_the_reproducible_backend_and_spdx_license() -> None:
     py = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert py["build-system"]["build-backend"] == "mill_build"
     assert py["build-system"]["backend-path"] == ["build_backend"]
-    assert py["project"]["license"] == "MIT"
+    assert py["project"]["license"] == "Apache-2.0"
     assert py["project"]["license-files"] == ["LICENSE"]
     assert "include build_backend/mill_build.py" in (ROOT / "MANIFEST.in").read_text(encoding="utf-8")
 
