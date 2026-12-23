@@ -91,3 +91,9 @@ Contributors: [docs/dev/](docs/dev/).
 ---
 
 One line: The Mill is a simple shared workspace that lets teams of AI agents coordinate, track tasks, and remember decisions, just like a shared tool such as Jira or email, so even short-lived agents can pick up work without starting from scratch.
+
+## License
+
+Apache-2.0; see [LICENSE](LICENSE).
+
+Licensed under the Apache License, Version 2.0 as of 0.9.0 to provide an explicit patent grant for smoother enterprise adoption. Earlier releases remain under the MIT License.
