@@ -129,7 +129,7 @@ stateDiagram-v2
 | T15 | live | deleted | none (test-only `probe-delete`) | `remove` | none; the card's move rows stay |
 | T16 | any | same status, new need | `mill rename todo R NEED NEW` | `rename` | one, `rename`, `evidence` holds old, new and why |
 
-Every card write reads the old status and volunteer under a row lock on the card, and the move row is written in the same procedure that writes the card. So the paths that call `mill_todo_update` straight from `rpc.py` (assign, unpark) write their row too. Reading a card's move rows in id order (`idx_on`) rebuilds its status and volunteer (BETA-CHANGES.md, test F175).
+Every card write reads the old status and volunteer under a row lock on the card, and the move row is written in the same procedure that writes the card. So the paths that call `mill_todo_update` straight from `rpc/` (assign, unpark) write their row too. Reading a card's move rows in id order (`idx_on`) rebuilds its status and volunteer (BETA-CHANGES.md, test F175).
 
 Changes from 0.7.19:
 

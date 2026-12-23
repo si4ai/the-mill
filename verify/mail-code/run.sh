@@ -17,7 +17,7 @@ HERE=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/../.." && pwd)
 OUT=${MAIL_CODE_OUT:-$HERE/out}
 SYNC=ce115f8eb70e7e360b80974ec62e177e7771199f
-COVERED="agent_coord/server/api/mill/rpc.py agent_coord/server/sql/sp_mail.sql agent_coord/server/sql/sp_opened.sql"
+COVERED="agent_coord/server/api/mill/rpc/ agent_coord/server/sql/sp_mail.sql agent_coord/server/sql/sp_opened.sql"
 
 JAVA=${JAVA:-}
 TLA2TOOLS=${TLA2TOOLS:-}

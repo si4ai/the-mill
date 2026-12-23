@@ -2,7 +2,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-RPC = ROOT / "agent_coord" / "server" / "api" / "mill" / "rpc.py"
+RPC = ROOT / "agent_coord" / "server" / "api" / "mill" / "rpc"
 
 
 def _body(src: str, name: str) -> str:
@@ -17,7 +17,7 @@ def test_regression_row_f23_documented():
 
 
 def test_callers_use_the_narrow_reads():
-    src = RPC.read_text(encoding="utf-8")
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted(RPC.glob("*.py")))
     assert "rec_join.select(" not in _body(src, "_offline_dests")
     assert "rec_join.seen(" in _body(src, "_offline_dests")
     assert "rec_name.select(" not in _body(src, "_live_projects")

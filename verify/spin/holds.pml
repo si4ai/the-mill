@@ -7,7 +7,7 @@
  *                                        same desk refreshes, another desk: ok = 0 (refused)
  *                                        mill_hold_delete: desk_id = NULL only for the owner
  *   agent_coord/server/records/hold.py   upsert / drop
- *   agent_coord/server/api/mill/rpc.py   _h_hold (2551-2595), _h_drop (2598-2609)
+ *   agent_coord/server/api/mill/rpc/holds.py   _h_hold (2551-2595), _h_drop (2598-2609)
  *   agent_coord/client/http.py           _refused_hold: a refused hold exits 1 (545-559)
  *   agent_coord/server/sql/tables.sql    hold rows are release-only (441-447)
  *   agent_coord/server/sql/sp_join.sql   mill_join_reset: frees the desk's holds (card 842)
@@ -56,7 +56,7 @@
  * same shell after the drop reply.
  *
  * Code read (main ec280da):
- *   rpc.py _h_drop (3197-3226) -> records/hold.py drop (241-) -> delete (19-22):
+ *   rpc/holds.py _h_drop (3197-3226) -> records/hold.py drop (241-) -> delete (19-22):
  *          mill_hold_delete, one procedure with its own COMMIT (no --doing:
  *          _run_command 1086-1087 runs no request_tx); the reply goes out after
  *          the call returns, so after the commit
@@ -134,7 +134,7 @@ ltl sync_after_reply { [] !stale_reply }
  *     another desk is refused (ok 0). No run, no TTL.
  *   sp_hold.sql mill_hold_delete frees only when desk_id = the caller's DESK,
  *     so any run of the owning desk drops it.
- *   rpc.py _h_hold: the refusal transition (hold_activity.emit_refuse via
+ *   rpc/holds.py _h_hold: the refusal transition (hold_activity.emit_refuse via
  *     _safe_put) is written after the procedure committed, and an error in it
  *     is swallowed (soft-fail).
  * OWNER 2 = card 1267 as the owner set it (2026-11-20 10:09-10:12 PM PT),
@@ -154,7 +154,7 @@ ltl sync_after_reply { [] !stale_reply }
  *     {op drop} row in the same transaction.
  *   records/hold.py drop without --key is the admin.md override for every
  *     desk, the holder's own desk included (KEYLESS_OWN 0, K24); its refusal
- *     row is written by rpc.py _h_drop through hold_activity.emit_refuse
+ *     row is written by rpc/holds.py _h_drop through hold_activity.emit_refuse
  *     (_safe_put, soft-fail) after the decision (K30).
  *   No run or session is recorded; no expiry: the admin.md stale rule covers
  *   abandoned holds (seat_connected, per desk: K23).
@@ -184,7 +184,7 @@ ltl sync_after_reply { [] !stale_reply }
  *      `mill hold X --key K` answered handoff (K spent, K' minted, holder
  *      desk moved, one transaction).
  *   A8 (OWNER 2) a refused keyless drop is the only refusal row written
- *      outside its transaction (rpc.py _h_drop); DROP_LOG_TX 1 = the fix.
+ *      outside its transaction (rpc/holds.py _h_drop); DROP_LOG_TX 1 = the fix.
  *   Not modelled: the name-insert race path of mill_hold_upsert (1062, 1213,
  *      1644 answered as a refusal), the override's hold_force row (written by
  *      emit_force after the commit, card 941), reply text, the score read.
@@ -357,7 +357,7 @@ inline take(r, ok) {
     fi;
     mine[r] = ok
   }
-  /* rpc.py _h_hold: emit_refuse after the commit, _safe_put swallows errors */
+  /* rpc/holds.py _h_hold: emit_refuse after the commit, _safe_put swallows errors */
   if
   :: !ok -> if :: skip :: unlogged = true fi
   :: else -> skip

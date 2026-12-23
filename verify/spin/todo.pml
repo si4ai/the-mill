@@ -7,7 +7,7 @@
  *     sp_cmd.sql     cmd_claim (card row FOR UPDATE, claimed_by / stale_prior refusals),
  *                    cmd_unclaim (FOR UPDATE, who-may), cmd_pass (FOR UPDATE; ship, done, back)
  *     sp_todo.sql    mill_todo_write (one card write), mill_todo_retire / _reclaim (FOR UPDATE)
- *     api/mill/rpc.py _h_assign / _h_unpark call mill_todo_update; the guards live in
+ *     api/mill/rpc/cards.py _h_assign / _h_unpark call mill_todo_update; the guards live in
  *                    mill_todo_write under the card lock (F186). find is still an unlocked
  *                    read; the SPs re-check activity.deleted under the card lock.
  *

@@ -171,7 +171,7 @@ def sql_injection_hits(path: str, lines: list[str]) -> list[tuple[int, str, str]
 
 
 def authz_hits(path: str, text: str) -> list[tuple[int, str, str]]:
-    if not path.endswith("api/mill/rpc.py"):
+    if "api/mill/rpc/" not in path:
         return []
     hits = []
     matches = list(_HANDLER.finditer(text))
@@ -445,7 +445,7 @@ def test_pack_security_flags_the_six_shapes() -> None:
         "def _h_ok(c, body, project, owner):\n"
         "    rec_mail.put(c, body)\n"
     )
-    authz = scan_text("agent_coord/server/api/mill/rpc.py", handler)
+    authz = scan_text("agent_coord/server/api/mill/rpc/mail.py", handler)
     assert [row[1] for row in authz] == ["missing-authorization"]
 
     route = 'if path == "/api/v1/open":\n    return\nauth = headers.get("Authorization")\n'

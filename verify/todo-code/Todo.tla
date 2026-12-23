@@ -12,7 +12,7 @@
 \*   agent_coord/server/sql/sp_todo.sql
 \*     mill_todo_insert (14-51), mill_todo_write (149-273),
 \*     mill_todo_retire (350-383), mill_todo_reclaim (385-415)
-\*   agent_coord/server/api/mill/rpc.py
+\*   agent_coord/server/api/mill/rpc/
 \*     _todo_retire_one (1289-1330), _h_assign (2225-2248),
 \*     _h_claim (2344+), _h_open (2453+), _h_unpark (2519+),
 \*     _h_yield (2592+), _h_pass (2626+), _h_note (2686+)
@@ -25,9 +25,9 @@ CONSTANTS
   GuardWhoMayDone,     \* cmd_pass done: asker or Admin (sp_cmd.sql:225-229)
   GuardWhoMayBack,     \* cmd_pass back: asker or volunteer (sp_cmd.sql:233-235)
   GuardWhoMayUnclaim,  \* cmd_unclaim: volunteer (sp_cmd.sql:174-176)
-  GuardWhoMayRetire,   \* rpc._todo_retire_one: asker or Admin (rpc.py:1304-1309)
+  GuardWhoMayRetire,   \* rpc._todo_retire_one: asker or Admin (rpc/cards.py)
   GuardClaimedBy,      \* cmd_claim without --take-over (sp_cmd.sql:143-144)
-  GuardAssignEmpty,    \* mill_todo_write assign_guard + rpc assign (sp_todo.sql:202-206, rpc.py:2235-2236)
+  GuardAssignEmpty,    \* mill_todo_write assign_guard + rpc assign (sp_todo.sql:202-206, rpc/cards.py)
   GuardMovesStatus,    \* MILL_CARD_MOVES open|claimed only (sp_cmd.sql:62-65)
   GuardDeleted,        \* card:deleted under the card lock (sp_cmd.sql:137-138, sp_todo.sql:192-193)
   GuardUnparkStatus    \* card:unpark_status (sp_todo.sql:197-199)
@@ -135,19 +135,19 @@ Init ==
   /\ steps = 0
 
 \* T1 create todo -> open
-\* code: rpc.py:_h_open -> sp_todo.sql:14 mill_todo_insert
+\* code: rpc/cards.py:_h_open -> sp_todo.sql:14 mill_todo_insert
 T1_File(d) ==
   /\ Room /\ ~HasCard /\ d \in Desks
   /\ WriteMove(T1, d, "open", "none")
 
 \* T2 create todo --status parked
-\* code: rpc.py:_h_open (parked) -> sp_todo.sql:14
+\* code: rpc/cards.py:_h_open (parked) -> sp_todo.sql:14
 T2_Park(d) ==
   /\ Room /\ ~HasCard /\ d \in Desks
   /\ WriteMove(T2, d, "parked", "none")
 
 \* T3 unpark: parked -> open
-\* code: rpc.py:_h_unpark -> mill_todo_write; GuardUnparkStatus = sp_todo.sql:197-199
+\* code: rpc/cards.py:_h_unpark -> mill_todo_write; GuardUnparkStatus = sp_todo.sql:197-199
 T3_Unpark(d) ==
   /\ Room /\ Live /\ d \in Desks
   /\ IF GuardUnparkStatus
@@ -156,7 +156,7 @@ T3_Unpark(d) ==
   /\ WriteMove(T3, d, "open", vol)
 
 \* T4 claim: open -> claimed by caller
-\* code: rpc.py:_h_claim -> sp_cmd.sql:115 cmd_claim; MILL_CARD_MOVES (58-70)
+\* code: rpc/cards.py:_h_claim -> sp_cmd.sql:115 cmd_claim; MILL_CARD_MOVES (58-70)
 T4_Claim(d) ==
   /\ Room /\ Live /\ d \in Desks
   /\ IF GuardMovesStatus
@@ -166,7 +166,7 @@ T4_Claim(d) ==
   /\ WriteMove(T4, d, "claimed", d)
 
 \* T5 assign: open (or claimed with no volunteer) -> claimed by named desk
-\* code: rpc.py:_h_assign (2225); mill_todo_write assign_guard (sp_todo.sql:202-206)
+\* code: rpc/cards.py:_h_assign (2225); mill_todo_write assign_guard (sp_todo.sql:202-206)
 \* Model: the assigner is asker or admin (limited-trust Admin; high trust any desk
 \* is out of scope of who-may on the card itself — GuardAssignEmpty is the empty-vol check).
 T5_Assign(d, peer) ==
@@ -265,7 +265,7 @@ T11_Back(d) ==
      ELSE WriteMove(T11, d, "open", vol)
 
 \* T12 retire todo: any status -> retired, asker or Admin
-\* code: rpc.py:1289-1330; sp_todo.sql:350 mill_todo_retire
+\* code: rpc/cards.py (_todo_retire_one); sp_todo.sql:350 mill_todo_retire
 T12_Retire(d) ==
   /\ Room /\ HasCard /\ Live /\ d \in Desks
   /\ IF GuardWhoMayRetire
@@ -282,7 +282,7 @@ T12_Retire(d) ==
   /\ UNCHANGED <<status, vol, priorVol, priorStatus, moves>>
 
 \* T13 reclaim todo: retired -> prior status, asker or Admin
-\* code: rpc.py:1289-1330; sp_todo.sql:385 mill_todo_reclaim
+\* code: rpc/cards.py (_todo_retire_one); sp_todo.sql:385 mill_todo_reclaim
 T13_Reclaim(d) ==
   /\ Room /\ HasCard /\ retired /\ d \in Desks
   /\ IF GuardWhoMayRetire
@@ -298,7 +298,7 @@ T13_Reclaim(d) ==
   /\ UNCHANGED <<status, vol, priorVol, priorStatus, moves>>
 
 \* T14 note: status unchanged
-\* code: rpc.py:_h_note -> mill_todo_write body only
+\* code: rpc/cards.py -> mill_todo_write body only
 T14_Note(d) ==
   /\ Room /\ HasCard /\ Live /\ d \in Desks
   /\ IF GuardDeleted THEN ~retired ELSE TRUE
@@ -369,7 +369,7 @@ TakeOverSetsVolunteer ==
 NeverTookWithoutFlag ==
   ~tookWithoutFlag
 
-\* Assign only when there is no volunteer (rpc.py:2235; sp_todo.sql:202-206).
+\* Assign only when there is no volunteer (rpc/cards.py; sp_todo.sql:202-206).
 AssignOnlyWhenEmpty ==
   (laststep = T5) => (priorVol = "none")
 

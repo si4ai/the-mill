@@ -9,7 +9,7 @@
 \* real control-flow guards still implement the transitions those assume?
 \*
 \* Code at SYNC:
-\*   agent_coord/server/api/mill/rpc.py
+\*   agent_coord/server/api/mill/rpc/
 \*     _h_send body refuse (1557-1558), receipt=0 (1562-1563),
 \*     _h_reply body refuse (1914-1915)
 \*   agent_coord/server/sql/sp_mail.sql
@@ -91,7 +91,7 @@ PickBody(n) ==
   /\ UNCHANGED <<letterLive, recipient, opened, firstKept, receipts,
                  orphaned, silentTrunc>>
 
-\* ---- _h_send / _h_reply body guard (rpc.py:1557-1558, 1914-1915) ----
+\* ---- _h_send / _h_reply body guard (rpc/mail.py) ----
 
 SendOrReply ==
   /\ Room
@@ -219,7 +219,7 @@ Spec == Init /\ [][Next]_vars
 
 \* ---- properties ----
 
-\* Oversized bodies are refused, never stored (rpc.py:1557-1558 / 1914-1915).
+\* Oversized bodies are refused, never stored (rpc/mail.py).
 OversizedBodyRefused ==
   ~silentTrunc
 

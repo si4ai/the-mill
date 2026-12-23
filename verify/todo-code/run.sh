@@ -17,7 +17,7 @@ HERE=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/../.." && pwd)
 OUT=${TODO_CODE_OUT:-$HERE/out}
 SYNC=4ee4a347ebc141fe27648cf4e72e56c7a9d8160b
-COVERED="agent_coord/server/sql/sp_cmd.sql agent_coord/server/sql/sp_todo.sql agent_coord/server/api/mill/rpc.py"
+COVERED="agent_coord/server/sql/sp_cmd.sql agent_coord/server/sql/sp_todo.sql agent_coord/server/api/mill/rpc/"
 
 # Bundled TLC tools (same tree the statechart pilot uses), overridable.
 JAVA=${JAVA:-}

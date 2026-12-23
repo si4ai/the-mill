@@ -1,6 +1,6 @@
 ---
 name: verify-spin-wake-holds
-description: Model-check the mill wake path, holds, 0.8.0 activities (mail, todo, doing, score, name), and the card 1125 activity_history design, with SPIN. Use when a change touches agent_coord/server/wake.py, push.py, the /ws handler in asgi.py, records/push.py, sp_push.sql, sp_hold.sql, records/hold.py, the hold/drop handlers, client/ws/, the reset and retire routines, or the 0.8.0 activity writers (sp_todo.sql, sp_cmd.sql, sp_doing.sql, sp_opened.sql, sp_score.sql, sp_beta_name.sql, fn_name.sql, mill/rpc.py), or when someone asks whether the mill can deadlock, livelock, lose a wake, or break an activity invariant.
+description: Model-check the mill wake path, holds, 0.8.0 activities (mail, todo, doing, score, name), and the card 1125 activity_history design, with SPIN. Use when a change touches agent_coord/server/wake.py, push.py, the /ws handler in asgi.py, records/push.py, sp_push.sql, sp_hold.sql, records/hold.py, the hold/drop handlers, client/ws/, the reset and retire routines, or the 0.8.0 activity writers (sp_todo.sql, sp_cmd.sql, sp_doing.sql, sp_opened.sql, sp_score.sql, sp_beta_name.sql, fn_name.sql, mill/rpc/), or when someone asks whether the mill can deadlock, livelock, lose a wake, or break an activity invariant.
 ---
 
 # Verify the mill with SPIN
@@ -11,10 +11,10 @@ Covered code (the sync commits are in `run.sh`: `SYNC` for wake and holds, `SYNC
 
 | Model | Code |
 | :--- | :--- |
-| `wake.pml` | `agent_coord/server/wake.py` (`_fire`, `_gate_open`, `_gate_take`, `lease_synced`, `_coalesced`, `_send_trailing`, `trail`, `lease_done`, `post_desk`); `agent_coord/server/api/mill/rpc.py` (`_h_wake_done`); `agent_coord/server/push.py` (`emit`, `fanout`, `Hub.add`, `take_sync`, `connect_sync_frame`); `agent_coord/server/asgi.py` (`ws_endpoint`: add, sync, send; `_ws_handle_client_text` reply); `agent_coord/server/records/push.py`; `agent_coord/server/sql/sp_push.sql`; `agent_coord/client/ws/` (busy seat, card 834) |
-| `holds.pml` | `agent_coord/server/sql/sp_hold.sql`; `agent_coord/server/records/hold.py`; `agent_coord/server/api/mill/rpc.py` (`_h_hold`, `_h_drop`); `agent_coord/client/http.py` (`_refused_hold`); `agent_coord/server/sql/sp_join.sql` (`mill_join_reset`) and `sp_beta_name.sql` (`sp_name_retire`), which free a desk's holds (card 842) |
-| `todo.pml` | `sp_todo.sql` (`mill_todo_write`, retire, reclaim); `sp_cmd.sql` (`cmd_claim`, `cmd_unclaim`, `cmd_pass`); `api/mill/rpc.py` (`_h_assign`, `_h_unpark`) |
-| `doing.pml` | `sp_doing.sql` (`mill_doing_put`, `mill_doing_finish`, `mill_doing_end`); `sp_join.sql` (join, reset, heartbeats); `sp_hold.sql` (take, drop, release desk); `sp_todo.sql` / `sp_cmd.sql` (card moves that write doing); `sp_beta_name.sql` (retire); `api/mill/rpc.py` (`_doing_finish`, `_doing_after`) |
+| `wake.pml` | `agent_coord/server/wake.py` (`_fire`, `_gate_open`, `_gate_take`, `lease_synced`, `_coalesced`, `_send_trailing`, `trail`, `lease_done`, `post_desk`); `agent_coord/server/api/mill/rpc/trail.py` (`_h_wake_done`); `agent_coord/server/push.py` (`emit`, `fanout`, `Hub.add`, `take_sync`, `connect_sync_frame`); `agent_coord/server/asgi.py` (`ws_endpoint`: add, sync, send; `_ws_handle_client_text` reply); `agent_coord/server/records/push.py`; `agent_coord/server/sql/sp_push.sql`; `agent_coord/client/ws/` (busy seat, card 834) |
+| `holds.pml` | `agent_coord/server/sql/sp_hold.sql`; `agent_coord/server/records/hold.py`; `agent_coord/server/api/mill/rpc/holds.py` (`_h_hold`, `_h_drop`); `agent_coord/client/http.py` (`_refused_hold`); `agent_coord/server/sql/sp_join.sql` (`mill_join_reset`) and `sp_beta_name.sql` (`sp_name_retire`), which free a desk's holds (card 842) |
+| `todo.pml` | `sp_todo.sql` (`mill_todo_write`, retire, reclaim); `sp_cmd.sql` (`cmd_claim`, `cmd_unclaim`, `cmd_pass`); `api/mill/rpc/cards.py` (`_h_assign`, `_h_unpark`) |
+| `doing.pml` | `sp_doing.sql` (`mill_doing_put`, `mill_doing_finish`, `mill_doing_end`); `sp_join.sql` (join, reset, heartbeats); `sp_hold.sql` (take, drop, release desk); `sp_todo.sql` / `sp_cmd.sql` (card moves that write doing); `sp_beta_name.sql` (retire); `api/mill/rpc/` (`_doing_finish`, `_doing_after`) |
 | `mail.pml` | `sp_opened.sql` (`mill_mail_open`); `sp_mail.sql` (send, reply, add, remove) |
 | `score.pml` | `sp_score.sql` (score, target, retire, revive, Wall writers) |
 | `name.pml` | `sp_beta_name.sql` (`sp_name_retire`, `sp_name_reclaim`); `fn_name.sql` (`MILL_NAME_PUT`); `sp_join.sql` (`mill_join_upsert`, `mill_join_reset`) |

@@ -24,14 +24,14 @@ DEPTH=300000
 
 # The commit at which the wake and hold models were last confirmed to describe the
 # code: PR #322's head (0.8.4 main plus card 889). Main at 0.8.5 differs in
-# covered files by rpc.py (cards 974/979, and #892: reset and retire call
+# covered files by rpc/ (cards 974/979, and #892: reset and retire call
 # gate_clear, not modelled yet), asgi.py (#985 seat touch, not wake code) and a
 # push.py comment.
 SYNC=c1c1d87
 COVERED="agent_coord/server/wake/ agent_coord/server/push.py agent_coord/server/asgi.py
 agent_coord/server/records/push.py agent_coord/server/sql/sp_push.sql
 agent_coord/server/sql/sp_hold.sql agent_coord/server/records/hold.py
-agent_coord/server/api/mill/rpc.py agent_coord/client/http.py
+agent_coord/server/api/mill/rpc/ agent_coord/client/http.py
 agent_coord/client/ws/ agent_coord/__main__.py agent_coord/cli/ agent_coord/server/sql/sp_join.sql agent_coord/server/sql/sp_name.sql agent_coord/server/sql/sp_beta_name.sql"
 ROOT="$(git -C "$HERE" rev-parse --show-toplevel 2>/dev/null || true)"
 if [ -n "$ROOT" ] && git -C "$ROOT" cat-file -e "$SYNC^{commit}" 2>/dev/null; then
@@ -48,7 +48,7 @@ SYNC_080=8a80dc1
 COVERED_080="agent_coord/server/sql/sp_todo.sql agent_coord/server/sql/sp_cmd.sql
 agent_coord/server/sql/sp_doing.sql agent_coord/server/sql/sp_join.sql agent_coord/server/sql/sp_hold.sql
 agent_coord/server/sql/sp_opened.sql agent_coord/server/sql/sp_score.sql agent_coord/server/sql/sp_beta_name.sql
-agent_coord/server/sql/fn_name.sql agent_coord/server/api/mill/rpc.py"
+agent_coord/server/sql/fn_name.sql agent_coord/server/api/mill/rpc/"
 if [ -n "$ROOT" ] && git -C "$ROOT" cat-file -e "$SYNC_080^{commit}" 2>/dev/null; then
   # shellcheck disable=SC2086
   changed=$(cd "$ROOT" && git diff --name-only "$SYNC_080" -- $COVERED_080 | tr '\n' ' ')

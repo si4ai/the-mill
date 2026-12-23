@@ -13,7 +13,7 @@
  *   agent_coord/server/wake.py      _fire, _gate_open, _gate_take, lease_synced,
  *                                   _coalesced, _send_trailing, trail (lease end),
  *                                   lease_done (mill wake-done), post_desk
- *   agent_coord/server/api/mill/rpc.py  _h_wake_done
+ *   agent_coord/server/api/mill/rpc/trail.py  _h_wake_done
  *   agent_coord/server/asgi.py      ws_endpoint: add, then sync, then send (582-616);
  *                                   a command reply takes, then sends (633-636)
  *   agent_coord/server/sql/sp_push.sql  mill_push_take: SELECT + DELETE in one call
@@ -122,7 +122,7 @@
 /*
  * ROOM (card 1464 B, card 1224): one room letter from the opener to a named desk D, copied to
  * a desk C. The model is the ring decision of the code in this repo's rooms build:
- *   agent_coord/server/api/mill/rpc.py _copy_desks, _h_send (room_only)  a copy is mail_to.asked 0
+ *   agent_coord/server/api/mill/rpc/mail.py _copy_desks, _h_send (room_only)  a copy is mail_to.asked 0
  *   agent_coord/server/mail_push.py push_mail, wake_reason_for_dest      room_only dests get reason room
  *   agent_coord/server/push.py emit                                      reason room never POSTs; an
  *                                                                        addressed one POSTs under the lease
@@ -234,7 +234,7 @@ ltl opener_once { [] (ring_o <= 1) }
  *                no stamp; note_rpc (155-171) marks the desk's live tracker
  *                acted for any action command of the desk; finish_lease
  *                (185-) is called only from lease_done
- *   api/mill/rpc.py  _h_tw_event (4311-4375): a tw exit, stall, match or
+ *   api/mill/rpc/tw.py  _h_tw_event (4311-4375): a tw exit, stall, match or
  *                crash calls post_desk after commit, unless the hop says
  *                wake=False (tw never sets it: client/tw/proc.py 597-617);
  *                _poke (217-231): the acting desk gets no hint for its own

@@ -229,10 +229,10 @@
     },
     {
       "id": "take-needs-kh",
-      "path": "agent_coord/server/api/mill/rpc.py",
+      "path": "agent_coord/server/api/mill/rpc/holds.py",
       "marker": "    if not is_kh(kh):\n        raise CoordError(\"hold: kh must be a sha256; use mill hold NAME to make the release key\")",
       "property": "a take carries a key hash (no keyless take)",
-      "lines": "2919-2920"
+      "lines": "52-53"
     },
     {
       "id": "key-hash",
