@@ -307,7 +307,11 @@ def test_permissions_are_minimal() -> None:
     for p in _workflows():
         text = _code(p)
         top = _perm_block(text.split("\njobs:\n", 1)[0])
-        assert top == ({} if p.name == "release.yml" else {"contents": "read"}), (p.name, top)
+        # macos-check.yml reads its own earlier runs to skip an unchanged main.
+        if p.name == "macos-check.yml":
+            assert top == {"contents": "read", "actions": "read"}, (p.name, top)
+        else:
+            assert top == ({} if p.name == "release.yml" else {"contents": "read"}), (p.name, top)
         body = text.split("\njobs:\n", 1)[1]
         for job in re.findall(r"^  ([\w-]+):\n", body, re.M):
             jb = _job("\n" + body, job)

@@ -1,0 +1,102 @@
+# nightly and manual macos check, outside the blocking pipeline.
+# not required by ci_gate or by any ruleset, so a red or cancelled macos
+# run never blocks a merge, a fold or a publish.
+name: macos-check
+
+on:
+  schedule:
+    - cron: "0 11 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: macos-check
+  cancel-in-progress: false
+
+jobs:
+  # decide whether the macos job is needed. a manual run always runs it.
+  check_needed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs: {run: "${{ steps.decide.outputs.run }}", reason: "${{ steps.decide.outputs.reason }}"}
+    steps:
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          decide() {
+            echo "run=$1" >> "$GITHUB_OUTPUT"
+            echo "reason=$2" >> "$GITHUB_OUTPUT"
+            echo "run=$1 reason=$2"
+          }
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            decide true workflow_dispatch
+            exit 0
+          fi
+          runs="$(gh api "/repos/${GITHUB_REPOSITORY}/actions/workflows/macos-check.yml/runs?branch=main&per_page=50")"
+          passed="$(jq --arg sha "$HEAD_SHA" --arg rid "$RUN_ID" '[.workflow_runs[] | select(.head_sha == $sha and .status == "completed" and (.id | tostring) != $rid)] | [.[] | select(.conclusion == "success")] | length' <<<"$runs")"
+          failed="$(jq --arg sha "$HEAD_SHA" --arg rid "$RUN_ID" '[.workflow_runs[] | select(.head_sha == $sha and .status == "completed" and (.id | tostring) != $rid)] | [.[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out")] | length' <<<"$runs")"
+          if [ "$passed" -gt 0 ]; then
+            decide false already_passed
+          elif [ "$failed" -ge 3 ]; then
+            decide false retry_cap_reached
+          else
+            decide true needed
+          fi
+
+  # the no-sql suite on macos (arm64 runner), same steps as pytest_macos in ci.yml.
+  # ci.yml takes the sdist from the build_pack artifact; here it is built on the
+  # runner from the hash-locked build requirements.
+  pytest_macos:
+    needs: check_needed
+    if: needs.check_needed.outputs.run == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      # official node-v24.21.0-darwin-arm64.tar.gz sha256 from nodejs.org.
+      NODE_VERSION: v24.21.0
+      NODE_SHA256: bed7eea5325e1108f32ce5228ddd6a5f0f08a499ee42aa7442aea583702f6057
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: si4ai/.github
+          ref: 01a85e5f5415e6682930eecc1485723719c457df
+          path: .si4ai-github
+          persist-credentials: false
+          sparse-checkout: tools
+      - run: mv .si4ai-github/tools .si4ai-tools
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install Node (official tarball, sha256 checked)
+        run: |
+          set -eu
+          test "$(uname -m)" = "arm64"
+          tarball="$RUNNER_TEMP/node.tar.gz"
+          curl -fsSL --retry 5 --retry-all-errors -o "$tarball" \
+            "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-darwin-arm64.tar.gz"
+          echo "${NODE_SHA256}  ${tarball}" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/node"
+          tar -xzf "$tarball" -C "$RUNNER_TEMP/node" --strip-components=1
+          echo "$RUNNER_TEMP/node/bin" >> "$GITHUB_PATH"
+      - run: test "$(node -v)" = "$NODE_VERSION"
+      - run: npm ci --prefix tools/wall-validators
+      - run: |
+          python -m pip install "pip @ https://files.pythonhosted.org/packages/3f/06/3e4420302363fbb71be3c7f35ce042f54bfca330e3e66b3a2e3c4cca579f/pip-26.2.2-py3-none-any.whl#sha256=fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70"
+          python -m pip install --require-hashes -r tools/ci-lock/ci-macos.txt
+      - run: python -m pip install --require-hashes -r tools/ci-lock/build.txt
+      - run: SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" python -m build --no-isolation --sdist
+      - run: python -m pip install --no-deps --no-build-isolation dist/the_mill-*.tar.gz
+      - run: python -m pip check
+      - run: python -m pytest tests -m "not sql"
