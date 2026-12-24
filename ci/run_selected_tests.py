@@ -103,15 +103,75 @@ def write_summary(mode: str, tests: list[str], reason: str, dest: str) -> None:
             handle.write(text)
 
 
+PYTEST_NO_TESTS_COLLECTED = 5
+
+
+def _filter_selected_args(pytest_args: list[str], full_target: str = "tests") -> list[str]:
+    """Drop a bare fallback target directory (e.g. 'tests') when running selected files."""
+    target_norm = full_target.rstrip("/\\")
+    out: list[str] = []
+    skip_next = False
+    for arg in pytest_args:
+        if skip_next:
+            out.append(arg)
+            skip_next = False
+            continue
+        if arg in {"-m", "-k", "-c", "-n", "--dist", "--rootdir", "--basetemp", "--junitxml"}:
+            out.append(arg)
+            skip_next = True
+            continue
+        if arg.rstrip("/\\") == target_norm:
+            continue
+        out.append(arg)
+    return out
+
+
+def _has_positional_target(pytest_args: list[str]) -> bool:
+    """Return True if pytest_args already contains a positional path target."""
+    skip_next = False
+    for arg in pytest_args:
+        if skip_next:
+            skip_next = False
+            continue
+        if arg in {"-m", "-k", "-c", "-n", "--dist", "--rootdir", "--basetemp", "--junitxml"}:
+            skip_next = True
+            continue
+        if not arg.startswith("-"):
+            return True
+    return False
+
+
+def _has_marker_filter(pytest_args: list[str]) -> bool:
+    return any(a == "-m" or a.startswith("-m") for a in pytest_args)
+
+
 def run_pytest(mode: str, tests: list[str], pytest_args: list[str], cwd: Path) -> int:
     if mode == "none":
+        print("run_selected_tests: path=none (0 files)", flush=True)
         return 0
     cmd = [sys.executable, "-m", "pytest"]
     if mode == "tests":
+        filtered = _filter_selected_args(pytest_args)
         cmd.extend(tests)
-    cmd.extend(pytest_args)
+        cmd.extend(filtered)
+        print(
+            "run_selected_tests: path=selected (%d file(s))" % len(tests),
+            flush=True,
+        )
+    else:
+        full_args = list(pytest_args)
+        if not _has_positional_target(full_args):
+            full_args = ["tests", *full_args]
+        cmd.extend(full_args)
+        print("run_selected_tests: path=full-suite", flush=True)
     print("+", " ".join(cmd), flush=True)
     proc = subprocess.run(cmd, cwd=cwd, check=False)
+    if mode == "tests" and proc.returncode == PYTEST_NO_TESTS_COLLECTED and _has_marker_filter(pytest_args):
+        print(
+            "run_selected_tests: 0 selected tests matched marker filter; treating pytest exit 5 as success",
+            flush=True,
+        )
+        return 0
     return proc.returncode
 
 

@@ -63,7 +63,7 @@ Use the build tools pinned in `tools/ci-lock/build.txt` (setuptools, build) and 
 
 PKG-INFO, the data-files and the member order already came out the same. Without `SOURCE_DATE_EPOCH` the build still works, but member times stay the checkout times, so two builds differ. `tools/check_repro.py` clones HEAD twice into temp dirs under umask `022` and `002`, a second apart, builds each with the commit time, prints every sha256 and fails unless both builds (and `dist/`, when given) match. CI `build_pack` and release `verify` run it. Regression row F78 (sdist-repro).
 
-The license is the SPDX form (`license = "MIT"`, `license-files = ["LICENSE"]`, setuptools 77 or later); the table form stops building after 2027-02-18.
+The license is the SPDX form (`license = "Apache-2.0"`, `license-files = ["LICENSE"]`, setuptools 77 or later); the table form stops building after 2027-02-18.
 
 ## Local pack (no PyPI)
 

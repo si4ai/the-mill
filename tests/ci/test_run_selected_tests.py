@@ -127,3 +127,56 @@ def test_real_github_step_summary_is_left_untouched(tmp_path, outer_github_step_
     rc = run("aa", "bb", tmp_path, ["-q"], loader=loader)
     assert rc == 0
     assert outer_github_step_summary.read_text(encoding="utf-8") == "OUTER\n"
+
+
+def test_selected_mode_drops_trailing_tests_arg_and_logs_path(tmp_path, capsys):
+    """Card 1624: selected mode must not collect unselected files even if 'tests' is passed."""
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_selected.py").write_text("def test_pass():\n    assert True\n", encoding="utf-8")
+    (tests / "test_unselected.py").write_text(
+        "def test_boom():\n    assert False, 'must not be collected'\n",
+        encoding="utf-8",
+    )
+    report = {
+        "select": "tests",
+        "tests": ["tests/test_selected.py"],
+        "changed": ["agent_coord/x.py"],
+        "docs": [],
+    }
+
+    rc = run("aa", "bb", tmp_path, ["tests", "-q"], loader=lambda *_: (report, ""))
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "path=selected (1 file(s))" in out
+
+
+def test_full_suite_fallback_adds_tests_path_and_logs(tmp_path, capsys):
+    """Card 1624: full-suite fallback runs tests/ when no positional target is given."""
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_only.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+    report = {"select": "all", "tests": [], "reasons": ["ci config"], "changed": ["pyproject.toml"]}
+
+    rc = run("aa", "bb", tmp_path, ["-q"], loader=lambda *_: (report, ""))
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "path=full-suite" in out
+
+
+def test_selected_mode_marker_filter_zero_collected_returns_zero(tmp_path, capsys):
+    """Card 1624: when -m filters out all selected tests, pytest exit 5 is treated as success."""
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_plain.py").write_text("def test_plain():\n    assert True\n", encoding="utf-8")
+    report = {
+        "select": "tests",
+        "tests": ["tests/test_plain.py"],
+        "changed": ["agent_coord/x.py"],
+        "docs": [],
+    }
+
+    rc = run("aa", "bb", tmp_path, ["-m", "sql", "-q"], loader=lambda *_: (report, ""))
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "treating pytest exit 5 as success" in out
