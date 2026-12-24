@@ -177,6 +177,21 @@ _record_wake_fail = _part._record_wake_fail
 _record_wake_retry = _part._record_wake_retry
 del _part
 
+_part = _load_part("noise_filter")
+NOISE_CATEGORIES = _part.NOISE_CATEGORIES
+PRESETS = _part.PRESETS
+DEFAULT_PRESET = _part.DEFAULT_PRESET
+DEFAULT_DEDUP_WINDOW_S = _part.DEFAULT_DEDUP_WINDOW_S
+NoiseFilterConfig = _part.NoiseFilterConfig
+NoiseDecision = _part.NoiseDecision
+load_noise_filter_config = _part.load_noise_filter_config
+classify_noise = _part.classify_noise
+evaluate_wake_noise = _part.evaluate_wake_noise
+suppressed_snapshot = _part.suppressed_snapshot
+clear_dedup = _part.clear_dedup
+reset_noise_filter = _part.reset_noise_filter
+del _part
+
 
 
 def post_desk(
@@ -243,6 +258,31 @@ def post_desk(
         # so they never hit this room-only skip.
         _wake_log(desk, frame, hint_id, "skipped reason=room-only")
         return "skipped"
+    decision = evaluate_wake_noise(
+        desk,
+        frame,
+        reason=reason,
+        hint_id=hint_id,
+        trailing=trailing,
+        ring=ring,
+        check_dedup=False,
+    )
+    if not decision.allow:
+        _wake_log(desk, frame, hint_id, f"skipped reason=noise:{decision.reason}")
+        try:
+            from agent_coord.server.push import perf_log
+
+            perf_log(
+                "wake.suppressed",
+                0.0,
+                desk=desk,
+                reason=decision.reason,
+                preset=decision.preset,
+                source=decision.source,
+            )
+        except Exception:
+            pass
+        return "skipped"
     _adopt_from_book(cn, desk)
     if _coalesced(desk, frame, hint_id, reason, room):
         # A wake already went out and its lease is live: skip the checks and the DNS
@@ -264,6 +304,32 @@ def post_desk(
                             rkey=rkey)
         if wait:
             return wait
+    dedup_decision = evaluate_wake_noise(
+        desk,
+        frame,
+        reason=reason,
+        hint_id=hint_id,
+        trailing=trailing,
+        ring=ring,
+        check_dedup=True,
+        sync_with_rerings=True,
+    )
+    if not dedup_decision.allow:
+        _wake_log(desk, frame, hint_id, f"skipped reason=noise:{dedup_decision.reason}")
+        try:
+            from agent_coord.server.push import perf_log
+
+            perf_log(
+                "wake.suppressed",
+                0.0,
+                desk=desk,
+                reason=dedup_decision.reason,
+                preset=dedup_decision.preset,
+                source=dedup_decision.source,
+            )
+        except Exception:
+            pass
+        return "skipped"
     try:
         url, host = check_url(url)
     except WakeRefused:
