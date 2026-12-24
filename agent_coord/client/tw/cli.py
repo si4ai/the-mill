@@ -16,6 +16,7 @@ usage: tw CMD ARGS
        tw --card N --pr N CMD ARGS
        tw --card N -- CMD ARGS
        tw --full CMD ARGS
+       tw --cap-bytes N CMD ARGS
        tw
        tw --help
        tw -h
@@ -28,9 +29,10 @@ usage: tw CMD ARGS
 run CMD while this process shares a parent with a sitting connect.
 one stderr line at start is the watch id, this pid, and the log path.
 the command output passes through and is copied to the log.
-when stdout and stderr together pass 16384 bytes, the caller sees the first
-8192 bytes, one marker line with the total bytes, lines and the log path, and
-the last 8192 bytes; the log keeps all of it. --full prints all of it.
+when stdout and stderr together pass 16384 bytes (or MILL_TW_CAP_BYTES), the
+caller sees the first 2048 bytes, one marker line with total and omitted
+bytes/lines and the log path, and the last 4096 bytes; the log keeps all of it.
+--full prints all of it; --cap-bytes N overrides the cap (0 disables).
 when the same command failed before on this desk, or printed the same output
 over 16384 bytes, one repeat line follows the record.
 tw exits with the command exit code.
@@ -38,7 +40,7 @@ with no arguments, print this help.
 --list and -l list this desk's running runs.
 --list-json prints that list as one JSON object per run.
 --card N and --pr N are leading flags. N is a positive integer.
---full is a leading flag too: print the whole command output, no 16384-byte cap.
+--full and --cap-bytes N are leading flags too (--cap-bytes 0 disables the cap).
 -- after them ends tw's flags; everything after it is the command.
 a flag is tw's own only when it is the whole command.
 """
@@ -52,12 +54,22 @@ def _positive(text: str) -> int | None:
     return bounded_int(int(text), positive=True)
 
 
-def _peel_links(args: list[str]) -> tuple[str, int | None, int | None, list[str], bool]:
-    """Leading --card and --pr. 'bad' when a flag is present and not a positive integer."""
+def _non_negative(text: str) -> int | None:
+    from agent_coord.client.tw.protocol import bounded_int
+
+    if not text.isdigit():
+        return None
+    return bounded_int(int(text), positive=False)
+
+
+def _peel_flags(args: list[str]) -> tuple[str, int | None, int | None, list[str], bool, int | None]:
+    """Leading --card, --pr, --full, and --cap-bytes. Returns status 'ok', 'bad', or 'bad_cap'."""
     card = None
     pr = None
+    cap_bytes = None
     saw_card = False
     saw_pr = False
+    saw_cap = False
     full = False
     index = 0
     while index < len(args):
@@ -65,29 +77,44 @@ def _peel_links(args: list[str]) -> tuple[str, int | None, int | None, list[str]
         if flag == "--card" and not saw_card:
             saw_card = True
             if index + 1 >= len(args):
-                return "bad", None, None, [], False
+                return "bad", None, None, [], False, None
             card = _positive(args[index + 1])
             if card is None:
-                return "bad", None, None, [], False
+                return "bad", None, None, [], False, None
             index += 2
             continue
         if flag == "--pr" and not saw_pr:
             saw_pr = True
             if index + 1 >= len(args):
-                return "bad", None, None, [], False
+                return "bad", None, None, [], False, None
             pr = _positive(args[index + 1])
             if pr is None:
-                return "bad", None, None, [], False
+                return "bad", None, None, [], False, None
             index += 2
             continue
         if flag == "--full" and not full:
             full = True
             index += 1
             continue
+        if flag == "--cap-bytes" and not saw_cap:
+            saw_cap = True
+            if index + 1 >= len(args):
+                return "bad_cap", None, None, [], False, None
+            cap_bytes = _non_negative(args[index + 1])
+            if cap_bytes is None:
+                return "bad_cap", None, None, [], False, None
+            index += 2
+            continue
         break
     if index < len(args) and args[index] == "--":
         index += 1  # card 1531: one -- ends tw's own flags; what follows is the command
-    return "ok", card, pr, args[index:], full
+    return "ok", card, pr, args[index:], full, cap_bytes
+
+
+def _peel_links(args: list[str]) -> tuple[str, int | None, int | None, list[str], bool]:
+    """Leading --card, --pr and --full (kept for callers expecting the 5-tuple)."""
+    status, card, pr, rest, full, _cap = _peel_flags(args)
+    return ("bad" if status != "ok" else "ok"), card, pr, rest, full
 
 
 def _sitting() -> str:
@@ -142,9 +169,18 @@ def main(argv: list[str] | None = None) -> int:
             _recipe()
             return 1
         return _print_running(who, as_json=args == ["--list-json"])
-    status, card, pr, command, full = _peel_links(args)
+    status, card, pr, command, full, cli_cap = _peel_flags(args)
     if status == "bad":
         print("tw: --card and --pr take a positive integer", file=sys.stderr)
+        return 2
+    if status == "bad_cap":
+        print("tw: --cap-bytes takes a non-negative integer", file=sys.stderr)
+        return 2
+    from agent_coord.client.tw.cap import resolve_cap_bytes
+
+    cap_bytes, cap_err = resolve_cap_bytes(cli_cap, full=full)
+    if cap_err:
+        print(cap_err, file=sys.stderr)
         return 2
     if card is None:
         # Card 1607: mill pair --env --card N exports the card for this shell.
@@ -189,6 +225,7 @@ def main(argv: list[str] | None = None) -> int:
                 pr=pr,
                 stdin_stream=sys.stdin.buffer,
                 full=full,
+                cap_bytes=cap_bytes,
             )
         from agent_coord.client.ws import wait_for_sitting_desk
 
@@ -197,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
         _recipe()
         return 1
     return run_argv(
-        who, args, arm_forward=True, card=card, pr=pr, stdin_stream=sys.stdin.buffer, full=full
+        who, args, arm_forward=True, card=card, pr=pr, stdin_stream=sys.stdin.buffer, full=full, cap_bytes=cap_bytes
     )
 
 

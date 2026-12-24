@@ -912,8 +912,9 @@ def run_argv(
     pr: int | None = None,
     stdin_stream: Any = None,
     full: bool = False,
+    cap_bytes: int | None = None,
 ) -> int:
-    from agent_coord.client.tw.cap import OutputCap, repeat_notice
+    from agent_coord.client.tw.cap import OutputCap, repeat_notice, resolve_cap_bytes
 
     who = _desk(desk)
     _reclaim_lost(who)
@@ -1037,8 +1038,9 @@ def run_argv(
         sink = open(target, "ab")
         print("%s pid=%s log=%s" % (watch_id, os.getpid(), target), file=sys.stderr, flush=True)
         counters = {"stdout": 0, "stderr": 0, "stdin": 0}
-        # Card 1613: the log keeps every byte; the caller sees at most 16 KB unless --full.
-        cap = OutputCap(full=full)
+        # Cards 1613 and 1631: the log keeps every byte; the caller sees a tunable cap unless --full or 0.
+        resolved_cap, _cap_err = resolve_cap_bytes(cap_bytes, full=full)
+        cap = OutputCap(full=full or resolved_cap == 0, cap_bytes=resolved_cap)
         argv_bytes = _argv_bytes(argv)
         if stdin_stream is not None and proc.stdin is not None:
             pumps.append(
@@ -1165,6 +1167,8 @@ def run_argv(
             body["bytes_out"] = bytes_out
         body["stdout_bytes"] = stdout_bytes
         body["stderr_bytes"] = stderr_bytes
+        body["capped"] = cap.capped
+        body["shown_bytes"] = cap.shown_bytes
         body["log"] = True
         # Card 1502: one record, the same object on the exit hop and on stderr. The command word only (card 1303).
         from agent_coord.helpers import tw_record
@@ -1195,7 +1199,13 @@ def run_argv(
         out_sha = cap.digest.hexdigest()
         try:
             notice = repeat_notice(
-                list(_load(who).items()), watch_id, list(argv), code, stdout_bytes + stderr_bytes, out_sha
+                list(_load(who).items()),
+                watch_id,
+                list(argv),
+                code,
+                stdout_bytes + stderr_bytes,
+                out_sha,
+                cap_bytes=cap.cap_bytes,
             )
         except (OSError, ValueError, TypeError):
             notice = None
@@ -1211,6 +1221,9 @@ def run_argv(
             "exit_code": code,
             "log": str(target),
             "out_bytes": stdout_bytes + stderr_bytes,
+            "shown_bytes": cap.shown_bytes,
+            "capped": cap.capped,
+            "cap_bytes": cap.cap_bytes,
             "out_sha": out_sha,
         }
         # The record is its own line: a wrapped stderr that stopped mid-line gets one newline first.
