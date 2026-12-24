@@ -41,9 +41,8 @@ jobs:
             exit 0
           fi
           runs="$(gh api "/repos/${GITHUB_REPOSITORY}/actions/workflows/macos-check.yml/runs?branch=main&per_page=50")"
-          same='[.workflow_runs[] | select(.head_sha == $sha and .status == "completed" and (.id | tostring) != $rid)]'
-          passed="$(jq --arg sha "$HEAD_SHA" --arg rid "$RUN_ID" "$same"' | [.[] | select(.conclusion == "success")] | length' <<<"$runs")"
-          failed="$(jq --arg sha "$HEAD_SHA" --arg rid "$RUN_ID" "$same"' | [.[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out")] | length' <<<"$runs")"
+          passed="$(jq --arg sha "$HEAD_SHA" --arg rid "$RUN_ID" '[.workflow_runs[] | select(.head_sha == $sha and .status == "completed" and (.id | tostring) != $rid)] | [.[] | select(.conclusion == "success")] | length' <<<"$runs")"
+          failed="$(jq --arg sha "$HEAD_SHA" --arg rid "$RUN_ID" '[.workflow_runs[] | select(.head_sha == $sha and .status == "completed" and (.id | tostring) != $rid)] | [.[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out")] | length' <<<"$runs")"
           if [ "$passed" -gt 0 ]; then
             decide false already_passed
           elif [ "$failed" -ge 3 ]; then
