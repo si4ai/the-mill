@@ -721,7 +721,7 @@ def test_pytest_sql_runs_two_xdist_workers() -> None:
     """
     text = (WF / "ci.yml").read_text(encoding="utf-8")
     job = _job(text, "pytest_sql_run")
-    assert re.search(r"run_selected_tests.py --from-env -- tests -m sql -n 2 --dist loadgroup\b", job), job
+    assert re.search(r"run_selected_tests.py --from-env -- -m sql -n 2 --dist loadgroup\b", job), job
     assert "-n 2" in job and "--dist loadgroup" in job
     assert "--durations=50" in job and "junitxml=pytest-sql-junit.xml" in job
     lines = [
@@ -752,7 +752,7 @@ def test_pytest_runners_are_conditional_and_gates_keep_required_names() -> None:
         run = _job(text, name + "_run")
         assert "needs: [select, build_pack, reuse]" in run
         assert f"if: needs.select.outputs.{name}_run == 'true' && " in run
-        assert "python ci/run_selected_tests.py --from-env -- tests" in run
+        assert "python ci/run_selected_tests.py --from-env -- -m" in run
         gate = _job(text, name)
         assert f"needs: [select, reuse, {name}_run]" in gate
         assert "if: always() && !cancelled()" in gate
