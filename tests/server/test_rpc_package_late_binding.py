@@ -49,7 +49,12 @@ PATCHED = frozenset(
 
 
 def _modules() -> dict[str, ast.Module]:
-    return {p.stem: ast.parse(p.read_text(encoding="utf-8")) for p in sorted(PKG.glob("*.py"))}
+    out: dict[str, ast.Module] = {}
+    for p in sorted(PKG.rglob("*.py")):
+        rel = p.relative_to(PKG).with_suffix("")
+        key = ".".join(rel.parts)
+        out[key] = ast.parse(p.read_text(encoding="utf-8"))
+    return out
 
 
 def _local_names(fn: ast.AST) -> set[str]:
@@ -67,7 +72,7 @@ def _local_names(fn: ast.AST) -> set[str]:
 def test_patched_names_are_read_through_the_package_inside_functions() -> None:
     bad: list[str] = []
     for stem, tree in _modules().items():
-        if stem == "__init__":
+        if stem == "__init__" or stem.endswith(".__init__"):
             continue
         for fn in ast.walk(tree):
             if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -96,6 +101,8 @@ def test_every_name_in_all_is_on_the_package_and_functions_live_in_a_domain_modu
 def test_sibling_imports_are_acyclic_and_rosters_is_the_leaf() -> None:
     graph: dict[str, set[str]] = {}
     for stem, tree in _modules().items():
+        if "." in stem:
+            continue
         graph[stem] = {
             n.module
             for n in ast.walk(tree)

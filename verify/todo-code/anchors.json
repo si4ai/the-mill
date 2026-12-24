@@ -87,14 +87,14 @@
     },
     {
       "id": "T5-assign-rpc",
-      "path": "agent_coord/server/api/mill/rpc/cards.py",
+      "path": "agent_coord/server/api/mill/rpc/cards/transitions.py",
       "marker": "assign: assignee must relinquish first",
       "property": "AssignOnlyWhenEmpty",
       "lines": "407"
     },
     {
       "id": "T12-retire-who",
-      "path": "agent_coord/server/api/mill/rpc/cards.py",
+      "path": "agent_coord/server/api/mill/rpc/cards/lifecycle.py",
       "marker": "who-may: {word} todo is the asker",
       "property": "OnlyAskerOrAdminRetires / GuardWhoMayRetire",
       "lines": "341"

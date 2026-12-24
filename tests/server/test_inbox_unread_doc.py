@@ -10,9 +10,10 @@ def test_regression_row_f21_documented():
 
 
 def test_inbox_handler_uses_the_page_procedure():
-    src = (ROOT / "agent_coord" / "server" / "api" / "mill" / "rpc" / "mail.py").read_text(encoding="utf-8")
+    src = (ROOT / "agent_coord" / "server" / "api" / "mill" / "rpc" / "mail" / "inbox.py").read_text(encoding="utf-8")
     start = src.index("def _h_inbox(")
-    body = src[start : src.index("\ndef ", start + 10)]
+    end = src.find("\ndef ", start + 10)
+    body = src[start:] if end < 0 else src[start:end]
     assert "rec_mail.inbox(" in body
     assert "rec_mail.select(" not in body and "letters_by_id(" not in body
 
