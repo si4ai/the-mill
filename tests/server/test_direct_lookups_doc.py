@@ -17,7 +17,7 @@ def test_regression_row_f23_documented():
 
 
 def test_callers_use_the_narrow_reads():
-    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted(RPC.glob("*.py")))
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted(RPC.rglob("*.py")))
     assert "rec_join.select(" not in _body(src, "_offline_dests")
     assert "rec_join.seen(" in _body(src, "_offline_dests")
     assert "rec_name.select(" not in _body(src, "_live_projects")

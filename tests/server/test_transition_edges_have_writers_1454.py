@@ -30,15 +30,15 @@ SQL = PKG / "server" / "sql"
 
 # edge -> (file under agent_coord, text in that file that writes it)
 DYNAMIC_WRITERS: dict[tuple[str, str, str, str], tuple[str, str]] = {
-    ("doing", "idle", "active", "tw_start"): ("server/records/doing.py", "to_state, reason = mapped[kind]"),
-    ("doing", "active", "waiting", "tw_wait"): ("server/records/doing.py", "to_state, reason = mapped[kind]"),
-    ("doing", "waiting", "active", "tw_resume"): ("server/records/doing.py", "to_state, reason = mapped[kind]"),
-    ("doing", "active", "finished", "tw_finished"): ("server/records/doing.py", "to_state, reason = mapped[kind]"),
-    ("doing", "waiting", "finished", "tw_finished"): ("server/records/doing.py", "to_state, reason = mapped[kind]"),
-    ("doing", "active", "failed", "tw_failed"): ("server/records/doing.py", "to_state, reason = mapped[kind]"),
-    ("doing", "waiting", "failed", "tw_failed"): ("server/records/doing.py", "to_state, reason = mapped[kind]"),
-    ("doing", "active", "active", "tw_call"): ("server/records/doing.py", "to_state=state, reason=tr.Reason.tw_call"),
-    ("doing", "waiting", "waiting", "tw_call"): ("server/records/doing.py", "to_state=state, reason=tr.Reason.tw_call"),
+    ("doing", "idle", "active", "tw_start"): ("server/records/doing/events.py", "to_state, reason = mapped[kind]"),
+    ("doing", "active", "waiting", "tw_wait"): ("server/records/doing/events.py", "to_state, reason = mapped[kind]"),
+    ("doing", "waiting", "active", "tw_resume"): ("server/records/doing/events.py", "to_state, reason = mapped[kind]"),
+    ("doing", "active", "finished", "tw_finished"): ("server/records/doing/events.py", "to_state, reason = mapped[kind]"),
+    ("doing", "waiting", "finished", "tw_finished"): ("server/records/doing/events.py", "to_state, reason = mapped[kind]"),
+    ("doing", "active", "failed", "tw_failed"): ("server/records/doing/events.py", "to_state, reason = mapped[kind]"),
+    ("doing", "waiting", "failed", "tw_failed"): ("server/records/doing/events.py", "to_state, reason = mapped[kind]"),
+    ("doing", "active", "active", "tw_call"): ("server/records/doing/calls.py", "to_state=state, reason=tr.Reason.tw_call"),
+    ("doing", "waiting", "waiting", "tw_call"): ("server/records/doing/calls.py", "to_state=state, reason=tr.Reason.tw_call"),
     ("todo", "done", "shipped", "pass_back"): ("server/todo_activity.py", "(State.done, State.shipped),"),
     ("todo", "shipped", "claimed", "pass_back"): ("server/todo_activity.py", "(State.shipped, State.claimed),"),
     ("todo", "shipped", "open", "pass_back"): ("server/todo_activity.py", "(State.shipped, State.open),"),
@@ -190,7 +190,8 @@ def test_every_site_with_a_variable_state_or_reason_is_declared():
     """A site that scan_literal_writers cannot read must be one DYNAMIC_WRITERS covers."""
     _, unresolved = scan_literal_writers()
     known = {
-        "server/records/doing.py": 2,  # tw_call and mapped[kind]
+        "server/records/doing/calls.py": 1,  # tw_call
+        "server/records/doing/events.py": 1,  # mapped[kind]
         "server/todo_activity.py": 1,
         "server/records/score.py": 1,
         "server/wake_lease.py": 1,

@@ -30,5 +30,5 @@ def test_connect_is_a_real_path_row():
 
 
 def test_no_spawn_leftover_in_connect():
-    src = (ROOT / "agent_coord" / "client" / "http.py").read_text(encoding="utf-8")
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "agent_coord" / "client" / "http").glob("*.py")))
     assert "if spawn:" not in src
