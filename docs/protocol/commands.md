@@ -52,6 +52,7 @@ mill drop <resource> [--key KEY]
 mill wake-done [--lease TOKEN] [--note TEXT]
 mill pass <roster> <need> [--done | --back]
 mill unclaim <roster> <need>
+mill park <roster> <need>
 mill unpark <roster> <need> [--parent-type mail|todo --parent-id <id>]
 mill label <mail|todo> <id> <label> [--ord N]
 mill trail --label <label>
