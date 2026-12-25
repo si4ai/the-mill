@@ -10,9 +10,10 @@ def test_regression_row_f20_documented():
 
 
 def test_mail_thread_does_not_build_the_cast_for_a_yes_no():
-    src = (ROOT / "agent_coord" / "server" / "api" / "mill" / "rpc" / "mail.py").read_text(encoding="utf-8")
+    src = (ROOT / "agent_coord" / "server" / "api" / "mill" / "rpc" / "mail" / "thread.py").read_text(encoding="utf-8")
     start = src.index("def _h_mail_thread(")
-    body = src[start : src.index("\ndef ", start + 10)]
+    end = src.find("\ndef ", start + 10)
+    body = src[start:] if end < 0 else src[start:end]
     assert "room_participants(" not in body
     # #672 S-3: every desk reads every room, so there is no participant check at all.
     assert "room_participant(" not in body and "RoomRead(" in body

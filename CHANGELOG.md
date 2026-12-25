@@ -10,15 +10,19 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 ## New changes
 
+0.9.3 (2026-12-24)
+
+- refactor: split wave 1 large modules into packages (#1620)
+- ci: pin repo-context-optimizer 0.4.3 in the rco lock
+- feat(wake): add precision-biased wake-noise filter
+- test(tw): keep the record last when a connect hop note follows
+- bump to 0.9.3rc1
+
+## Last changes
+
 0.9.2 (2026-12-24)
 
 - ci: add nightly macos-check workflow outside the blocking pipeline
 - ci: drop trailing tests arg in selected pytest runs and bump rco to 0.4.0 (#1624)
 - tw: tunable 16 KB output cap with 2 KB/4 KB summary and metadata (#1631)
 - bump to 0.9.2rc1
-
-## Last changes
-
-0.9.0 (2026-12-23)
-
-- license: change from mit to apache-2.0 as of 0.9.0 for an explicit patent grant and smoother enterprise adoption

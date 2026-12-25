@@ -235,6 +235,10 @@ def gate_clear(desk: str, cn=None) -> None:
         for key in [k for k in _wake()._RERINGS if k[0] == d]:
             _wake()._RERINGS.pop(key, None)
     try:
+        _wake().clear_dedup(d)
+    except Exception:
+        pass
+    try:
         from agent_coord.server import wasted_wake
 
         wasted_wake.clear_lease(d)

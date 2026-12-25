@@ -41,6 +41,19 @@ def _records(err: bytes) -> list[bytes]:
     return [x for x in err.split(b"\n") if x.startswith(tw_record.PREFIX.encode())]
 
 
+def _assert_record_is_last_tw_line(err: bytes) -> None:
+    """The record is the last line tw writes on stderr (docs/protocol/tw-record.md).
+
+    These tests host the sitting connect's link in the same process, so the connect's
+    own stderr notes ("mill: ...", card 1575) share the captured fd and can land after
+    the record when the sender is late and drain() posts the queued hops. Those notes
+    are not tw output. In the connect they go to the connect's stderr, not the run's.
+    """
+    (record,) = _records(err)
+    tw_lines = [x for x in err.split(b"\n") if x and not x.startswith(b"mill: ")]
+    assert tw_lines[-1] == record
+
+
 def test_small_output_passes_through_unchanged(tmp_path, monkeypatch, capfdbinary) -> None:
     _home(monkeypatch, tmp_path)
     child = "import sys\nsys.stdout.write('a' * 8000 + '\\n')\nsys.stderr.write('e' * 8000)\n"
@@ -69,8 +82,7 @@ def test_large_output_is_capped_and_the_log_is_complete(tmp_path, monkeypatch, c
     assert len(marker) == 1
     assert b"%d bytes, 1600 lines" % len(bare.stdout) in marker[0]
     assert str(log_file("tw-cap-big", "w-big")).encode() in marker[0]
-    (record,) = _records(seen.err)
-    assert seen.err.endswith(record + b"\n")
+    _assert_record_is_last_tw_line(seen.err)
 
 
 def test_full_prints_everything(tmp_path, monkeypatch, capfdbinary) -> None:
@@ -110,8 +122,8 @@ def test_repeat_of_the_same_large_output_and_the_same_failure_warns_once(tmp_pat
     second = capfdbinary.readouterr()
     lines = [x for x in second.err.split(b"\n") if x.startswith(b"tw: repeat:")]
     assert len(lines) == 1 and b"same" in lines[0] and b"w-r1" in lines[0]
+    _assert_record_is_last_tw_line(second.err)
     (record,) = _records(second.err)
-    assert second.err.endswith(record + b"\n")
     assert second.err.index(lines[0]) < second.err.index(record)
 
     _run(desk, [sys.executable, "-c", FAIL], "w-f1")

@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.shared_github import SHARED_PIN
+from tests.shared_github import SHARED_PIN, VALIDATOR_PIN
 
 ROOT = Path(__file__).resolve().parents[2]
 WF = ROOT / ".github" / "workflows"
@@ -520,7 +520,7 @@ def test_validator_pass_runs_in_the_queue_as_a_ci_job() -> None:
     code = _code(WF / "ci.yml")
     on = _on_block(code)
     assert re.search(r"^  merge_group:", on, re.M) and re.search(r"^  pull_request:", on, re.M), on
-    assert f"uses: si4ai/.github/.github/workflows/validator.yml@{SHARED_PIN}" in _job(code, "validator_pass")
+    assert f"uses: si4ai/.github/.github/workflows/validator.yml@{VALIDATOR_PIN}" in _job(code, "validator_pass")
     assert "secrets." not in _job(code, "validator_pass")
     assert not (WF / "validator.yml").exists()
 
@@ -804,12 +804,16 @@ def test_shared_org_workflows_use_one_pin() -> None:
     """Card 1336: every si4ai/.github call and the CI checkout of its scripts use
     tests/shared_github.py SHARED_PIN, so the tests check the code CI runs."""
     pins = []
+    validator_pins = []
     for p in _workflows():
         code = _code(p)
-        pins += re.findall(r"uses: si4ai/\.github/\.github/workflows/[\w.-]+@([0-9a-f]{40})", code)
+        for name, pin in re.findall(r"uses: si4ai/\.github/\.github/workflows/([\w.-]+)@([0-9a-f]{40})", code):
+            (validator_pins if name == "validator.yml" else pins).append(pin)
         pins += re.findall(r"repository: si4ai/\.github\n\s+ref: ([0-9a-f]{40})", code)
     assert len(pins) >= 5, pins
     assert set(pins) == {SHARED_PIN}, pins
+    # validator_pass may use VALIDATOR_PIN; every validator.yml call uses that one pin.
+    assert validator_pins and set(validator_pins) == {VALIDATOR_PIN}, validator_pins
     for name in ("check_pr_text.py", "check_validator_pass.py"):
         assert not (ROOT / "tools" / name).exists(), name
 

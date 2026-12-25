@@ -3,35 +3,35 @@
   "anchors": [
     {
       "id": "send-body-refuse",
-      "path": "agent_coord/server/api/mill/rpc/mail.py",
+      "path": "agent_coord/server/api/mill/rpc/mail/send.py",
       "marker": "raw = str(body.get(\"body\") or \"\").strip()\n    if not raw or len(raw) > 4096:\n        raise CoordError(\"body must be 1..4096 chars\")",
       "property": "OversizedBodyRefused / GuardBodyRefuse (_h_send)",
       "lines": "238-240"
     },
     {
       "id": "reply-body-refuse",
-      "path": "agent_coord/server/api/mill/rpc/mail.py",
+      "path": "agent_coord/server/api/mill/rpc/mail/reply.py",
       "marker": "raw = str(body.get(\"body\") or body.get(\"msg\") or \"\").strip()\n    if not raw or len(raw) > 4096:\n        raise CoordError(\"body must be 1..4096 chars\")",
       "property": "OversizedBodyRefused / GuardBodyRefuse (_h_reply)",
       "lines": "729-731"
     },
     {
       "id": "send-receipt-zero",
-      "path": "agent_coord/server/api/mill/rpc/mail.py",
+      "path": "agent_coord/server/api/mill/rpc/mail/send.py",
       "marker": "receipt = 0\n    sender_roster = _stored(body.get(\"roster\"))",
       "property": "CLI send never sets receipt (activity-states)",
       "lines": "1563-1564"
     },
     {
       "id": "h-send-def",
-      "path": "agent_coord/server/api/mill/rpc/mail.py",
-      "marker": "def _h_send(\n    c: Book, body: dict[str, Any], project: str, owner: str | None, *, room_only: set[str] | None = None\n) -> Any:\n    \"\"\"Speak. Letter body + mail_tos[{deskId}].\n\n    Accept mail_tos in body, or dst (comma To). Top-level roster /\n    --roster = sender tag (mail.roster_id); omitted, the letter's\n    project (the seat's project when the body names none, #241). A dest roster\n    is not stored: mail_to is the dest name, opened, and receipt.\n    To is *, a project name, project:role, a desk name, or a session role.\n    Host room: body name/tree/room (CLI --name) is the plan name.\n    Multi-To alone does NOT open a room. Room cast = sender \u222a mail_tos.\n\n    room_only (#627) is set only by reply: the dests that get this letter as\n    room members (reply-all), not by name. A client body cannot set it.\n    \"\"\"\n\n    from agent_coord.client.outbound.addressing import parse_mail_to\n    from agent_coord.server.records import mail as rec_mail\n    from agent_coord.server.records import name as rec_name\n    from agent_coord.server.records import tree as rec_tree\n\n    src = _stored(str(body.get(\"src\") or owner or \"\"))",
+      "path": "agent_coord/server/api/mill/rpc/mail/send.py",
+      "marker": "def _h_send(\n    c: Book, body: dict[str, Any], project: str, owner: str | None, *, room_only: set[str] | None = None\n) -> Any:\n    \"\"\"Speak. Letter body + mail_tos[{deskId}].\n\n    Accept mail_tos in body, or dst (comma To). Top-level roster /\n    --roster = sender tag (mail.roster_id); omitted, the letter's\n    project (the seat's project when the body names none, #241). A dest roster\n    is not stored: mail_to is the dest name, opened, and receipt.\n    To is *, a project name, project:role, a desk name, or a session role.\n    Host room: body name/tree/room (CLI --name) is the plan name.\n    Multi-To alone does NOT open a room. Room cast = sender ∪ mail_tos.\n\n    room_only (#627) is set only by reply: the dests that get this letter as\n    room members (reply-all), not by name. A client body cannot set it.\n    \"\"\"\n\n    from agent_coord.client.outbound.addressing import parse_mail_to\n    from agent_coord.server.records import mail as rec_mail\n    from agent_coord.server.records import name as rec_name\n    from agent_coord.server.records import tree as rec_tree\n\n    src = _stored(str(body.get(\"src\") or owner or \"\"))",
       "property": "send entry",
       "lines": "208"
     },
     {
       "id": "h-reply-def",
-      "path": "agent_coord/server/api/mill/rpc/mail.py",
+      "path": "agent_coord/server/api/mill/rpc/mail/reply.py",
       "marker": "def _h_reply(c: Book, body: dict[str, Any], project: str, owner: str | None) -> Any:\n    \"\"\"Nest under mail_id. Default mail_to = reply-all: parent sender U parent mail_tos;\n    when the parent is in a room (on a TREE), every room participant (any desk that\n    sent or received a letter on that TREE) is added too.\n\n    Exclude the replying desk from dest (no self-To). --to-desk replaces the full\n    dest list. Recipients on a letter and below it change with mill add|remove mail:ID.\n    Room cast = sender U mail_tos. If parent is not on a TREE, create a room with\n    parent as root and this mail as child. Optional --roster overrides the\n    replying desk's sender tag (mail.roster_id); the letter always carries one.\n    \"\"\"\n    from agent_coord.server.records import mail as rec_mail\n    from agent_coord.server.records import name as rec_name\n    from agent_coord.server.records import tree as rec_tree\n\n    if body.get(\"add_to\") or body.get(\"remove_to\"):",
       "property": "reply entry",
       "lines": "707"
@@ -58,12 +58,20 @@
       "lines": "235"
     },
     {
-      "id": "mail-body-varchar",
-      "path": "agent_coord/server/api/mill/rpc/mail.py",
+      "id": "mail-body-varchar-send",
+      "path": "agent_coord/server/api/mill/rpc/mail/send.py",
       "marker": "    if not raw or len(raw) > 4096:\n        raise CoordError(\"body must be 1..4096 chars\")",
       "property": "rpc body cap 1..4096 matches SQL VARCHAR(4096)",
       "lines": "239-240,730-731",
-      "expected_count": 2
+      "expected_count": 1
+    },
+    {
+      "id": "mail-body-varchar-reply",
+      "path": "agent_coord/server/api/mill/rpc/mail/reply.py",
+      "marker": "    if not raw or len(raw) > 4096:\n        raise CoordError(\"body must be 1..4096 chars\")",
+      "property": "rpc body cap 1..4096 matches SQL VARCHAR(4096)",
+      "lines": "239-240,730-731",
+      "expected_count": 1
     },
     {
       "id": "open-for-update",
