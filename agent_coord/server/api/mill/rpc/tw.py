@@ -74,7 +74,8 @@ def _doing_history(c: Book, body: dict[str, Any], desk: str, on: tuple[str, int]
             if fields:
                 entry["text"] = str(fields["command"] or entry["text"])
                 for name in ("watch_id", "command", "card", "pr", "start", "end", "duration_ms", "exit_code",
-                             "cause", "bytes_in", "bytes_out", "parent_watch_id", "version", "session"):
+                             "cause", "bytes_in", "bytes_out", "parent_watch_id", "version", "session",
+                             "capped", "shown_bytes", "cap_bytes"):
                     entry[name] = fields[name]
         if r.get("evidence"):
             entry["evidence"] = str(r["evidence"])

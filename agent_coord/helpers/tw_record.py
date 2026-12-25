@@ -10,6 +10,10 @@ same line, ASCII only. A reader takes lines that start with the prefix and parse
 
 Fields (v 1): v, watch_id, command, start, end, duration_ms, exit_code, ended_by, cause, card, pr, bytes_in,
 bytes_out, desk, session, parent_watch_id, version.
+Card 1631: a record from a tw that caps output also carries capped (true when the caller saw the
+head/tail summary), shown_bytes (bytes the caller saw) and cap_bytes (the cap in force, 0 when off).
+The link and the office keep these through the record, so the stored end hop shows whether a run
+was capped. Older records have none of them.
 command is the card 1303 command word (git push, pytest, rg). start and end are ISO UTC with
 milliseconds and a Z, from tw's own clock; duration_ms is end minus start. ended_by is finished (exit 0,
 not killed) or failed, the office's own rule. cause is stopped or killed, else null. session is the paired
@@ -67,9 +71,12 @@ def build(
     session: str | None,
     parent_watch_id: str | None,
     version: str,
+    capped: bool | None = None,
+    shown_bytes: int | None = None,
+    cap_bytes: int | None = None,
 ) -> dict[str, Any]:
     """The record for one ended run, from tw's own clock stamps (epoch ms) and the final exit code."""
-    return {
+    rec: dict[str, Any] = {
         "v": VERSION,
         "watch_id": watch_id,
         "command": command if isinstance(command, str) and _CMD_RE.fullmatch(command) else OTHER,
@@ -89,6 +96,12 @@ def build(
         "parent_watch_id": parent_watch_id if parent_watch_id and parent_watch_id != watch_id else None,
         "version": version,
     }
+    # Card 1631: cap facts ride the record only when the caller gives them.
+    if isinstance(capped, bool):
+        rec["capped"] = capped
+        rec["shown_bytes"] = _count(shown_bytes)
+        rec["cap_bytes"] = _count(cap_bytes)
+    return rec
 
 
 def line(rec: dict[str, Any]) -> str:
@@ -145,7 +158,7 @@ def clean(raw: Any) -> dict[str, Any] | None:
     for key in ("bytes_in", "bytes_out"):
         if raw.get(key) is not None and _count(raw.get(key)) is None:
             return None
-    return {
+    out: dict[str, Any] = {
         "v": VERSION,
         "watch_id": wid,
         "command": command,
@@ -164,3 +177,12 @@ def clean(raw: Any) -> dict[str, Any] | None:
         "parent_watch_id": parent,
         "version": version,
     }
+    # Card 1631: keep valid cap facts; a bad value drops only these three keys.
+    if isinstance(raw.get("capped"), bool):
+        shown = raw.get("shown_bytes")
+        cap = raw.get("cap_bytes")
+        if (shown is None or _count(shown) is not None) and (cap is None or _count(cap) is not None):
+            out["capped"] = raw["capped"]
+            out["shown_bytes"] = shown
+            out["cap_bytes"] = cap
+    return out

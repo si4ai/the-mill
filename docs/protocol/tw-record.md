@@ -33,6 +33,9 @@ a line, tw writes one newline first, so the record always starts its own line.
 | `session` | the paired session name (`s-xxxx`) the run rides, `root` for the connect's own shell, or null |
 | `parent_watch_id` | the run this one is nested under, or null |
 | `version` | the pack version of the tw that ran it |
+| `capped` | card 1631: true when the caller saw the capped head/tail summary, false otherwise (absent from an older tw) |
+| `shown_bytes` | card 1631: output bytes the caller saw (absent from an older tw) |
+| `cap_bytes` | card 1631: the output cap in force for the run, 0 when capping was off (absent from an older tw) |
 
 Card 1579: tw up to 0.8.23rc1 named this field `exit`. The office still takes that older record and stores it as `exit_code`.
 
@@ -40,25 +43,36 @@ Card 1579: tw up to 0.8.23rc1 named this field `exit`. The office still takes th
 
 The end hop stores the record (cleaned again, the office sets `desk`). `mill connected --history` and
 `mill connected --run` read each run's fields from its transitions, so a run from an older tw still shows its
-command word, card, stamps, exit and bytes; only `version` and `session` need the record. The score
+command word, card, stamps, exit and bytes; only `version`, `session` and the card 1631 cap facts
+(`capped`, `shown_bytes`, `cap_bytes`) need the record. The score
 `doing.task.ms_by_command` (read it with `mill score Office doing.task.ms_by_command`) sums the run time by command
 word over the last 30 days for each desk, longest first. The score value holds 64 characters, so only the longest
 commands that fit are listed.
 
-## Output cap and repeat line (card 1613)
+## Output cap and repeat line (cards 1613 and 1631)
 
 The log file keeps the command's complete stdout and stderr. By default the caller sees at most 16384 bytes
-of that output. Up to 16384 bytes, the output passes through unchanged (the first 8192 bytes live, the rest
-when the command ends). Over 16384 bytes, tw prints the first 8192 bytes, one marker line on stderr, and the
-last 8192 bytes, each tail piece on the stream it came from:
+of that output. Up to the cap, the output passes through unchanged (the first 2048 bytes live, the rest
+when the command ends). Over the cap, tw prints the first 2048 bytes, one marker line on stderr, and the
+last 4096 bytes, each tail piece on the stream it came from:
 
 ```
-tw: output capped: 102400 bytes, 1600 lines; 86016 bytes from the middle left out; full log: PATH
+tw: output capped: 102400 bytes, 1600 lines; 96358 bytes (1500 lines) from the middle left out; full log: PATH
 ```
 
-The tail starts at a line start when a newline falls in its first half. `tw --full [--card N] CMD ARGS`
-prints the whole output. `--full` is a leading tw flag, like `--card` and `--pr`; after the command word it
-belongs to the command.
+The tail starts at a line start when a newline falls in its first half. A cap below 6144 bytes splits into
+one third head and two thirds tail.
+
+The cap is tunable without code changes (card 1631). `MILL_TW_CAP_BYTES=N` sets it for the desk's runs, and
+`MILL_TW_CAP_BYTES=0` turns capping off. `tw --cap-bytes N [--card N] CMD ARGS` sets it for one run and wins
+over the environment variable; `--cap-bytes 0` turns capping off. `tw --full [--card N] CMD ARGS`
+prints the whole output and wins over both. `--full` and `--cap-bytes N` are leading tw flags, like `--card`
+and `--pr`; after the command word they belong to the command. A value that is not a non-negative integer
+is refused with exit 2.
+
+Each finished run records `capped`, `shown_bytes`, `cap_bytes` and the raw `out_bytes` in the desk's local
+runs file, and sends `capped`, `shown_bytes` and `cap_bytes` in its record, so `mill connected --history`
+and `mill connected --run` show whether the run was capped.
 
 When an earlier finished run of this desk (the last 20 are kept) ran the same command line and both runs
 failed, or both printed the same output over 16384 bytes, tw prints one line before the record:

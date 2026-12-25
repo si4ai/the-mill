@@ -317,6 +317,10 @@ def run_argv(
             session=_proc._session_name(),
             parent_watch_id=outer_watch,
             version=package_version(),
+            # Card 1631: the record carries the cap facts to the office (the link keeps record keys it cleans).
+            capped=cap.capped,
+            shown_bytes=cap.shown_bytes,
+            cap_bytes=cap.cap_bytes,
         )
         body["record"] = record
         got = _send(body)
