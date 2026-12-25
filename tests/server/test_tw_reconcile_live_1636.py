@@ -12,7 +12,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import signal
 import socket
 import subprocess
 import sys
@@ -79,8 +78,9 @@ def office(cn, tmp_path):
         encoding="utf-8",
     )
     tw.chmod(0o755)
-    client_env["PATH"] = str(bindir) + os.pathsep + client_env.get("PATH", "")
-    box = {"env": client_env, "home": home, "procs": []}
+    # Started as `python <dir>/tw`, not by name: Windows cannot start a shebang script,
+    # and the path still ends in /tw, which is how a live tw process is recognized.
+    box = {"env": client_env, "home": home, "procs": [], "tw": [sys.executable, str(tw)]}
     try:
         yield box
     finally:
@@ -139,6 +139,9 @@ def _run(box, watch_id: str) -> dict:
     return reply["result"]["runs"][0]
 
 
+# A connect that sits for a while, portable (Windows has no sleep command).
+SIT = [sys.executable, "-c", "import time; time.sleep(60)"]
+
 GATE_CMD = (
     "import os,sys,time\n"
     "while not os.path.exists(sys.argv[1]): time.sleep(0.05)\n"
@@ -147,7 +150,7 @@ GATE_CMD = (
 
 def test_early_tw_run_is_not_closed_by_reconcile(office, tmp_path) -> None:
     log = tmp_path / "early.log"
-    _connect(office, ["tw", sys.executable, "-c", "import time; time.sleep(6)"], log)
+    _connect(office, [*office["tw"], sys.executable, "-c", "import time; time.sleep(6)"], log)
     watch_id = _watch(log)
     time.sleep(3)
     # The run is still going: it must still be live on the office.
@@ -156,7 +159,7 @@ def test_early_tw_run_is_not_closed_by_reconcile(office, tmp_path) -> None:
     assert rows and rows[0]["n"] >= 1, live
     _wait_text(log, "tw-record", 20)
     time.sleep(1)
-    _connect(office, ["sleep", "60"], tmp_path / "early-re.log")
+    _connect(office, SIT, tmp_path / "early-re.log")
     _wait_text(tmp_path / "early-re.log", '"ready": true', 20)
     row = _run(office, watch_id)
     assert row["ended_by"] == "finished", row
@@ -169,12 +172,12 @@ def test_exit_after_connect_sigkill_is_recorded_on_reconnect(office, tmp_path) -
     log = tmp_path / "cut.log"
     connect = _connect(
         office,
-        ["tw", sys.executable, "-c", GATE_CMD, str(gate)],
+        [*office["tw"], sys.executable, "-c", GATE_CMD, str(gate)],
         log,
     )
     watch_id = _watch(log)
     time.sleep(2)
-    os.kill(connect.pid, signal.SIGKILL)
+    connect.kill()  # SIGKILL on POSIX, TerminateProcess on Windows
     connect.wait(5)
     time.sleep(0.5)
     gate.write_text("go")
@@ -182,7 +185,7 @@ def test_exit_after_connect_sigkill_is_recorded_on_reconnect(office, tmp_path) -
     runs = json.loads((office["home"] / "session" / (DESK + ".tw.runs.json")).read_text())
     assert "undelivered_exit" in runs[watch_id], runs[watch_id]
     time.sleep(1)
-    _connect(office, ["sleep", "60"], tmp_path / "re.log")
+    _connect(office, SIT, tmp_path / "re.log")
     _wait_text(tmp_path / "re.log", '"ready": true', 20)
     deadline = time.time() + 15
     row = {}
