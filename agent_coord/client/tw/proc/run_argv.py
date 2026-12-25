@@ -62,6 +62,7 @@ def run_argv(
     restore = None
     killed = threading.Event()
     session_lock = threading.Lock()
+    undelivered_end: dict[str, Any] | None = None
     try:
         if linked is None:
             try:
@@ -104,9 +105,17 @@ def run_argv(
 
             print(tw_link_lost(), file=sys.stderr)
 
+        def _keep_end(body: dict[str, Any]) -> None:
+            # Card 1636: an end hop the link did not take waits in the hop file for the next connect.
+            nonlocal undelivered_end
+            if body.get("kind") in ("exit", "crash"):
+                undelivered_end = dict(body)
+                _proc.keep_undelivered_exit(who, body)
+
         def _send(body: dict[str, Any]) -> dict[str, Any] | None:
             if session is None:
                 _note()
+                _keep_end(body)
                 return None
             try:
                 with session_lock:
@@ -117,9 +126,11 @@ def run_argv(
             except OSError:
                 _lose()
                 _note()
+                _keep_end(body)
                 return None
             if isinstance(reply, dict) and reply.get("ok") is True:
                 return reply
+            _keep_end(body)
             return None
 
         from agent_coord.client.tw.run_ipc import RunGate
@@ -369,6 +380,8 @@ def run_argv(
             sink.close()
         if finished is not None:
             _proc._store_finished(who, watch_id, finished)
+            if undelivered_end is not None:
+                _proc.mark_finished(who, watch_id, undelivered_end)
         elif started:
             _proc._drop(who, watch_id)
         if gate is not None:
