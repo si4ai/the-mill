@@ -146,7 +146,7 @@ def run_argv(
         try:
             proc = subprocess.Popen(
                 _proc._launch_argv(argv),
-                stdin=subprocess.PIPE if stdin_stream is not None else None,
+                stdin=subprocess.PIPE if _proc._feed_piped_stdin(stdin_stream) else None,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 env=env,
@@ -170,7 +170,7 @@ def run_argv(
         resolved_cap, _cap_err = resolve_cap_bytes(cap_bytes, full=full)
         cap = OutputCap(full=full or resolved_cap == 0, cap_bytes=resolved_cap)
         argv_bytes = _proc._argv_bytes(argv)
-        if stdin_stream is not None and proc.stdin is not None:
+        if _proc._feed_piped_stdin(stdin_stream) and proc.stdin is not None:
             pumps.append(
                 threading.Thread(
                     target=_proc._feed_stdin,

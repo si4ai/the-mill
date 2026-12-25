@@ -168,7 +168,9 @@ BEGIN
     CALL mill_card_score_event(v_rid, p_desk, 'claimed', NULL, NULL, NULL, NULL, NULL);
     SET @mill_req_tx = v_saved;
   END;
-  SELECT p_card AS card, 'claimed' AS status, NULLIF(v_held, '') AS prior_volunteer;
+  -- Card 1332: prior_status lets the claim emitter skip a self re-claim, which changes nothing.
+  SELECT p_card AS card, 'claimed' AS status, NULLIF(v_held, '') AS prior_volunteer,
+         v_st AS prior_status, (v_vol <=> p_desk) AS prior_self;
 END //
 
 -- L1: cmd_unclaim(p_desk, p_card). The volunteer releases; the card is open again.
