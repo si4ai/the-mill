@@ -29,10 +29,11 @@ def test_sp_todo_and_sp_tree_use_locking_current_reads_for_parent_plan() -> None
 
 @pytest.mark.sql
 def test_concurrent_first_attach_creates_single_plan(cn) -> None:
+    from tests.server.records.conftest import admin_desk
+
     roster = "r1117"
-    desk = "d1117"
     rec_name.ensure_roster(cn, roster)
-    rec_name.ensure_desk(cn, desk)
+    desk = admin_desk(cn, "d1117")
     parent_rows = rec_todo.insert(cn, roster, desk, "open", '{"need":"parent-1117","detail":"p"}')
     parent_id = int(parent_rows[0]["id"])
 

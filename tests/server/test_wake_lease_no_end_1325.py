@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from agent_coord.server import wake, wake_lease
-from agent_coord.server.records import name as rec_name
+from agent_coord.server.records import push as rec_push
 
 
 class _FakeCur:
@@ -50,25 +50,12 @@ def test_expire_lapsed_unit_records_w12_and_skips_live_tokens(monkeypatch) -> No
 
 @pytest.mark.sql
 def test_dropped_gate_memory_between_ring_and_lapse_records_one_w12(cn, monkeypatch) -> None:
-    desk = "w1325d"
-    rec_name.ensure_desk(cn, desk)
-    # Create a wake anchor row for the desk.
-    cur = cn.cursor()
-    try:
-        cur.execute("SELECT id FROM name WHERE type='desk' AND name=%s", (desk,))
-        did = int(cur.fetchone()[0])
-        cur.execute(
-            "INSERT INTO wake (desk_id, kind, item_id, state) VALUES (%s, 'mail', 1, 'taken')",
-            (did,),
-        )
-        wid = int(cur.lastrowid)
-        cur.execute(
-            "INSERT INTO activity (type, id, desk_id, roster_id, act) VALUES ('wake', %s, %s, 1, 'ring')",
-            (wid, did),
-        )
-        cn.commit()
-    finally:
-        cur.close()
+    from tests.server.records.conftest import admin_desk
+
+    desk = admin_desk(cn, "w1325d")
+    frame = {"kind": "hint", "type": "todo", "id": 1}
+    wid = rec_push.row_id(rec_push.put(cn, desk, "hint", frame, "missed"))
+    cn.commit()
 
     token = "tok1325restart01"
     wake_lease.record_ring(cn, desk, token, wid)
