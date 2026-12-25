@@ -54,7 +54,7 @@ def test_time_shares_and_wake_round_trip_are_written_per_desk(cn, monkeypatch):
     event("run1", "resume")
     event("run1", "exit", exit_code=0)
 
-    # Lay the run out on the clock: start at -100 s, stall at -80 s, resume at -70 s, end at -50 s.
+    # lay the run out on the clock: start at -100 s, stall at -80 s, resume at -70 s, end at -50 s.
     key = f"task:{desk}:run1"
     for reason, secs in (("tw_start", -100), ("tw_wait", -80), ("tw_resume", -70), ("tw_finished", -50)):
         cur = cn.cursor()
