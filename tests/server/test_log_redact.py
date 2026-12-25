@@ -296,11 +296,12 @@ def test_socket_warnings_redact_exception_text():
     """Regression: a ws warning that includes an exception goes through redact_format."""
     root = Path(__file__).resolve().parents[2]
     hits: list[str] = []
-    paths = sorted((root / "agent_coord/server/asgi").glob("*.py"))
-    assert paths
-    paths.append(root / "agent_coord/server/push.py")
-    for path in paths:
-        hits.extend(_logs_exception_without_redact(path))
+    for rel in ("agent_coord/server/asgi", "agent_coord/server/push"):
+        target = root / rel
+        paths = sorted(target.glob("*.py")) if target.is_dir() else [target]
+        assert paths
+        for path in paths:
+            hits.extend(_logs_exception_without_redact(path))
     assert hits == []
 
 

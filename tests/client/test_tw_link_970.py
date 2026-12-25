@@ -105,8 +105,11 @@ def test_event_is_accepted_without_writing_doing(tmp_path, monkeypatch) -> None:
     _home(monkeypatch, tmp_path)
     from agent_coord.client.tw import link as linkmod
 
-    assert "mill_transition_put" not in Path(linkmod.__file__).read_text(encoding="utf-8")
-    assert "mill_doing_put" not in Path(linkmod.__file__).read_text(encoding="utf-8")
+    link_src = "\n".join(
+        p.read_text(encoding="utf-8") for p in sorted(Path(linkmod.__file__).resolve().parent.glob("*.py"))
+    )
+    assert "mill_transition_put" not in link_src
+    assert "mill_doing_put" not in link_src
     calls = []
     hops = []
     monkeypatch.setattr(linkmod, "add_route", lambda *args, **kwargs: calls.append(args))

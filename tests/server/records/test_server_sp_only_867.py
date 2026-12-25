@@ -198,11 +198,13 @@ def test_push_ack_deletes_only_the_calling_desks_rows(cn, sp_only):
 
 
 def test_read_cursor_is_an_sp_not_a_tree_read_upsert(cn):
-    import inspect
+    from pathlib import Path
 
     from agent_coord.server.records import mail as rec_mail
 
-    src = inspect.getsource(rec_mail)
+    src = "\n".join(
+        p.read_text(encoding="utf-8") for p in sorted(Path(rec_mail.__file__).resolve().parent.glob("*.py"))
+    )
     assert "INSERT INTO tree_read" not in src
     assert "UPDATE mail m" not in src
     assert not hasattr(rec_mail, "set_sender_roster")
