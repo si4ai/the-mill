@@ -32,6 +32,22 @@ def _no_live_desk_env(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _reset_wake_debounce(monkeypatch):
+    # Card 1445: production defaults WAKE_DEBOUNCE_S to 5.0s; isolate unit tests
+    # by clearing debounce state and defaulting AGENT_COORD_WAKE_DEBOUNCE_S=0
+    # unless a test explicitly configures debounce.
+    import sys
+
+    monkeypatch.setenv("AGENT_COORD_WAKE_DEBOUNCE_S", "0")
+    yield
+    mod = sys.modules.get("agent_coord.server.wake")
+    if mod is not None and hasattr(mod, "_GATE_LOCK"):
+        with mod._GATE_LOCK:
+            mod._DEBOUNCE.clear()
+            mod._DEBOUNCE_ITEM.clear()
+
+
+@pytest.fixture(autouse=True)
 def _isolate_mill_home(tmp_path_factory, monkeypatch):
     d = tmp_path_factory.mktemp("mill-home")
     monkeypatch.setenv("AGENT_COORD_MILL_HOME", str(d))

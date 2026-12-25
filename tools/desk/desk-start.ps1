@@ -378,6 +378,12 @@ function Invoke-OneDesk($desk, $cfg, [bool]$dry) {
   } | ConvertTo-Json | Out-File -Encoding utf8 -LiteralPath $sessionPath
 
   Write-Host "desk-start: launched grok pid $($proc.Id) session $sessionId for $name (fresh; never resume)"
+  # Card 950: UseShellExecute=$false shares the calling console with grok; wait
+  # for exit in window mode so the shared terminal does not hang on clean exit.
+  if ($launchMode -eq 'window') {
+    $proc.WaitForExit()
+    if ($proc.ExitCode -ne 0) { return 1 }
+  }
   return 0
 }
 

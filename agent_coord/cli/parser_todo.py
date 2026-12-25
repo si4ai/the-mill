@@ -225,6 +225,11 @@ def add_todo_parsers(sub) -> None:
     yd.add_argument("need")
     _cli()._label_flags(yd, read=False)
 
+    prk = sub.add_parser("park", help="open/claimed -> parked (asker or Admin; card 1050)")
+    prk.add_argument("project")
+    prk.add_argument("need")
+    _cli()._label_flags(prk, read=False)
+
     unp = sub.add_parser("unpark", help="parked -> open (protocol unpark)")
     unp.add_argument("project")
     unp.add_argument("need")

@@ -21,6 +21,7 @@ from .cards import (
     _h_pass,
     _h_probe_delete,
     _h_todo,
+    _h_park,
     _h_unpark,
     _h_yield,
 )
@@ -136,6 +137,7 @@ HANDLERS = {
     "assign": _h_assign,
     "claim": _h_claim,
     "open": _h_open,
+    "park": _h_park,
     "unpark": _h_unpark,
     "unclaim": _h_yield,
     "pass": _h_pass,
