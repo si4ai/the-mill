@@ -71,6 +71,8 @@ def test_path_filter_covers_models_wake_hold_code_tests_and_gate_files():
         "agent_coord/server/records/hold.py",
         "agent_coord/server/sql/sp_hold.sql",
         "agent_coord/server/sql/sp_push.sql",
+        "agent_coord/server/push/fanout.py",
+        "tests/server/test_push_expire_sweep.py",
         "agent_coord/client/hold.py",
         "agent_coord/client/wake_cli.py",
         "tests/server/records/test_hold_key_1267.py",
