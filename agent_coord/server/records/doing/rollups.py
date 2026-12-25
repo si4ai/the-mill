@@ -37,6 +37,8 @@ def run_fields(hops: list[dict[str, Any]]) -> dict[str, Any]:
         "command": None, "card": None, "pr": None, "start_ms": None, "end_ms": None, "duration_ms": None,
         "exit_code": None, "ended_by": None, "cause": None, "bytes_in": None, "bytes_out": None,
         "version": None, "session": None,
+        # Card 1631: cap facts from the end hop's record; None for a run whose tw sent none.
+        "capped": None, "shown_bytes": None, "cap_bytes": None,
     }
     seen_start = False
     for hop in hops:
@@ -66,6 +68,10 @@ def run_fields(hops: list[dict[str, Any]]) -> dict[str, Any]:
                     out[field] = val if isinstance(val, str) and val else None
                 if out["command"] is None and isinstance(rec.get("command"), str):
                     out["command"] = rec["command"]
+                if isinstance(rec.get("capped"), bool):
+                    out["capped"] = rec["capped"]
+                    out["shown_bytes"] = _doing._int_or_none(rec.get("shown_bytes"))
+                    out["cap_bytes"] = _doing._int_or_none(rec.get("cap_bytes"))
     if out["start_ms"] is not None and out["end_ms"] is not None:
         out["duration_ms"] = max(0, out["end_ms"] - out["start_ms"])
     return out
@@ -206,6 +212,9 @@ def _run_from_hops(desk: str, wid: str, created: Any, hops: list[dict[str, Any]]
         "bytes_out": got["bytes_out"],
         "version": got["version"],
         "session": got["session"],
+        "capped": got["capped"],
+        "shown_bytes": got["shown_bytes"],
+        "cap_bytes": got["cap_bytes"],
         "state": state,
         "calls_n": len(calls),
         "ok_n": ok_n,
