@@ -198,7 +198,8 @@ def _start_run(running: Running, run: list[str]) -> Any:
     ep = None
     while time.monotonic() < deadline and not running.stop.is_set():
         ep = read_rpc_bridge(running.desk)
-        if ep and int(ep.get("pid") or 0) == os.getpid() and ep.get("sock"):
+        # Windows serves the bridge on 127.0.0.1 TCP and records no sock path (card 1636).
+        if ep and int(ep.get("pid") or 0) == os.getpid() and (ep.get("sock") or int(ep.get("port") or 0) > 0):
             break
         ep = None
         running.stop.wait(_POLL_S)
@@ -212,7 +213,9 @@ def _start_run(running: Running, run: list[str]) -> Any:
     if not wait_open(running.desk, max(0.0, deadline - time.monotonic())):
         print("connect: the tw link is not serving yet; tw in CMD may refuse", file=sys.stderr, flush=True)
     env = os.environ.copy()
-    env[ENV_SOCK] = str(ep["sock"])
+    from agent_coord.client.seat.sock import tcp_env_value
+
+    env[ENV_SOCK] = str(ep["sock"]) if ep.get("sock") else tcp_env_value(ep)
     env[ENV_SESSION] = str(ep["secret"])
     try:
         out = {} if _RUN_STDOUT is None else {"stdout": _RUN_STDOUT}
