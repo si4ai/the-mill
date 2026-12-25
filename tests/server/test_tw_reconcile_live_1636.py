@@ -53,7 +53,7 @@ def office(cn, tmp_path):
     env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
     env["AGENT_COORD_DATABASE"] = os.environ["AGENT_COORD_DATABASE"]
     server = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "tests.client.tw_live_office_1636:app",
+        [sys.executable, "-m", "uvicorn", "tests.server.tw_live_office_1636:app",
          "--host", "127.0.0.1", "--port", str(port), "--log-level", "warning"],
         cwd=str(ROOT), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
     )
