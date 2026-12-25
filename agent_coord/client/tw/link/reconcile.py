@@ -86,12 +86,17 @@ class Reconcile:
             if body is None or not self._hop_can_send():
                 return
             self._reconcile_body = None
-        # Card 1636: an end hop queued since the list was made keeps its run open for its own exit.
-        live = body.get("live")
-        if isinstance(live, list):
-            for wid in self._undelivered_exit_ids():
-                if wid not in live:
-                    live.append(wid)
+        # Card 1636: the list was made when the link opened, before this connect sat, and a
+        # tw run can start in that gap (connect -- CMD starts once the link serves). Rebuild
+        # it now, so a run that is live, or whose kept end hop is still queued, is not closed
+        # as reconcile. Queued hops went out first, so a delivered end is already recorded.
+        live = self._reconcile_ghosts()
+        for wid in self._undelivered_exit_ids():
+            if wid not in live:
+                live.append(wid)
+        if len(live) > 256:
+            return
+        body["live"] = [str(item) for item in live]
         try:
             got = self._call(body)
         except Exception:
