@@ -1083,6 +1083,7 @@ jobs:
               "agent_coord/server/*hold*.py",
               "agent_coord/server/*push*.py",
               "agent_coord/server/push/**",
+              "agent_coord/server/asgi/**",
               "agent_coord/server/records/hold.py",
               "agent_coord/server/records/push.py",
               "agent_coord/server/sql/sp_hold.sql",
