@@ -51,6 +51,7 @@ from .output_pump import (
     _pump,
     _drain_pumps,
     _argv_bytes,
+    _feed_piped_stdin,
     _feed_stdin,
 )
 from .run_events import (
@@ -124,6 +125,7 @@ __all__ = [
     "_pump",
     "_drain_pumps",
     "_argv_bytes",
+    "_feed_piped_stdin",
     "_feed_stdin",
     "_finish_event",
     "_event_body",

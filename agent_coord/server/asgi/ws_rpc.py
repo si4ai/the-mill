@@ -66,7 +66,9 @@ async def _serve_desk_socket(desk: str, websocket: Any) -> None:
                 await tail.acquire()
                 gate["held"] = True
             try:
-                await websocket.send_text(json.dumps(reply, default=str))
+                from agent_coord.server.stamp_zone import with_zone
+
+                await websocket.send_text(json.dumps(with_zone(reply), default=str))
             except Exception:
                 closed["v"] = True  # #831: not sent, so its sync rows stay queued
                 return
@@ -94,7 +96,9 @@ async def _serve_desk_socket(desk: str, websocket: Any) -> None:
                         if not gate0["held"]:
                             await tail.acquire()
                             gate0["held"] = True
-                        await websocket.send_text(json.dumps(reply0, default=str))
+                        from agent_coord.server.stamp_zone import with_zone
+
+                        await websocket.send_text(json.dumps(with_zone(reply0), default=str))
                         if acks0:
                             await asyncio.get_running_loop().run_in_executor(None, _asgi._ack_rows, desk, acks0)
                 except Exception as e:

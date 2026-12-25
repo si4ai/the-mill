@@ -121,7 +121,9 @@ async def ws_endpoint(websocket: StarWS) -> None:
         # #831: the rows are deleted only after send_text returns. A socket kicked
         # or closed before then leaves them queued for the next sync.
         sent_ids = sync_ids(frame.get("sync"))
-        await websocket.send_text(json.dumps(stamp_mill(frame), default=str))
+        from agent_coord.server.stamp_zone import with_zone
+
+        await websocket.send_text(json.dumps(with_zone(stamp_mill(frame)), default=str))
         if sent_ids:
             await asyncio.get_running_loop().run_in_executor(None, _asgi._ack_rows, desk, sent_ids)
     except Exception as e:
