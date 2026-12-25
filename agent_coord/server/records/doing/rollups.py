@@ -352,3 +352,46 @@ def run_rollup(cn, by: str, days: int = 30, limit: int = 20) -> list[dict[str, A
         }
         for r in rows
     ]
+
+
+# Card 1322: per-desk self-reported tokens over a window. One row per ended run (its first terminal hop).
+TOKEN_DAYS = 30
+
+
+def token_rollup(cn, desk_id: int, days: int = TOKEN_DAYS) -> dict[str, int]:
+    """{tokens, runs, reported, na, missing} for one desk's ended tw runs in the last DAYS days.
+
+    tokens sums the reported counts only. A run with tokens_na counts in na; a run with neither
+    counts in missing. Missing and N/A runs are never added as zero.
+    """
+    cur = cn.cursor(dictionary=True)
+    try:
+        cur.execute(
+            "SELECT e.activity_id, MIN(e.id) AS end_id FROM transition e"
+            " WHERE e.activity_type = 'doing' AND e.desk_id = %s"
+            " AND e.reason IN ('tw_finished', 'tw_failed')"
+            " AND e.at >= UTC_TIMESTAMP(6) - INTERVAL %s DAY GROUP BY e.activity_id",
+            (int(desk_id), int(days)),
+        )
+        ends = [int(r["end_id"]) for r in cur.fetchall()]
+        out = {"tokens": 0, "runs": len(ends), "reported": 0, "na": 0, "missing": 0}
+        if not ends:
+            return out
+        marks = ",".join(["%s"] * len(ends))
+        cur.execute("SELECT meta FROM transition WHERE id IN (" + marks + ")", tuple(ends))
+        import json
+
+        for row in cur.fetchall():
+            meta = row["meta"]
+            meta = json.loads(meta) if isinstance(meta, (str, bytes)) else (meta or {})
+            tok = meta.get("tokens") if isinstance(meta, dict) else None
+            if isinstance(tok, int) and not isinstance(tok, bool) and tok >= 0:
+                out["tokens"] += tok
+                out["reported"] += 1
+            elif isinstance(meta, dict) and isinstance(meta.get("tokens_na"), str):
+                out["na"] += 1
+            else:
+                out["missing"] += 1
+        return out
+    finally:
+        cur.close()

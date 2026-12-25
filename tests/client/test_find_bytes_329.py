@@ -10,7 +10,7 @@ from agent_coord.client import http
 
 
 def _card(i, need, detail):
-    return {"project_id": "cold-test", "need_id": need, "id": i, "status": "open",
+    return {"roster_id": "cold-test", "need_id": need, "id": i, "status": "open",
             "detail": detail, "volunteer": "", "asker": "a", "tree": None, "labels": []}
 
 

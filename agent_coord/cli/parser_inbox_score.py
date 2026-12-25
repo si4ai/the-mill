@@ -50,7 +50,7 @@ def add_inbox_score_parsers(sub) -> None:
     """Register these subparsers on the top-level subparsers action."""
     i = sub.add_parser(
         "inbox",
-        help="MAIL: this desk's unread mail across projects. Not room catch-up (prefer mail-thread).",
+        help="MAIL: this desk's unread mail across rosters. Not room catch-up (prefer mail-thread).",
         description=(
             "This desk's unread mailbox (since last read). The desk is the sitting connect. "
             "A fetch does not mark handled. Not room catch-up: "

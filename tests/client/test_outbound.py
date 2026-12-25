@@ -310,7 +310,7 @@ def test_mail_thread_help_names_branch_and_room(capsys):
 @pytest.mark.parametrize(
     "cmd,extra,match",
     [
-        ("create", {"project": "", "need": "n"}, "project required"),
+        ("create", {"project": "", "need": "n"}, "roster required"),
         ("create", {"project": "p" * 65, "need": "n"}, "no such roster"),
         ("todo", {"project": "p" * 65}, "no such roster"),
     ],

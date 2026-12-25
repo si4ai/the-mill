@@ -272,10 +272,10 @@ def test_doing_desks_and_project_list(monkeypatch) -> None:
     by_roster = {
         "": [{"owner": "builder", "heartbeat": FRESH}, {"owner": "wall-ui", "heartbeat": OLD},
              {"owner": "gardener", "heartbeat": WEEK}],
-        "the-mill": [{"owner": "builder", "heartbeat": FRESH, "project_id": "the-mill"},
-                     {"owner": "wall-ui", "heartbeat": OLD, "project_id": "the-mill"}],
-        "r-two": [{"owner": "builder", "heartbeat": FRESH, "project_id": "r-two"},
-                 {"owner": "gardener", "heartbeat": WEEK, "project_id": "r-two"}],
+        "the-mill": [{"owner": "builder", "heartbeat": FRESH, "roster_id": "the-mill"},
+                     {"owner": "wall-ui", "heartbeat": OLD, "roster_id": "the-mill"}],
+        "r-two": [{"owner": "builder", "heartbeat": FRESH, "roster_id": "r-two"},
+                 {"owner": "gardener", "heartbeat": WEEK, "roster_id": "r-two"}],
     }
 
     def fake(c, body, project, owner):
@@ -301,7 +301,7 @@ def test_doing_desks_and_project_list(monkeypatch) -> None:
     assert owners("/api/v1/doing?all=1&window=7d") == ["builder", "gardener"]
     assert owners("/api/v1/doing?desk=builder&window=1d") == ["builder"]  # the old single forms stay
     r = client.get("/api/v1/doing?project=the-mill,r-two")
-    assert [v["project_id"] for v in r.json()["result"]] == ["the-mill", "the-mill", "r-two"]
+    assert [v["roster_id"] for v in r.json()["result"]] == ["the-mill", "the-mill", "r-two"]
 
 
 # --- activity-buckets and score-runs --------------------------------------

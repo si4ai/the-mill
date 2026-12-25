@@ -122,7 +122,7 @@ def test_hot_vs_in_window_pass():
                 "value": "1",
                 "target": "1",
                 "updated_at": fresh,
-                "project_id": "agent-coord",
+                "roster_id": "agent-coord",
                 "note": "JOB:wall-unit-suite",
             },
             {
@@ -131,7 +131,7 @@ def test_hot_vs_in_window_pass():
                 "value": "0",
                 "target": "1",
                 "updated_at": fresh,
-                "project_id": "agent-coord",
+                "roster_id": "agent-coord",
             },
         ]
     }
@@ -299,7 +299,7 @@ def test_owner_fallback_project_id_and_unknown():
     fresh = (NOW - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
     d = {
         "kpis": [
-            {"project_id": "agent-coord", "kpi": "x", "value": "1", "target": "1", "updated_at": fresh},
+            {"roster_id": "agent-coord", "kpi": "x", "value": "1", "target": "1", "updated_at": fresh},
             {"kpi": "y", "value": "1", "target": "1", "updated_at": fresh},
         ]
     }
@@ -373,7 +373,7 @@ def test_score_desk_rows_activities_nonzero_empty_target_not_hot_miss():
                 "value": "12",
                 "target": "",
                 "updated_at": fresh,
-                "project_id": "PROJ_Office",
+                "roster_id": "PROJ_Office",
             }
         ]
     }

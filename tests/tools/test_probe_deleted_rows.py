@@ -44,7 +44,7 @@ class _Fake:
         self.sent.append(dict(body))
         v = body["verb"]
         if v == "open":
-            return {"ok": True, "result": {"id": 41, "project_id": body["project"]}}
+            return {"ok": True, "result": {"id": 41, "roster_id": body["project"]}}
         if v == "score":
             return {"ok": True, "result": [{"id": 42}]}
         if v == "probe-delete":

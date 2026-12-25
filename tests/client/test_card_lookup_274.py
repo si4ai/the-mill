@@ -123,9 +123,9 @@ def test_find_ignored_off_todo():
 
 
 ROWS = [
-    {"project_id": "cold-test", "need_id": "ux11-fix-login", "id": 5, "detail": "login 500"},
-    {"project_id": "the-mill", "need_id": "073-card-lookup", "id": 274, "detail": "card lookup"},
-    {"project_id": "agent-ux", "need_id": "r4", "id": 9, "detail": "Fix LOGIN page", "doing": ""},
+    {"roster_id": "cold-test", "need_id": "ux11-fix-login", "id": 5, "detail": "login 500"},
+    {"roster_id": "the-mill", "need_id": "073-card-lookup", "id": 274, "detail": "card lookup"},
+    {"roster_id": "agent-ux", "need_id": "r4", "id": 9, "detail": "Fix LOGIN page", "doing": ""},
 ]
 
 

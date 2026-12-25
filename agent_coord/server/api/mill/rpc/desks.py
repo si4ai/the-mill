@@ -407,7 +407,7 @@ def _desk_view(
         out["reach"] = "offline"
     out["last_wake"] = wake.get("last_wake")
     if roster:
-        out["project_id"] = roster
+        out["roster_id"] = roster
     live = live or {"n": 0, "doings": []}
     out["n"] = int(live.get("n") or 0)
     out["doings"] = list(live.get("doings") or [])

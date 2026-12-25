@@ -48,7 +48,7 @@ def _keys_fn(cmd: str, by: str) -> Callable[[dict], list[str]] | None:
         if cmd == "inbox":
             return lambda r: one((r.get("sender") or {}).get("roster"))
         if cmd == "todo":
-            return lambda r: one(r.get("project_id"))
+            return lambda r: one(r.get("roster_id"))
         return lambda r: one(r.get("roster"))
     if by == "label":
         return lambda r: [str(x) for x in (r.get("labels") or []) if x not in (None, "")]

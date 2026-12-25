@@ -254,7 +254,7 @@ def _guard_args(command: str, cmd: str, args: Any) -> None:
         if raw is not None:
             p = str(raw).strip()
             if not p and command != "todo":
-                raise CoordError(f"{name}: project required")
+                raise CoordError(f"{name}: roster required")
             if len(p) > 64:
                 raise CoordError(f"{name}: no such roster {p[:64]}. list them: mill member")
 

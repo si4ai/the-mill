@@ -77,7 +77,7 @@ def test_valid_prints_held_sync(monkeypatch, capsys) -> None:
 def test_old_server_keeps_sitting(monkeypatch, capsys) -> None:
     _, stop, outcome = _run(monkeypatch, [{"ok": False, "error": "unknown mill command project"}])
     cap = capsys.readouterr()
-    assert "does not check projects yet" in cap.err
+    assert "does not check rosters yet" in cap.err
     assert '"sync"' in cap.out
     assert "exit" not in outcome and not stop.is_set()
 
@@ -85,10 +85,10 @@ def test_old_server_keeps_sitting(monkeypatch, capsys) -> None:
 def test_lookup_failure_prints_reason(monkeypatch, capsys) -> None:
     _, stop, outcome = _run(monkeypatch, [ConnectionRefusedError("refused")])
     err = capsys.readouterr().err
-    assert err.startswith("connect: could not check project c237: socket error:")
+    assert err.startswith("connect: could not check roster c237: socket error:")
     assert "refused" in err
     assert outcome["exit"] == 1 and stop.is_set()
     _, stop, outcome = _run(monkeypatch, [{"ok": False, "error": "mill-wall 500: boom"}])
     err = capsys.readouterr().err
-    assert err.strip() == "connect: could not check project c237: mill-wall 500: boom"
+    assert err.strip() == "connect: could not check roster c237: mill-wall 500: boom"
     assert outcome["exit"] == 1

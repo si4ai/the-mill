@@ -98,7 +98,7 @@ def todo_find_text(args: Any) -> str:
 FIND_SNIPPET = 120
 
 # Lower rank lists first: a need-name hit, then the roster, then the body (#818: cards have no title).
-_FIND_RANK = (("need_id", 0, "need"), ("project_id", 1, "roster"), ("detail", 2, "detail"))
+_FIND_RANK = (("need_id", 0, "need"), ("roster_id", 1, "roster"), ("detail", 2, "detail"))
 
 def _find_snippet(text: str, needle: str) -> str:
     """A short one-line piece of text around the first hit (or its head)."""

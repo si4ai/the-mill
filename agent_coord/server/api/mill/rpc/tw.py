@@ -251,6 +251,24 @@ def _h_tw_event(c: Book, body: dict[str, Any], project: str, owner: str | None) 
             meta["rec"] = got_rec
         else:
             dropped.append("record")
+    # Card 1322: a self-reported token or usage figure rides the terminal hop, top level
+    # (tokens or tokens_na) or inside the run record. Same drop rule. Missing stays missing.
+    tokens = clean.get("tokens")
+    tokens_na = clean.get("tokens_na")
+    if tokens is None and tokens_na is None and isinstance(meta.get("rec"), dict):
+        tokens = meta["rec"].get("tokens")
+        tokens_na = meta["rec"].get("tokens_na")
+    if kind in ("exit", "crash"):
+        if tokens is not None:
+            if isinstance(tokens, int) and not isinstance(tokens, bool) and 0 <= tokens <= _TW_COUNT_MAX:
+                meta["tokens"] = tokens
+            else:
+                dropped.append("tokens")
+        elif tokens_na is not None:
+            if isinstance(tokens_na, str) and re.fullmatch(r"[a-z][a-z0-9_]{0,31}", tokens_na):
+                meta["tokens_na"] = tokens_na
+            else:
+                dropped.append("tokens_na")
     if dropped:
         meta["dropped"] = dropped
     cause = clean.get("cause")

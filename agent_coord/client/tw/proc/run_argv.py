@@ -16,6 +16,25 @@ from agent_coord.client.tw.protocol import bounded_int, command_word, error_line
 import agent_coord.client.tw.proc as _proc
 
 
+def self_reported_tokens(env) -> tuple[int | None, str | None]:
+    """Card 1322: (tokens, tokens_na) the desk self-reports for this run, from MILL_TW_TOKENS
+    (a non-negative integer) or MILL_TW_TOKENS_NA (a short reason token such as not_exposed).
+    A count wins over a reason. A bad value is ignored, so the run stays missing, never zero."""
+    import re
+
+    from agent_coord.client.tw.protocol import bounded_int
+
+    raw = str(env.get("MILL_TW_TOKENS", "") or "").strip()
+    if raw.isdigit():
+        got = bounded_int(int(raw))
+        if got is not None:
+            return got, None
+    na = str(env.get("MILL_TW_TOKENS_NA", "") or "").strip()
+    if re.fullmatch(r"[a-z][a-z0-9_]{0,31}", na):
+        return None, na
+    return None, None
+
+
 def run_argv(
     desk: str,
     argv: list[str],
@@ -302,6 +321,7 @@ def run_argv(
         from agent_coord.helpers import tw_record
         from agent_coord.install.packver import package_version
 
+        reported = self_reported_tokens(os.environ)
         record = tw_record.build(
             watch_id=watch_id,
             command=word,
@@ -321,6 +341,10 @@ def run_argv(
             capped=cap.capped,
             shown_bytes=cap.shown_bytes,
             cap_bytes=cap.cap_bytes,
+            # Card 1322: the desk self-reports this run's tokens (MILL_TW_TOKENS) or why the
+            # platform exposes none (MILL_TW_TOKENS_NA). Unset leaves the run missing, not zero.
+            tokens=reported[0],
+            tokens_na=reported[1],
         )
         body["record"] = record
         got = _send(body)

@@ -6,7 +6,7 @@
       "heartbeat": "2026-11-20 09:10:00",
       "alive": true,
       "stale": false,
-      "project_id": "the-mill",
+      "roster_id": "the-mill",
       "n": 5,
       "doings": [
         {
@@ -66,7 +66,7 @@
       "heartbeat": "2026-11-20 09:10:00",
       "alive": true,
       "stale": false,
-      "project_id": "the-mill",
+      "roster_id": "the-mill",
       "n": 1,
       "doings": [
         {

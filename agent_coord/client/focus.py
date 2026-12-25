@@ -152,9 +152,9 @@ def connect_block(call: Callable[[dict], Any], desk: str) -> dict | None:
         return None
     rank = _rank_rows(_read(call, {"verb": "trail", "label": desk}))
     listed, n_focus, _ = order_mine(cards, desk, rank)
-    # The wall names a card's roster project_id; the line names it roster, the word claim and todo take.
+    # The line names a card roster, the word claim and todo take (card 640: rows carry roster_id).
     top = [
-        dict({k: c.get("project_id" if k == "roster" else k, "") for k in CARD_KEYS}, rank=c.get("focus", UNPLACED))
+        dict({k: c.get("roster_id" if k == "roster" else k, "") for k in CARD_KEYS}, rank=c.get("focus", UNPLACED))
         for c in listed[: min(n_focus, FOCUS_TOP)]
     ]
     if not top:

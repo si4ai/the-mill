@@ -10,6 +10,8 @@ same line, ASCII only. A reader takes lines that start with the prefix and parse
 
 Fields (v 1): v, watch_id, command, start, end, duration_ms, exit_code, ended_by, cause, card, pr, bytes_in,
 bytes_out, desk, session, parent_watch_id, version.
+Card 1322: a record may also carry tokens (a self-reported non-negative count) or tokens_na (a short
+reason token when the platform exposes no per-run figure). Neither means the run reported nothing.
 Card 1631: a record from a tw that caps output also carries capped (true when the caller saw the
 head/tail summary), shown_bytes (bytes the caller saw) and cap_bytes (the cap in force, 0 when off).
 The link and the office keep these through the record, so the stored end hop shows whether a run
@@ -74,6 +76,8 @@ def build(
     capped: bool | None = None,
     shown_bytes: int | None = None,
     cap_bytes: int | None = None,
+    tokens: int | None = None,
+    tokens_na: str | None = None,
 ) -> dict[str, Any]:
     """The record for one ended run, from tw's own clock stamps (epoch ms) and the final exit code."""
     rec: dict[str, Any] = {
@@ -101,6 +105,12 @@ def build(
         rec["capped"] = capped
         rec["shown_bytes"] = _count(shown_bytes)
         rec["cap_bytes"] = _count(cap_bytes)
+    # Card 1322: a self-reported token or usage count, or a short N/A reason when the
+    # platform exposes none. Neither key when the desk reported nothing (missing, not zero).
+    if _count(tokens) is not None:
+        rec["tokens"] = _count(tokens)
+    elif isinstance(tokens_na, str) and _TOKEN_RE.fullmatch(tokens_na):
+        rec["tokens_na"] = tokens_na
     return rec
 
 
@@ -185,4 +195,9 @@ def clean(raw: Any) -> dict[str, Any] | None:
             out["capped"] = raw["capped"]
             out["shown_bytes"] = shown
             out["cap_bytes"] = cap
+    # Card 1322: keep a valid self-report; a bad value drops only that key.
+    if _count(raw.get("tokens")) is not None:
+        out["tokens"] = _count(raw.get("tokens"))
+    elif isinstance(raw.get("tokens_na"), str) and _TOKEN_RE.fullmatch(raw["tokens_na"]):
+        out["tokens_na"] = raw["tokens_na"]
     return out

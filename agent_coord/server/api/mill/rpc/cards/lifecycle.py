@@ -136,7 +136,7 @@ def _require_project(cn, project: str) -> None:
 
     who = _stored(project)
     if not who:
-        raise CoordError("todo: project required")
+        raise CoordError("todo: roster required")
     if rec_name.get(cn, who, CONST_ROSTER) is not None:
         return
     if rec_name.get(cn, who, CONST_TREE) is not None:
@@ -376,7 +376,7 @@ def _h_open(c: Book, body: dict[str, Any], project: str, owner: str | None) -> A
     else:
         rows = rec_todo.insert(c._cn, _stored(project), _stored(owner or ""), st, body_s)
         tid = int(rows[0]["id"]) if rows else 0
-    rec = {"project_id": project, "need_id": need, "id": tid, "status": st, "detail": detail}
+    rec = {"roster_id": project, "need_id": need, "id": tid, "status": st, "detail": detail}
     if str(body.get("done_when") or "").strip():
         rec["done_when"] = _done_when(c, tid, project, need, body.get("done_when"), owner)["done_when"]
     try:
