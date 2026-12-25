@@ -19,7 +19,7 @@ HERE=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/../.." && pwd)
 OUT=${WAKE_CODE_OUT:-$HERE/out}
 SYNC=ce115f8eb70e7e360b80974ec62e177e7771199f
-COVERED="agent_coord/server/wake/ agent_coord/server/push.py"
+COVERED="agent_coord/server/wake/ agent_coord/server/push/"
 
 JAVA=${JAVA:-}
 TLA2TOOLS=${TLA2TOOLS:-}
