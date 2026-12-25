@@ -16,12 +16,31 @@ import pytest
 pytestmark = pytest.mark.sql
 
 from agent_coord.server.records import mail as rec_mail
-from tests.server.records.test_lock_order_wake_mail_1113 import _call, _race, _wakes, cn  # noqa: F401
+from tests import sql_book
+from tests.server.records.conftest import seed_names
+from tests.server.records.test_lock_order_wake_mail_1113 import _call, _race, _wakes
+
+
+@pytest.fixture(scope="module")
+def cn():
+    try:
+        c = sql_book.connect_shared(reset=True)
+    except Exception as e:
+        pytest.skip(f"mysql mill records: {e}")
+    seed_names(c, ("unit", "roster"), ("a", "desk"), ("b", "desk"), ("c", "desk"))
+    cur = c.cursor()
+    cur.execute("UPDATE seat SET token_hash = REPEAT('0', 64)"
+                " WHERE desk_id IN (SELECT id FROM name WHERE type = 'desk' AND name IN ('a', 'b', 'c'))")
+    cur.close()
+    c.commit()
+    yield c
+    c.close()
+
 
 ROUNDS = 8
 
 
-def test_cross_mail_deletes_do_not_deadlock(cn) -> None:  # noqa: F811
+def test_cross_mail_deletes_do_not_deadlock(cn) -> None:
     errs: list[BaseException] = []
     for r in range(ROUNDS):
         to_b = [int(rec_mail.insert(cn, "unit", "a", "b", f"cross a {r}.{k}")[0]["id"]) for k in range(6)]
@@ -42,7 +61,7 @@ def test_cross_mail_deletes_do_not_deadlock(cn) -> None:  # noqa: F811
     assert not errs, errs
 
 
-def test_sender_delete_still_removes_the_letter_and_takes_its_wakes(cn) -> None:  # noqa: F811
+def test_sender_delete_still_removes_the_letter_and_takes_its_wakes(cn) -> None:
     mid = int(rec_mail.insert(cn, "unit", "a", "b", "plain delete 1479")[0]["id"])
     cn.commit()
     _wakes(cn, "b", "mail", [mid])
