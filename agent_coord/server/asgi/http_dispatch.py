@@ -169,10 +169,10 @@ async def _dispatch_inner(
     def end_headers() -> None:
         return None
 
-    handler.send_response = send_response  # type: ignore[method-assign]
-    handler.send_header = send_header  # type: ignore[method-assign]
-    handler.end_headers = end_headers  # type: ignore[method-assign]
-    handler.log_request = lambda *a, **k: None  # type: ignore[method-assign]
+    handler.send_response = send_response  # type: ignore[method-assign]  # capture status in ASGI bridge
+    handler.send_header = send_header  # type: ignore[method-assign]  # capture headers in ASGI bridge
+    handler.end_headers = end_headers  # type: ignore[method-assign]  # no-op terminator in ASGI bridge
+    handler.log_request = lambda *a, **k: None  # type: ignore[method-assign]  # suppress stdlib log in ASGI bridge
     method = (request.method or "GET").upper()
 
     def _run_handler() -> None:
