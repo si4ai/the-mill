@@ -52,24 +52,24 @@
     },
     {
       "id": "ring-unread",
-      "path": "agent_coord/server/push.py",
-      "marker": "unread = unread_mail_frames(cn, desk, limit=1)\n        if not unread:",
+      "path": "agent_coord/server/push/ring.py",
+      "marker": "unread = _push.unread_mail_frames(cn, desk, limit=1)\n        if not unread:",
       "property": "RingFallsBackToUnread / GuardRingUnread",
-      "lines": "270-271"
+      "lines": "92-93"
     },
     {
       "id": "unread-frames-def",
-      "path": "agent_coord/server/push.py",
-      "marker": "def unread_mail_frames(cn, desk: str, *, limit: int = 20) -> list[dict]:\n    \"\"\"#949: newest unread mailbox letters as sync/wake frames (opened IS NULL).\n\n    Soft-fails to [] so connect and wake keep working if the inbox read fails.\n    A short connect that drained the push queue without opening the letter still\n    sees these on the next connect-wait, and wake-done / leave can ring again.\n    \"\"\"\n    try:\n        from agent_coord.server.records import mail as rec_mail\n\n        rows = rec_mail.inbox(cn, desk, all_mail=False, limit=max(1, int(limit or 20)))",
+      "path": "agent_coord/server/push/sync.py",
+      "marker": "def unread_mail_frames(cn, desk: str, *, limit: int = 20) -> list[dict]:\n    \"\"\"#949: newest unread mailbox letters as sync/wake frames (opened IS NULL).\n\n    Soft-fails to [] so connect and wake keep working if the inbox read fails.\n    A short connect that drained the push queue without opening the letter still\n    sees these on the next connect sync, and wake-done / leave can ring again.\n    Frames omit time on purpose: push_queue rows carry time, and connect-wait\n    (card 1030) uses that to hold past mailbox-only resurfacing while still\n    exiting when a missed push_queue row is on the first sync.\n    \"\"\"\n    try:\n        from agent_coord.server.records import mail as rec_mail\n\n        rows = rec_mail.inbox(cn, desk, all_mail=False, limit=max(1, int(limit or 20)))",
       "property": "TrailingFallsBackToUnread / RingFallsBackToUnread",
-      "lines": "751"
+      "lines": "94"
     },
     {
       "id": "desk-sitting-def",
-      "path": "agent_coord/server/push.py",
-      "marker": "def desk_sitting(desk: str) -> bool:\n    \"\"\"True when Hub has at least one live /ws socket for this desk seat.\"\"\"\n    keys = _desk_room_keys(desk)\n    if not keys:",
+      "path": "agent_coord/server/push/hub.py",
+      "marker": "def desk_sitting(desk: str) -> bool:\n    \"\"\"True when Hub has at least one live /ws socket for this desk seat.\"\"\"\n    keys = _push._desk_room_keys(desk)\n    if not keys:",
       "property": "SittingDoneSendsNoTrailing",
-      "lines": "354"
+      "lines": "237-240"
     },
     {
       "id": "queue-drained-def",
@@ -101,10 +101,10 @@
     },
     {
       "id": "ring-waiting-def",
-      "path": "agent_coord/server/push.py",
-      "marker": "def ring_waiting(cn, desk: str, why: str) -> str:\n    \"\"\"#832: wake an armed desk that is not sitting and has rows it never got live.\n\n    Runs when its last socket leaves and when a live frame found no socket. The POST\n    names the newest waiting hint or letter; post_desk's window, wake_on and checks\n    apply as for any other wake. sitting | none | post_desk's result.\n    \"\"\"\n    from agent_coord.server.mill_json import stamp_mill\n    from agent_coord.server.poke_key import FIELD, hint_key, letter_key\n    from agent_coord.server.records import push as rec_push\n    from agent_coord.server.wake import ADDRESSED, ROOM, post_desk\n\n    if any(k in HUB.rooms for k in _desk_room_keys(desk)):",
+      "path": "agent_coord/server/push/ring.py",
+      "marker": "def ring_waiting(cn, desk: str, why: str) -> str:\n    \"\"\"Wake by the delivery the desk picked at join, not by whether a socket is up.\n\n    websocket: never POST. A live socket already has the frame; a gone socket keeps\n    the row queued for the next connect. webhook: POST under the usual lease even\n    when a socket is up. sitting | queued | none | post_desk's result.\n    \"\"\"\n    from agent_coord.server.mill_json import stamp_mill\n    from agent_coord.server.poke_key import FIELD, hint_key, letter_key\n    from agent_coord.server.records import push as rec_push\n    from agent_coord.server.wake import ADDRESSED, ROOM, post_desk\n\n    sitting = any(k in _push.HUB.rooms for k in _push._desk_room_keys(desk))",
       "property": "RingFallsBackToUnread",
-      "lines": "251"
+      "lines": "58"
     }
   ]
 }
