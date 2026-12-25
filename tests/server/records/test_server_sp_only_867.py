@@ -211,9 +211,12 @@ def test_read_cursor_is_an_sp_not_a_tree_read_upsert(cn):
 def test_invite_writers_are_sp_calls():
     import inspect
 
+    from pathlib import Path
+
     from agent_coord.server.admin import door
 
-    src = inspect.getsource(door)
+    door_dir = Path(door.__file__).resolve().parent
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted(door_dir.glob("*.py")))
     for raw in ("INSERT INTO mill_invite", "UPDATE mill_invite", "INSERT IGNORE INTO mill_invite_join"):
         assert raw not in src, raw
 

@@ -37,7 +37,9 @@ def test_install_sql_with_no_book_prints_one_clean_line(monkeypatch, capsys) -> 
 
 def test_tw_start_line_labels_the_pid_and_log() -> None:
     """Small item: the bare pid read like a --history run number."""
-    src = (ROOT / "agent_coord/client/tw/proc.py").read_text(encoding="utf-8")
+    proc_files = sorted((ROOT / "agent_coord/client/tw/proc").glob("*.py"))
+    assert proc_files
+    src = "\n".join(p.read_text(encoding="utf-8") for p in proc_files)
     assert '"%s pid=%s log=%s" % (watch_id, os.getpid(), target)' in src
 
 

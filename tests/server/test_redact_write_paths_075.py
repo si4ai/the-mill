@@ -151,7 +151,9 @@ def test_error_replies_use_err_text():
     # The stdlib Handler lives in the agent_coord/server/middleware/ package.
     files = sorted((ROOT / "agent_coord" / "server" / "middleware").glob("*.py"))
     assert files
-    files.append(ROOT / "agent_coord" / "server" / "asgi.py")
+    asgi_files = sorted((ROOT / "agent_coord" / "server" / "asgi").glob("*.py"))
+    assert asgi_files
+    files.extend(asgi_files)
     for path in files:
         src = path.read_text(encoding="utf-8")
         assert "str(e)[:240]" not in src, path.name

@@ -10,7 +10,9 @@ def test_regression_row_f24_documented():
 
 
 def test_command_paths_enqueue_the_score():
-    sources = {"agent_coord/server/asgi.py": (ROOT / "agent_coord/server/asgi.py").read_text(encoding="utf-8")}
+    asgi_files = sorted((ROOT / "agent_coord" / "server" / "asgi").glob("*.py"))
+    assert asgi_files
+    sources = {"agent_coord/server/asgi/": "\n".join(p.read_text(encoding="utf-8") for p in asgi_files)}
     # The stdlib Handler lives in the agent_coord/server/middleware/ package.
     mw = sorted((ROOT / "agent_coord" / "server" / "middleware").glob("*.py"))
     assert mw

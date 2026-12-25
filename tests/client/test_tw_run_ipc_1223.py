@@ -209,7 +209,10 @@ def test_watch_env_grants_nothing(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("MILL_TW_WATCH", "tw-spoof")
     monkeypatch.setenv("AGENT_COORD_MILL_HOME", str(tmp_path))
     assert lookup_parent() is None
-    assert "MILL_TW_WATCH" not in Path(run_ipc.__file__).read_text(encoding="utf-8")
+    ipc_src = "\n".join(
+        p.read_text(encoding="utf-8") for p in sorted(Path(run_ipc.__file__).resolve().parent.glob("*.py"))
+    )
+    assert "MILL_TW_WATCH" not in ipc_src
 
 
 def test_desk_pipe_defaults_stay() -> None:
@@ -221,14 +224,14 @@ def test_desk_pipe_defaults_stay() -> None:
     pipe_text = Path(win_pipe.__file__).read_text(encoding="utf-8")
     assert "if self.first_instance and not self._have_instance" in pipe_text
     assert "FILE_FLAG_FIRST_PIPE_INSTANCE" in pipe_text
-    text = Path(run_ipc.__file__).resolve().parents[0].joinpath("unix_sock.py").read_text(encoding="utf-8")
+    text = Path(run_ipc.__file__).resolve().parents[1].joinpath("unix_sock.py").read_text(encoding="utf-8")
     serve = text.split("def serve(", 1)[1].split("\n    def ", 1)[0]
     assert "srv.listen(16)" in serve
     bind = text.split("def _bind_desk(", 1)[1].split("\n    def ", 1)[0]
     assert "os.umask(0o077)" in bind
     assert "0o700" in bind
     assert bind.index("os.umask(0o077)") < bind.index("srv.bind")
-    run_text = Path(run_ipc.__file__).read_text(encoding="utf-8")
+    run_text = Path(run_ipc.__file__).resolve().parent.joinpath("run_gate.py").read_text(encoding="utf-8")
     pipe_open = run_text.split("def _open_pipe(", 1)[1].split("def _serve_pipe(", 1)[0]
     assert "owner_only=True" in pipe_open
     assert "first_instance=True" in pipe_open
