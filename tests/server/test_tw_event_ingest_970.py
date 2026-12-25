@@ -267,6 +267,8 @@ def test_bad_line_and_unknown_type_do_not_hop(tmp_path, monkeypatch) -> None:
 def test_link_source_has_no_transition_or_doing_put() -> None:
     from agent_coord.client.tw import link as linkmod
 
-    text = Path(linkmod.__file__).read_text(encoding="utf-8")
+    text = "\n".join(
+        p.read_text(encoding="utf-8") for p in sorted(Path(linkmod.__file__).resolve().parent.glob("*.py"))
+    )
     assert "mill_transition_put" not in text
     assert "mill_doing_put" not in text

@@ -198,7 +198,7 @@ def test_real_processes_cannot_forge_a_start(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("AGENT_COORD_MILL_HOME", str(tmp_path))
     env = os.environ.copy()
     env["AGENT_COORD_MILL_HOME"] = str(tmp_path)
-    src = str(Path(run_ipc.__file__).resolve().parents[3])
+    src = str(Path(run_ipc.__file__).resolve().parents[4])
     env["PYTHONPATH"] = src + os.pathsep + env.get("PYTHONPATH", "")
     script = tmp_path / "forger.py"
     script.write_text(FORGER, encoding="utf-8")

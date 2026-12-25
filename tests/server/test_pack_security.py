@@ -17,7 +17,7 @@ BASELINE = Path(__file__).with_name("pack_security_baseline.txt")
 _PY_SCOPE = ROOT / "agent_coord" / "server"
 _SQL_SCOPE = _PY_SCOPE / "sql"
 _UI_SCOPE = ROOT / "agent_coord" / "web" / "wall_ui"
-_DOOR = (_PY_SCOPE / "admin" / "door.py").resolve()
+_DOOR = (_PY_SCOPE / "admin" / "door").resolve()
 
 _REQ = re.compile(
     r"\b(body|args|payload|query|form|request|field|note|detail)\b"
@@ -47,7 +47,8 @@ def _rel(path: Path) -> str:
 
 
 def _skip(path: Path) -> bool:
-    if path.resolve() == _DOOR:
+    resolved = path.resolve()
+    if resolved == _DOOR or _DOOR in resolved.parents:
         return True
     rel = _rel(path)
     if "node_modules" in rel.split("/"):

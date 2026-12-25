@@ -65,7 +65,7 @@ def test_wall_start_runs_the_sweep_once(tmp_path) -> None:
 
 
 def test_take_no_longer_sweeps() -> None:
-    sql = (Path(push.__file__).resolve().parent / "sql" / "sp_push.sql").read_text(encoding="utf-8")
+    sql = (Path(push.__file__).resolve().parent.parent / "sql" / "sp_push.sql").read_text(encoding="utf-8")
     take = sql.split("CREATE PROCEDURE mill_push_take(", 1)[1].split("END //", 1)[0]
     assert "GROUP BY" not in take
     assert "INSERT INTO wake" not in take

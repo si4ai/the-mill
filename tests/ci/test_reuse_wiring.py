@@ -61,6 +61,11 @@ def test_ci_gate_judges_with_the_shared_tools_and_the_reuse_evidence():
     co = [s for s in job["steps"] if s.get("with", {}).get("repository") == "si4ai/.github"]
     assert len(co) == 1 and co[0]["with"]["ref"] == SHARED_PIN
     judge = job["steps"][-1]
-    assert judge["run"] == "python3 .si4ai-github/tools/gate_plan.py judge"
+    # card 1632: ci_gate judges through ci/protocol_gate.py, which adds
+    # protocol_conformance to the plan when protocol_select selected it
+    # and then calls the shared judge unchanged.
+    assert judge["run"] == "python3 ci/protocol_gate.py"
+    wrapper = (WF.parents[1] / "ci" / "protocol_gate.py").read_text(encoding="utf-8")
+    assert "gate_plan.py" in wrapper and '"judge"' in wrapper
     assert judge["env"]["REUSED"] == "${{ needs.reuse.outputs.passed }}"
     assert judge["env"]["REUSE_KEYS"] == "${{ needs.reuse.outputs.keys }}"

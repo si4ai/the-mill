@@ -90,6 +90,9 @@ def test_asgi_rejects_unicode_and_overlong_length() -> None:
 
     from agent_coord.server import asgi
 
-    src = inspect.getsource(asgi)
+    from pathlib import Path
+
+    asgi_dir = Path(asgi.__file__).resolve().parent
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted(asgi_dir.glob("*.py")))
     assert "isascii()" in src or "isascii" in src
     assert "len(d) > 10" in src or "len(declared)" in src

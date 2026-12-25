@@ -198,11 +198,13 @@ def test_push_ack_deletes_only_the_calling_desks_rows(cn, sp_only):
 
 
 def test_read_cursor_is_an_sp_not_a_tree_read_upsert(cn):
-    import inspect
+    from pathlib import Path
 
     from agent_coord.server.records import mail as rec_mail
 
-    src = inspect.getsource(rec_mail)
+    src = "\n".join(
+        p.read_text(encoding="utf-8") for p in sorted(Path(rec_mail.__file__).resolve().parent.glob("*.py"))
+    )
     assert "INSERT INTO tree_read" not in src
     assert "UPDATE mail m" not in src
     assert not hasattr(rec_mail, "set_sender_roster")
@@ -211,9 +213,12 @@ def test_read_cursor_is_an_sp_not_a_tree_read_upsert(cn):
 def test_invite_writers_are_sp_calls():
     import inspect
 
+    from pathlib import Path
+
     from agent_coord.server.admin import door
 
-    src = inspect.getsource(door)
+    door_dir = Path(door.__file__).resolve().parent
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted(door_dir.glob("*.py")))
     for raw in ("INSERT INTO mill_invite", "UPDATE mill_invite", "INSERT IGNORE INTO mill_invite_join"):
         assert raw not in src, raw
 

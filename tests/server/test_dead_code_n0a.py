@@ -101,7 +101,10 @@ def test_revoke_and_join_touch_no_undefined_tables(monkeypatch) -> None:
     assert out["cohort_humans"] == ["h1"] and out["cohort_agents"] == ["a1"]
     assert door.record_join("k1", "human", "h1") is True
     assert log and not [s for s in log if _GONE.search(s)]
-    assert not _GONE.search(Path(door.__file__).read_text(encoding="utf-8"))
+    door_src = "\n".join(
+        p.read_text(encoding="utf-8") for p in sorted(Path(door.__file__).resolve().parent.glob("*.py"))
+    )
+    assert not _GONE.search(door_src)
     assert not hasattr(door, "_purge_humans")
 
 

@@ -18,7 +18,8 @@ UNCHANGED = "body:unchanged: replace did nothing: the new text is the same as th
 
 def test_mail_update_is_gone():
     sql = (ROOT / "agent_coord" / "server" / "sql" / "sp_mail.sql").read_text(encoding="utf-8")
-    py = (ROOT / "agent_coord" / "server" / "records" / "mail.py").read_text(encoding="utf-8")
+    mail_dir = ROOT / "agent_coord" / "server" / "records" / "mail"
+    py = "\n".join(p.read_text(encoding="utf-8") for p in sorted(mail_dir.glob("*.py")))
     assert "CREATE PROCEDURE mill_mail_update" not in sql
     assert "DROP PROCEDURE IF EXISTS mill_mail_update" in sql
     assert "def update(" not in py

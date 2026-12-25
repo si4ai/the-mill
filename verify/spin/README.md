@@ -571,10 +571,14 @@ itself (`contention_view`, a read over the refusal rows).
 
 ## Product-edge sync (card 916)
 
-Deterministic product tests name each covered edge as the token `SPIN <id>` (see `product_edges.txt`). On demand, not in CI:
+Deterministic product tests name each covered edge as the token `SPIN <id>` (see `product_edges.txt`). Run on demand, and in CI by the path-filtered `protocol_conformance` job (card 1632):
 
 ```
 python tools/check_spin_edges.py
 ```
 
 Exit 0 only when every listed id is mapped. N03 stays on card 906.
+
+## CI (card 1632)
+
+On a card pull request, a merge-queue entry, or a push, CI runs `verify/spin/run.sh`, the product-edge sync, and the wake/hold code-to-protocol tests in the `protocol_conformance` job only when a protocol path changed (`verify/spin/**`, the wake and hold code, the wake and hold tests, the SPIN product-edge tests, or the CI workflow and gate files). The `protocol_select` job decides from the changed paths, and `ci_gate` (through `ci/protocol_gate.py`) counts a skip as green only when no protocol path changed. No usable base runs the job.
