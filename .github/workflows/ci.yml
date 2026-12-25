@@ -1027,7 +1027,7 @@ jobs:
       contents: read
       pull-requests: read
       statuses: read
-    uses: si4ai/.github/.github/workflows/validator.yml@01a85e5f5415e6682930eecc1485723719c457df
+    uses: si4ai/.github/.github/workflows/validator.yml@a4ed2749d9cdb417497e06c2482d99e0ad79146f
 
   # rco report job (card 1228): contract diff, selected tests, merge-check
   # of other open PRs, and token-efficiency metrics on every pull
