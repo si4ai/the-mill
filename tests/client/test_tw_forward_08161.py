@@ -116,7 +116,7 @@ def test_relayed_events_name_the_run_above_and_unknown_runs_are_refused() -> Non
 def _env(home: Path) -> dict[str, str]:
     env = os.environ.copy()
     env["AGENT_COORD_MILL_HOME"] = str(home)
-    src = str(Path(run_ipc.__file__).resolve().parents[3])
+    src = str(Path(run_ipc.__file__).resolve().parents[4])
     env["PYTHONPATH"] = src + os.pathsep + env.get("PYTHONPATH", "")
     for name in list(env):
         if name.startswith("MILL_") and name != "MILL_HOME":
