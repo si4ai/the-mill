@@ -3,9 +3,13 @@ from __future__ import annotations
 
 import io
 import os
-import pty
 import sys
 import time
+
+import pytest
+
+# pty (and termios under it) exists only on POSIX; skip at collection on Windows.
+pty = pytest.importorskip("pty", reason="pty requires POSIX termios")
 
 from agent_coord.client.tw.proc.output_pump import _feed_piped_stdin
 
