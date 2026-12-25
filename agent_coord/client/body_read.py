@@ -37,6 +37,10 @@ def stamp_text(value: Any) -> str:
     plus = text.find("+", 10)
     if plus > 0:
         text = text[:plus]
+    # Card 1008: a printed stamp can carry a negative offset (-HH:MM) too.
+    minus = text.find("-", 10)
+    if minus > 0:
+        text = text[:minus]
     return text.strip()
 
 

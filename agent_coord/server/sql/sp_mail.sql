@@ -308,6 +308,8 @@ BEGIN
   DECLARE v_n INT DEFAULT 0;
   DECLARE v_wstate VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin;
   DECLARE v_wdesk BIGINT UNSIGNED;
+  DECLARE v_seats JSON;
+  DECLARE v_seat_desk BIGINT UNSIGNED;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     ROLLBACK;
@@ -316,9 +318,31 @@ BEGIN
   IF @mill_req_tx IS NULL THEN START TRANSACTION; END IF;
   SET v_ts = MILL_NOW();
   SET v_desk = IFNULL(MILL_NAME_GET('desk', p_desk), 0);
-  -- Lock order (card 1113, F183): the deleting desk's seat, then the letter, both exclusive,
+  -- Card 1479: lock every seat this call touches (the deleting desk and each desk of a
+  -- wake of the letter) exclusive, in ascending desk id, before the letter and the wakes.
+  -- The transition write of a wake reads that wake's desk seat (FK), so two desks deleting
+  -- letters addressed to each other used to hold their own seat and wait on the other's.
+  -- With the seats taken in one order they queue on the lower seat instead.
+  -- The wake desks come from a plain read (no lock), as the wake find below does.
+  SELECT JSON_ARRAYAGG(o.desk_id) INTO v_seats FROM (
+    SELECT v_desk AS desk_id
+    UNION
+    SELECT desk_id FROM wake
+     WHERE cause IN ('mail', 'receipt')
+       AND cause_id = p_id
+       AND state <> 'taken'
+     ORDER BY desk_id LIMIT 18446744073709551615) AS o;
+  SET v_i = 0;
+  SET v_n = IFNULL(JSON_LENGTH(v_seats), 0);
+  WHILE v_i < v_n DO
+    SET v_seat_desk = CAST(JSON_UNQUOTE(JSON_EXTRACT(v_seats, CONCAT('$[', v_i, ']'))) AS UNSIGNED);
+    IF v_seat_desk IS NOT NULL THEN
+      SELECT id INTO v_lock FROM seat WHERE desk_id = v_seat_desk FOR UPDATE;
+    END IF;
+    SET v_i = v_i + 1;
+  END WHILE;
+  -- Lock order (card 1113, F183): the seats, then the letter, exclusive,
   -- before any read of the letter (a SET subquery in a routine reads shared).
-  SELECT id INTO v_lock FROM seat WHERE desk_id = v_desk FOR UPDATE;
   SET v_sender = NULL;
   SELECT desk_id INTO v_sender FROM mail WHERE id = p_id FOR UPDATE;
   -- An unknown caller desk (0) is never the sender and never Admin.

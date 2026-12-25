@@ -99,6 +99,23 @@ def _argv_bytes(argv: list[str]) -> int:
         total += len(part.encode("utf-8"))
     return total
 
+def _feed_piped_stdin(stream: Any) -> bool:
+    """Card 1323: copy stdin to the child only when it is not a terminal.
+
+    A terminal stays the child's own stdin, so an interactive child (an editor,
+    a password prompt, git add -p) still sees a tty, and the feeder thread does
+    not block on a terminal that never sends EOF. Piped or redirected stdin is
+    still copied and counted byte for byte (card 1289). A stream with no
+    fileno, or one whose fileno fails, is treated as piped, as before.
+    """
+    if stream is None:
+        return False
+    try:
+        return not stream.isatty()
+    except (AttributeError, OSError, ValueError):
+        return True
+
+
 def _feed_stdin(stream: Any, proc_stdin: Any, lock: Any, counters: dict[str, int]) -> None:
     """Copy the caller's stdin to the child and count the bytes that were written."""
     try:

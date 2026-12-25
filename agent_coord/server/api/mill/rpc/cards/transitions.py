@@ -147,7 +147,14 @@ def _claim_once(c: Book, body: dict[str, Any], project: str, need: str, hit: dic
         from agent_coord.server import todo_activity as ta
 
         did = int(ta.desk_id_for(c._cn, owner) or 0)
-        if rec["id"] > 0 and did > 0:
+        # Card 1332: a self re-claim (already claimed by this desk) changes nothing and
+        # writes no open->claimed row, as todo.pml invariant 3 says.
+        self_reclaim = (
+            not take_over
+            and str(got.get("prior_status") or "") == "claimed"
+            and bool(int(got.get("prior_self") or 0))
+        )
+        if rec["id"] > 0 and did > 0 and not self_reclaim:
             ta.emit_claim(
                 c._cn,
                 todo_id=int(rec["id"]),
