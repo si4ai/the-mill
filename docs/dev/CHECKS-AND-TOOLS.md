@@ -51,7 +51,7 @@ Status notes below are as of 6 Nov 2026, Pacific Time.
 | Tool | What it checks | Where it lives | Status |
 | :--- | :--- | :--- | :--- |
 | SPIN anchors in `run.sh` | Each modelled guard points at a real code line; a deliberately broken copy of that line must turn the run red. Catches a deleted or moved guard, not full end-to-end conformance. | `verify/spin/run.sh` and README | In use with SPIN |
-| `tools/check_spin_edges.py` | Every id in `verify/spin/product_edges.txt` has a product test marked `SPIN <id>`. On demand, not CI. | [tools/check_spin_edges.py](../../tools/check_spin_edges.py), `verify/spin/product_edges.txt` | In use on demand |
+| `tools/check_spin_edges.py` | Every id in `verify/spin/product_edges.txt` has a product test marked `SPIN <id>`. Also run by the path-filtered `protocol_conformance` job (card 1632). | [tools/check_spin_edges.py](../../tools/check_spin_edges.py), `verify/spin/product_edges.txt` | In use on demand |
 | Card 925 code checks | Does the Python and SQL keep a named protocol promise, then fail on a broken copy. On main as `verify/todo-code`, `verify/wake-code`, `verify/mail-code`, `verify/hold-code`, `verify/doing-code`, and `verify/score-code`. | Card 925; PRs 330, 332, 333, 334, 335 and todo-code | On main; pin is 0.8.5 (`ce115f8`), due a re-pin after later landings |
 | `/create-formal-verification-skill` | The skill that produces a 925-style check from a spec promise. | `create-formal-verification-skill` | The method behind card 925 |
 | `/maintain-formal-verification-skill` | Re-aligns models and code checks after the code changes. The systematic form of a SPIN pass. | `maintain-formal-verification-skill` | The method for model updates |
@@ -143,7 +143,8 @@ the checks, not a grade of each PR.
    to the owner, not an Auditor edit.
 3. **SPIN.** If wake, hold, or doing/`tw` design changed, update
    `verify/spin` models and README to match the code, run
-   `verify/spin/run.sh`, and open a PR. SPIN stays outside CI. A
+   `verify/spin/run.sh`, and open a PR. CI runs SPIN and the wake/hold
+   conformance tests only when a protocol path changed (card 1632). A
    middle version bump also starts a pass.
 4. **Stale pointers.** A covering command is not re-run by the
    Auditor. A pointer that resolves to nothing, or a result older
