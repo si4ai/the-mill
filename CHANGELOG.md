@@ -10,6 +10,23 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 ## New changes
 
+0.9.4 (2026-12-25)
+
+- refactor: split batch 1 large modules into packages (#1620)
+- refactor(#1620): split batch 2 modules (mail, link, push, glance)
+- card 1632: ci runs the SPIN models and wake/hold protocol-conformance tests in a path-filtered protocol_conformance job judged by ci_gate
+- fix(tw): deliver a run's exit after its connect link is cut (card 1636)
+- tw: carry the output cap facts to the office in the run record (card 1631)
+- bump to 0.9.4rc1
+- ci: pin repo-context-optimizer 0.4.5 in the rco lock
+- tw: reconcile no longer closes a run that started while its connect was still sitting, so early runs and exits kept across a killed connect are recorded with their real exit code (card 1636).
+- bump to 0.9.4rc2
+- test(tw): run the live reconcile tests portably on Windows (card 1636)
+- Version bump only; no changelog change.
+- fix(connect): start connect -- CMD on the Windows TCP bridge (card 1636)
+
+## Last changes
+
 0.9.3 (2026-12-24)
 
 - refactor: split wave 1 large modules into packages (#1620)
@@ -17,12 +34,3 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 - feat(wake): add precision-biased wake-noise filter
 - test(tw): keep the record last when a connect hop note follows
 - bump to 0.9.3rc1
-
-## Last changes
-
-0.9.2 (2026-12-24)
-
-- ci: add nightly macos-check workflow outside the blocking pipeline
-- ci: drop trailing tests arg in selected pytest runs and bump rco to 0.4.0 (#1624)
-- tw: tunable 16 KB output cap with 2 KB/4 KB summary and metadata (#1631)
-- bump to 0.9.2rc1
