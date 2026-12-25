@@ -478,6 +478,25 @@ def sitting_same_user() -> dict[str, Any] | None:
     return holders[0]
 
 
+TCP_ENV_PREFIX = "tcp:"
+
+
+def tcp_env_value(ep: dict[str, Any]) -> str:
+    """MILL_SOCK value for a bridge served on 127.0.0.1 TCP (Windows): tcp:HOST:PORT."""
+    host = str(ep.get("host") or "127.0.0.1").strip() or "127.0.0.1"
+    return "%s%s:%d" % (TCP_ENV_PREFIX, host, int(ep.get("port") or 0))
+
+
+def _tcp_env_target(value: str) -> dict[str, Any] | None:
+    """{"host", "port"} when a MILL_SOCK value names a TCP bridge, else None."""
+    if not value.startswith(TCP_ENV_PREFIX):
+        return None
+    host, _, port = value[len(TCP_ENV_PREFIX):].rpartition(":")
+    if not host or not port.isdigit() or not 0 < int(port) < 65536:
+        return None
+    return {"host": host, "port": int(port)}
+
+
 def env_endpoint() -> dict[str, Any] | None:
     """The bridge this process inherited (MILL_SOCK + MILL_SESSION), checked once per process.
 
@@ -493,17 +512,23 @@ def env_endpoint() -> dict[str, Any] | None:
             path, secret = str(found["sock"]), str(found["secret"])
             os.environ[ENV_SOCK] = path
             os.environ[ENV_SESSION] = secret
-    if not path or not secret or not supported():
+    tcp = _tcp_env_target(path)
+    # A Unix socket session needs the Unix bridge; a TCP session (Windows, card 1636) does not.
+    if not path or not secret or (tcp is None and not supported()):
         return None
     key = path + "\0" + secret
     hit = _ENV_CACHE.get(key)
     if hit is not None and not hit.get("ended"):
         return hit
-    ep: dict[str, Any] = {"sock": path, "secret": secret, "env": True}
+    ep: dict[str, Any] = {"secret": secret, "env": True}
+    if tcp is None:
+        ep["sock"] = path
+    else:
+        ep.update(tcp)
     try:
         # The status call gets the address alone: its reply is then not derived from the secret's dict
         # (card 1502: the session name from this reply is printed in tw's record line).
-        msg = call({"sock": path}, {"op": "status", "secret": secret}, timeout=10.0)
+        msg = call(dict(tcp) if tcp is not None else {"sock": path}, {"op": "status", "secret": secret}, timeout=10.0)
     except (OSError, ValueError):
         out = {"ended": True}
         _ENV_CACHE[key] = out
