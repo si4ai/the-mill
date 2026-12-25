@@ -18,6 +18,25 @@ class Reconcile:
             return []
         return reconcile_ghosts(self.desk, self._outbox)
 
+    def _replay_undelivered_exits(self) -> None:
+        from agent_coord.client.tw.proc import replay_undelivered_exits
+
+        if self._outbox is not None:
+            replay_undelivered_exits(self.desk, self._outbox)
+
+    def _settle_delivered_exits(self) -> None:
+        from agent_coord.client.tw.proc import settle_delivered_exits
+
+        if self._outbox is not None:
+            settle_delivered_exits(self.desk, self._outbox)
+
+    def _undelivered_exit_ids(self) -> list[str]:
+        from agent_coord.client.tw.proc import undelivered_exit_ids
+
+        if self._outbox is None:
+            return []
+        return undelivered_exit_ids(self.desk, self._outbox)
+
     def _post_reconcile(self, live: list[str]) -> None:
         """one session hop once this process can see a sitting bridge.
 
@@ -67,6 +86,12 @@ class Reconcile:
             if body is None or not self._hop_can_send():
                 return
             self._reconcile_body = None
+        # Card 1636: an end hop queued since the list was made keeps its run open for its own exit.
+        live = body.get("live")
+        if isinstance(live, list):
+            for wid in self._undelivered_exit_ids():
+                if wid not in live:
+                    live.append(wid)
         try:
             got = self._call(body)
         except Exception:

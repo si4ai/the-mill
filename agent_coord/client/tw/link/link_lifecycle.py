@@ -111,8 +111,14 @@ class LinkLifecycle:
             raise OSError("tw link did not open")
         if self._error is not None:
             raise OSError(str(self._error))
+        # Card 1636: end hops kept while the last link was cut go out before reconcile.
+        self._replay_undelivered_exits()
         self._drain_pending()
+        self._settle_delivered_exits()
         self._live_watch_ids = self._reconcile_ghosts()
+        for wid in self._undelivered_exit_ids():
+            if wid not in self._live_watch_ids:
+                self._live_watch_ids.append(wid)
         self._post_reconcile(self._live_watch_ids)
         self._sender = threading.Thread(
             target=self._sender_loop, name="mill-tw-send-" + self.desk, daemon=True

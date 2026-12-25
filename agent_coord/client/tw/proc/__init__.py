@@ -74,6 +74,13 @@ from .launch import (
     _not_found,
     _desk_forward,
 )
+from .exit_spool import (
+    keep_undelivered_exit,
+    mark_finished,
+    replay_undelivered_exits,
+    settle_delivered_exits,
+    undelivered_exit_ids,
+)
 from .run_argv import (
     run_argv,
 )
@@ -133,6 +140,11 @@ __all__ = [
     "_launch_argv",
     "_not_found",
     "_desk_forward",
+    "keep_undelivered_exit",
+    "mark_finished",
+    "replay_undelivered_exits",
+    "settle_delivered_exits",
+    "undelivered_exit_ids",
     "run_argv",
     "shutil",
     "_desk",
