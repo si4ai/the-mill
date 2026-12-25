@@ -10,10 +10,10 @@ MAIL = [
     {"id": 3, "tree": "build-room", "sender": {"deskId": "c", "roster": "night"}},
 ]
 TODOS = [
-    {"id": 4, "project_id": "cold-test", "tree": "a1b2c3d4e5", "labels": ["urgent", "ux11"]},
-    {"id": 7, "project_id": "cold-test", "tree": "a1b2c3d4e5", "labels": []},
-    {"id": 9, "project_id": "the-mill", "tree": None, "labels": ["urgent"]},
-    {"id": 2, "project_id": "the-mill", "tree": "ffff000011", "labels": None},
+    {"id": 4, "roster_id": "cold-test", "tree": "a1b2c3d4e5", "labels": ["urgent", "ux11"]},
+    {"id": 7, "roster_id": "cold-test", "tree": "a1b2c3d4e5", "labels": []},
+    {"id": 9, "roster_id": "the-mill", "tree": None, "labels": ["urgent"]},
+    {"id": 2, "roster_id": "the-mill", "tree": "ffff000011", "labels": None},
 ]
 HOLDS = {
     "ok": True,
@@ -47,7 +47,7 @@ def test_todo_defaults_to_plan_tree_keeping_wall_order():
 
 
 def test_todo_default_with_no_plans_stays_flat():
-    rows = [{"id": 1, "project_id": "cold-test", "tree": None}]
+    rows = [{"id": 1, "roster_id": "cold-test", "tree": None}]
     assert apply("todo", rows) == (rows, "")
 
 

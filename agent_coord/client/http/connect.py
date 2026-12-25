@@ -77,7 +77,7 @@ def check_project_on_socket(who: str, project: str, stop: Any, outcome: dict) ->
             reason = str(e)
         except OSError as e:
             reason = "socket error: %s" % (e,)
-        print("connect: could not check project %s: %s" % (project or "(empty)", reason), file=sys.stderr, flush=True)
+        print("connect: could not check roster %s: %s" % (project or "(empty)", reason), file=sys.stderr, flush=True)
         drop_sync_lines()
         outcome["exit"] = 1
         stop.set()
@@ -88,17 +88,17 @@ def check_project_on_socket(who: str, project: str, stop: Any, outcome: dict) ->
     if reply.get("ok") is True:
         release_sync_lines()
         return
-    err = str(reply.get("error") or "project check failed")
+    err = str(reply.get("error") or "roster check failed")
     if err.startswith("unknown mill command"):
         print(
-            "connect: this office does not check projects yet; project %s not checked" % (project or "(empty)"),
+            "connect: this office does not check rosters yet; roster %s not checked" % (project or "(empty)"),
             file=sys.stderr,
             flush=True,
         )
         release_sync_lines()
         return
     if not err.startswith("connect:"):
-        err = "connect: could not check project %s: %s" % (project or "(empty)", err)
+        err = "connect: could not check roster %s: %s" % (project or "(empty)", err)
     print(err, file=sys.stderr, flush=True)
     drop_sync_lines()
     outcome["exit"] = 1

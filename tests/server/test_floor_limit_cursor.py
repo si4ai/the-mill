@@ -211,7 +211,7 @@ def test_events_page_after_board_view_ttl() -> None:
     aged = (now - timedelta(hours=2)).isoformat(sep=" ")
     # >limit aged events => pre-filter page would set next; TTL drops all
     events = [
-        {"type": "todo", "id": i, "at": aged, "project_id": "PROJ_demo"}
+        {"type": "todo", "id": i, "at": aged, "roster_id": "PROJ_demo"}
         for i in range(1, 60)
     ]
     base = {
@@ -248,7 +248,7 @@ def test_events_page_after_board_view_ttl() -> None:
     mixed = {
         **base,
         "events": [
-            {"type": "todo", "id": i, "at": fresh_at, "project_id": "PROJ_demo"}
+            {"type": "todo", "id": i, "at": fresh_at, "roster_id": "PROJ_demo"}
             for i in range(1, 6)
         ],
     }

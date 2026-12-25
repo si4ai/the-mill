@@ -80,7 +80,7 @@ TODO_ROSTERS_MAX = 200
 
 def _todo_card(r: dict, project_label: str, st: str, fields: dict) -> dict:
     card = {
-        "project_id": project_label,
+        "roster_id": project_label,
         "need_id": fields["need_id"],
         "id": r.get("id"),
         "status": st,

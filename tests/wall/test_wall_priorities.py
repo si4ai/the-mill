@@ -105,7 +105,7 @@ def _connect_top(fx: dict, desk: str) -> list[int]:
         labels.setdefault(r["id"], []).append(r["label"])
         c = r["card"]
         cards[r["id"]] = {
-            "id": r["id"], "project_id": c["roster"], "need_id": c["need"],
+            "id": r["id"], "roster_id": c["roster"], "need_id": c["need"],
             "status": c["status"], "volunteer": c["volunteer"],
         }
     board = [dict(c, labels=labels[i]) for i, c in cards.items() if c["status"] != "done"]

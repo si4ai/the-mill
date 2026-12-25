@@ -57,10 +57,10 @@ def test_wall_check_expect_empty_exit_2():
         "version": mill_ver,
         "live_agents": 2,
         "agents": [
-            {"project_id": "the-mill", "alive": True, "owner": "a"},
-            {"project_id": "the-mill", "alive": True, "owner": "b"},
+            {"roster_id": "the-mill", "alive": True, "owner": "a"},
+            {"roster_id": "the-mill", "alive": True, "owner": "b"},
         ],
-        "mailbox": [{"project_id": "the-mill"}],
+        "mailbox": [{"roster_id": "the-mill"}],
     }
 
     def opener(req, timeout=20, context=None):
@@ -131,7 +131,7 @@ def test_wall_check_office_without_alias_refuses(monkeypatch, capsys):
 
 def test_wall_check_missing_version_fails():
     html = b'<html><div id="pane-session"></div></html>'
-    floor = {"live_agents": 1, "agents": [{"project_id": "the-mill", "alive": True}], "mailbox": []}
+    floor = {"live_agents": 1, "agents": [{"roster_id": "the-mill", "alive": True}], "mailbox": []}
 
     def opener(req, timeout=20, context=None):
         url = req.get_full_url() if hasattr(req, "get_full_url") else str(req)

@@ -211,17 +211,17 @@ def test_plain_todo_reads_each_of_my_rosters(monkeypatch):
         if b["verb"] == "project":
             return {"ok": True, "result": {"projects": ["Office", "cold-test", "the-mill"]}}
         if "rosters" in b:
-            return {"ok": True, "result": {"cards": [{"project_id": r, "need_id": "n"} for r in b["rosters"]]}}
-        return {"ok": True, "result": [{"project_id": b["project"], "need_id": "n"}]}
+            return {"ok": True, "result": {"cards": [{"roster_id": r, "need_id": "n"} for r in b["rosters"]]}}
+        return {"ok": True, "result": [{"roster_id": b["project"], "need_id": "n"}]}
 
     monkeypatch.setattr(http, "mill_http_call", fake)
     a = SimpleNamespace(cmd="todo", project="", need="", all=False)
     got = http._todo_call(a, {"verb": "todo", "project": "the-mill", "owner": "me"})
-    assert [r["project_id"] for r in got["result"]] == ["Office", "cold-test"]
+    assert [r["roster_id"] for r in got["result"]] == ["Office", "cold-test"]
     assert "--all" in got["note"]
     a.all = True
     got = http._todo_call(a, {"verb": "todo", "project": "the-mill", "owner": "me"})
-    assert [r["project_id"] for r in got["result"]] == ["Office", "cold-test", "the-mill"]
+    assert [r["roster_id"] for r in got["result"]] == ["Office", "cold-test", "the-mill"]
     calls.clear()
     a.all, a.project = False, "the-mill"
     http._todo_call(a, {"verb": "todo", "project": "the-mill", "owner": "me"})

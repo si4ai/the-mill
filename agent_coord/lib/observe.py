@@ -234,7 +234,7 @@ def load_line(project_id: str, root: Path) -> dict[str, Any]:
         source = "scorecard"
         cycle = last_cycle_heading(score_text) or current_id
     return {
-        "project_id": project_id,
+        "roster_id": project_id,
         "root": str(root),
         "has_scorecard": card.is_file() or bool(cycles),
         "source": source,
@@ -315,19 +315,19 @@ def _on_it(
         row.setdefault("kind", "card")
         row.setdefault("source", "need")
         claimed.append(row)
-        covered.add((row.get("project_id") or "", row.get("volunteer") or ""))
+        covered.add((row.get("roster_id") or "", row.get("volunteer") or ""))
     leases_by: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for lock in locks:
         if lock.get("holder_dead"):
             continue
-        key = (lock.get("project_id") or "", lock.get("owner") or "")
+        key = (lock.get("roster_id") or "", lock.get("owner") or "")
         leases_by.setdefault(key, []).append(lock)
     extra: list[dict[str, Any]] = []
     by_owner: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for rec in agents:
         if not rec.get("alive"):
             continue
-        key = (rec.get("project_id") or "", rec.get("owner") or "")
+        key = (rec.get("roster_id") or "", rec.get("owner") or "")
         by_owner.setdefault(key, []).append(rec)
     for key, rows in by_owner.items():
         if key in covered:
@@ -345,7 +345,7 @@ def _on_it(
                 "kind": "session",
                 "source": "register",
                 "status": "current",
-                "project_id": rec.get("project_id"),
+                "roster_id": rec.get("roster_id"),
                 "need_id": "",
                 "asker": "",
                 "volunteer": rec.get("owner"),
@@ -366,7 +366,7 @@ def _on_it(
                 "kind": "lease",
                 "source": "lease",
                 "status": "current",
-                "project_id": lock.get("project_id"),
+                "roster_id": lock.get("roster_id"),
                 "need_id": lock.get("resource") or "",
                 "asker": "",
                 "volunteer": lock.get("owner"),
@@ -398,7 +398,7 @@ def board_view(
     out = dict(floor)
     for key in ("events", "mailbox", "locks", "agents", "kpis", "needs", "spend", "spend_lines", "issues"):
         out[key] = [
-            r for r in (floor.get(key) or []) if not is_fixture_project(r.get("project_id"))
+            r for r in (floor.get(key) or []) if not is_fixture_project(r.get("roster_id"))
         ]
     kept_events = []
     half = ttl / 2.0 if ttl else 0.0
@@ -451,13 +451,13 @@ def book_scorecards(kpis: list[dict[str, Any]] | None) -> dict[str, dict[str, An
     """Group judged agent_kpi rows into the wall SCORECARDS payload. Empty records => {}."""
     boards: dict[str, dict[str, Any]] = {}
     for rec in kpis or []:
-        pid = str(rec.get("project_id") or rec.get("roster_id") or "")
+        pid = str(rec.get("roster_id") or "")
         if not pid or is_fixture_project(pid):
             continue
         board = boards.setdefault(
             pid,
             {
-                "project_id": pid,
+                "roster_id": pid,
                 "source": "records",
                 "has_scorecard": True,
                 "kpis": [],

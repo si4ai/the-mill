@@ -82,3 +82,25 @@ tw: repeat: this same command failed 2 time(s) before on this desk (last tw-0123
 ```
 
 The record stays the last stderr line.
+
+## Token self-report (card 1322)
+
+A desk that knows its token or usage cost for a run sets `MILL_TW_TOKENS=N` (a non-negative integer)
+before `tw`. When the platform exposes no per-run figure, it sets `MILL_TW_TOKENS_NA=REASON`, a short
+reason token such as `not_exposed`. The record then carries `tokens` or `tokens_na`. With neither set,
+the record carries neither, and the run counts as missing, never as zero. A bad value is ignored.
+
+The office stores the report on the run's end hop, beside the wake link of card 1321 when the run was
+woken. After each ended run it writes per-desk scores over the last 30 days:
+`doing.task.tokens` (sum of reported counts), `doing.task.tokens_reported_n`, `doing.task.tokens_na_n`,
+`doing.task.tokens_missing_n` and `doing.task.tokens_runs_n`.
+
+## Time and wake scores (card 1109)
+
+After each ended run the office also writes, per desk, over the last 30 days:
+`doing.task.tw_share`, `doing.task.wait_share` and `doing.task.idle_share` (whole percent of the span
+from the desk's first to its last tw state change; active tw time, stalled time while no run is
+active, and the idle gaps between runs), `doing.task.wait_ms`, `wake.round_trip_ms` (median ms from a
+wake lease ring to the first tw start that names that lease), `wake.taken_ms` (median ms from queued
+to taken) and `wake.empty_share` (percent of ended leases whose wake-done says wasted).
+These are facts on display, not gates.

@@ -36,6 +36,8 @@ bytes/lines and the log path, and the last 4096 bytes; the log keeps all of it.
 when the same command failed before on this desk, or printed the same output
 over 16384 bytes, one repeat line follows the record.
 tw exits with the command exit code.
+MILL_TW_TOKENS=N (a count) or MILL_TW_TOKENS_NA=REASON (for example
+not_exposed) self-reports this run's tokens; unset means not reported.
 with no arguments, print this help.
 --list and -l list this desk's running runs.
 --list-json prints that list as one JSON object per run.

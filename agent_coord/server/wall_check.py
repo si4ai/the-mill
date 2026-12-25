@@ -35,7 +35,7 @@ def _get(url: str, accept: str, ctx: ssl.SSLContext, urlopen: Any = None) -> tup
 
 
 def _keep(rows: list, project: str) -> list:
-    return [r for r in (rows or []) if str(r.get("project_id") or "") == project]
+    return [r for r in (rows or []) if str(r.get("roster_id") or "") == project]
 
 
 def filter_hides_live(*, live_agents: int, filtered_agents: int) -> bool:
@@ -102,8 +102,8 @@ def wall_check(
             "agents": len(agents),
             "mailbox": len(mailbox),
             "version": floor_ver,
-            "agent_projects": dict(Counter(a.get("project_id") for a in agents)),
-            "mail_projects": dict(Counter(m.get("project_id") for m in mailbox)),
+            "agent_projects": dict(Counter(a.get("roster_id") for a in agents)),
+            "mail_projects": dict(Counter(m.get("roster_id") for m in mailbox)),
         }
         stale = project_filter
         out["filter"] = {

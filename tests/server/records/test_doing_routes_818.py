@@ -79,7 +79,7 @@ def test_doing_all_is_the_connected_view(w, wall, monkeypatch):
     # card 1242: reach (connect | wake | offline) and last_wake ride the same view.
     # card 1448: sessions (the child sessions under its live connect) ride the same view.
     assert set(view) == {"owner", "heartbeat", "alive", "stale", "reach", "last_wake", "n", "doings", "sessions"} | (
-        {"project_id"} & set(view))
+        {"roster_id"} & set(view))
     assert view["sessions"] == []
     assert view["reach"] in ("connect", "wake", "offline")
     assert view["n"] >= 2 and view["doings"][0]["state"] == "waiting"
@@ -92,7 +92,7 @@ def test_doing_one_desk_or_one_roster(w, wall):
     assert code == 200 and [d["owner"] for d in got] == [ME]
     code, got = _get(wall, f"/api/v1/doing?project={R}")
     assert code == 200 and {ME, PEER} <= {d["owner"] for d in got}
-    assert all(d.get("project_id") == R for d in got)
+    assert all(d.get("roster_id") == R for d in got)
 
 
 def test_doing_run_returns_that_runs_tree(w, wall, monkeypatch):
