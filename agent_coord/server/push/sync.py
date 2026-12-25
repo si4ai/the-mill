@@ -24,6 +24,12 @@ def expire_sweep() -> dict[str, Any]:
     try:
         cn = connect()
         out = rec_push.expire(cn)
+        try:
+            from agent_coord.server import wake as _wake_mod
+
+            _wake_mod.expire_lapsed_leases(cn)
+        except Exception:
+            pass
         _push.perf_log("push.expire", (time.perf_counter() - t0) * 1000.0, deleted=out["deleted"], ok=1)
         return {"ok": True, **out}
     except Exception as e:

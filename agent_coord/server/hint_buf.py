@@ -302,10 +302,22 @@ def _drain_one(
         ok = 0
         err = str(e)[:160]
         print(json.dumps({"connector": "stub", "detail": err}), flush=True)
+        # Card 1284: a failed wake poke ends a plain connect the same way stamp-only does.
+        if not replay and not KEEP_SIT_FOR_RUN:
+            if buf.hold_sit_exit(frame, hint, t0):
+                return
+            finish_sit_exit(buf, frame, hint, t0, stop, outcome, ok=0)
+            return
     except Exception as e:
         ok = 0
         err = str(e)[:160]
         print(json.dumps({"connector": "error", "detail": err}), flush=True)
+        # Card 1284: a failed wake poke ends a plain connect the same way stamp-only does.
+        if not replay and not KEEP_SIT_FOR_RUN:
+            if buf.hold_sit_exit(frame, hint, t0):
+                return
+            finish_sit_exit(buf, frame, hint, t0, stop, outcome, ok=0)
+            return
     ms = (time.perf_counter() - t0) * 1000.0
     _bc_log(
         f"hint drain desk={buf.desk} hint={hint} id={frame.get('id')} ok={ok} q={buf.q.qsize()}"

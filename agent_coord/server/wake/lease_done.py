@@ -115,9 +115,78 @@ def trail(desk: str, at: float) -> str:
                 wake_lease.record_end(cn, token, "expired")
             except Exception:
                 pass
+        deb = _wake()._arm_debounce(desk, t, "lease-expired")
+        if deb is not None:
+            return deb
         return _wake()._send_trailing(cn, desk, t, "lease-expired")
     except Exception as e:
         _wake()._wake_log(desk, t.get("frame") or {}, t.get("hint_id"), f"fail err={type(e).__name__} reason=lease-expired")
+        return "error"
+    finally:
+        if cn is not None:
+            try:
+                cn.close()
+            except Exception:
+                pass
+
+
+def _arm_debounce(desk: str, t: dict[str, Any] | None, tag: str) -> str | None:
+    """Card 1445: start a short post-lease debounce window after a lease ends.
+
+    Returns 'debounced' when a held-back item t was queued onto the debounce
+    timer, else None (debounce disabled, or no held-back item yet - the window
+    is still armed so items arriving inside it coalesce into one trailing wake).
+    """
+    import time
+
+    delay = _wake().debounce_s()
+    if delay <= 0:
+        return None
+    until = time.monotonic() + delay
+    schedule = False
+    with _wake()._GATE_LOCK:
+        _wake()._DEBOUNCE[desk] = until
+        if t is not None:
+            _wake()._DEBOUNCE_ITEM[desk] = {
+                "until": until,
+                "reason": t.get("reason") or _wake().ADDRESSED,
+                "keys": set(t.get("keys") or ()),
+                "frame": dict(t.get("frame") or {}),
+                "hint_id": t.get("hint_id"),
+                "room": t.get("room"),
+                "tag": tag,
+            }
+            schedule = True
+        else:
+            _wake()._DEBOUNCE_ITEM.pop(desk, None)
+    if schedule:
+        _wake()._schedule(delay, _wake()._flush_debounce, desk, until)
+        return "debounced"
+    return None
+
+
+def _flush_debounce(desk: str, until: float) -> str:
+    """Card 1445: timer callback when a post-lease debounce window closes."""
+    with _wake()._GATE_LOCK:
+        if _wake()._DEBOUNCE.get(desk) != until:
+            return "none"
+        _wake()._DEBOUNCE.pop(desk, None)
+        t = _wake()._DEBOUNCE_ITEM.pop(desk, None)
+    if not t:
+        return "none"
+    try:
+        from agent_coord.server.push import desk_sitting
+
+        if desk_sitting(desk):
+            return "sitting"
+    except Exception:
+        pass
+    cn = None
+    try:
+        cn = _wake()._book()
+        return _wake()._send_trailing(cn, desk, t, str(t.get("tag") or "trailing"))
+    except Exception as e:
+        _wake()._wake_log(desk, t.get("frame") or {}, t.get("hint_id"), f"fail err={type(e).__name__} reason=debounce")
         return "error"
     finally:
         if cn is not None:
@@ -251,6 +320,8 @@ def lease_done(cn, desk: str, note: str = "", lease: str = "") -> str:
             pass
     if not t:
         # A token done after its lease lapsed ended nothing that was still running.
+        if not (lapsed and token):
+            _wake()._arm_debounce(d, None, "trailing")
         return "already_done" if lapsed and token else "none"
     # #889: wake-done inside an open connect must not POST a trailing wake to a
     # still-sitting desk; the live connect (or ring-on-leave) covers the rows.
@@ -262,6 +333,9 @@ def lease_done(cn, desk: str, note: str = "", lease: str = "") -> str:
     if sitting:
         _wake()._bc_log_safe(f"webhook desk={d} wake=done sitting=yes held={held} reason=no-trailing")
         return "sitting"
+    deb = _wake()._arm_debounce(d, t, "trailing")
+    if deb is not None:
+        return deb
     try:
         return _wake()._send_trailing(cn, d, t, "trailing")
     except Exception as e:
@@ -281,6 +355,16 @@ def auto_done(cn, desk: str, command: str = "") -> str:
     d = str(desk or "").strip()
     if not d:
         return ""
+    # Card 1445: while the desk still sits a live connect, keep the lease live
+    # until the run calls mill wake-done (or leaves) so a mid-run mark never
+    # causes wd=stale or opens a window for a second clone to hit a busy seat.
+    try:
+        from agent_coord.server.push import desk_sitting
+
+        if desk_sitting(d):
+            return ""
+    except Exception:
+        pass
     with _wake()._GATE_LOCK:
         if d not in _wake()._GATE:
             return ""

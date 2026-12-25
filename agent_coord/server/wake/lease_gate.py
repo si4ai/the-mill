@@ -72,8 +72,40 @@ def lease_s() -> float:
 
 # F144: desk -> the time its wake lease started. This wall serves one office
 # (one book), so a seat in two offices holds two independent leases.
+# Card 1445: short post-lease debounce window (seconds). Precision-biased for
+# wake/trigger/action tools: trading a few seconds of wake latency eliminates
+# bursty empty/duplicate wakes after a lease ends while coalescing all waiting
+# and newly arriving items into one trailing wake with pending_count.
+# wake_debounce_s in wall config or AGENT_COORD_WAKE_DEBOUNCE_S overrides (0 disables).
+WAKE_DEBOUNCE_S = 5.0
+
+
+def debounce_s() -> float:
+    """Card 1445: seconds to debounce trailing/new wakes after a lease ends (0 disables)."""
+    raw: Any = None
+    try:
+        from agent_coord.config import settings
+
+        raw = settings().get("wake_debounce_s")
+    except Exception:
+        raw = None
+    if raw in (None, ""):
+        raw = os.environ.get("AGENT_COORD_WAKE_DEBOUNCE_S") or ""
+    if raw in (None, ""):
+        return max(0.0, float(_wake().WAKE_DEBOUNCE_S))
+    try:
+        got = float(raw)
+    except (TypeError, ValueError):
+        return max(0.0, float(_wake().WAKE_DEBOUNCE_S))
+    return got if got >= 0 else max(0.0, float(_wake().WAKE_DEBOUNCE_S))
+
+
 _GATE: dict[str, float] = {}
 _GATE_LOCK = threading.Lock()
+# Card 1445: desk -> monotonic deadline of post-lease debounce window, and the
+# coalesced trailing item waiting for that window to flush.
+_DEBOUNCE: dict[str, float] = {}
+_DEBOUNCE_ITEM: dict[str, dict[str, Any]] = {}
 # Card 1141 step 2: _hold_or_take returns this when the empty re-check under
 # the gate lock finds nothing waiting (not a lease token; hex tokens cannot
 # collide with this string).
@@ -230,6 +262,8 @@ def gate_clear(desk: str, cn=None) -> None:
         _wake()._UNTIL.pop(d, None)
         _wake()._LAPSED.pop(d, None)
         _wake()._TRAIL.pop(d, None)
+        _wake()._DEBOUNCE.pop(d, None)
+        _wake()._DEBOUNCE_ITEM.pop(d, None)
         _wake()._LEASE_MAIL.pop(d, None)
         _wake()._DONE_MAIL.pop(d, None)
         for key in [k for k in _wake()._RERINGS if k[0] == d]:
@@ -350,10 +384,66 @@ def _hold_or_take(desk: str, frame: dict[str, Any], hint_id: int | None, reason:
     return ""
 
 
+def expire_lapsed_leases(cn, desk: str = "", *, skip_token: str = "") -> int:
+    """Card 1325: close open book leases past lease_s() that wall memory lost."""
+    if cn is None:
+        return 0
+    with _wake()._GATE_LOCK:
+        live = {tok for tok in _wake()._EPOCH.values() if tok}
+    if skip_token:
+        live.add(skip_token)
+    try:
+        from agent_coord.server import wake_lease
+
+        return wake_lease.expire_lapsed(
+            cn, desk, max_age_s=_wake().lease_s(), skip_tokens=live,
+        )
+    except Exception:
+        return 0
+
+
+def _debounce_hold(
+    desk: str,
+    frame: dict[str, Any],
+    hint_id: int | None,
+    reason: str,
+    room: str | None,
+) -> bool:
+    """Card 1445: while a desk is in its post-lease debounce window, coalesce
+    arriving items into one trailing wake instead of ringing immediately."""
+    import time
+
+    now = time.monotonic()
+    schedule_until: float | None = None
+    with _wake()._GATE_LOCK:
+        until = _wake()._DEBOUNCE.get(desk, 0.0)
+        if until <= now:
+            if until:
+                _wake()._DEBOUNCE.pop(desk, None)
+            return False
+        item = _wake()._DEBOUNCE_ITEM.get(desk)
+        first = item is None or item.get("until") != until
+        if first:
+            item = _wake()._DEBOUNCE_ITEM[desk] = {
+                "until": until,
+                "reason": reason,
+                "keys": set(),
+            }
+            schedule_until = until
+        elif reason == _wake().ADDRESSED:
+            item["reason"] = _wake().ADDRESSED
+        item["keys"].add(_wake()._item_key(frame, hint_id))
+        item.update(frame=dict(frame), hint_id=hint_id, room=room)
+    if schedule_until is not None:
+        _wake()._schedule(max(0.0, schedule_until - time.monotonic()), _wake()._flush_debounce, desk, schedule_until)
+    return True
+
+
 def _adopt_from_book(cn, desk: str) -> None:
     """Card 1140: wall memory has no lease for this desk (a restart) but the book
     has a live one: take it back into memory, so this item is held under it and
-    rings once when it ends, instead of a second live lease (a double wake)."""
+    rings once when it ends, instead of a second live lease (a double wake).
+    Card 1325: any older open lease in the book past lease_s() is recorded expired."""
     import time
 
     with _wake()._GATE_LOCK:
@@ -366,6 +456,7 @@ def _adopt_from_book(cn, desk: str) -> None:
     except Exception:
         return
     if not got:
+        _wake().expire_lapsed_leases(cn, desk)
         return
     token, age = got
     with _wake()._GATE_LOCK:
@@ -374,10 +465,11 @@ def _adopt_from_book(cn, desk: str) -> None:
         _wake()._GATE[desk] = time.monotonic() - max(0.0, age)
         _wake()._EPOCH[desk] = token
         _wake()._LEASE_MAIL[desk] = set()
+    _wake().expire_lapsed_leases(cn, desk, skip_token=token)
 
 
 def _record_ring(cn, desk: str, token: str, wake_id: int) -> None:
-    """Card 1140: record the leases that lapsed unrecorded as expired, then this ring."""
+    """Card 1140/1325: record leases that lapsed unrecorded as expired, then this ring."""
     with _wake()._GATE_LOCK:
         lapsed = _wake()._LAPSED.pop(desk, [])
     try:
@@ -385,6 +477,7 @@ def _record_ring(cn, desk: str, token: str, wake_id: int) -> None:
 
         for old in lapsed:
             wake_lease.record_end(cn, old, "expired")
+        _wake().expire_lapsed_leases(cn, desk, skip_token=token)
         wake_lease.record_ring(cn, desk, token, wake_id)
     except Exception as e:
         _wake()._bc_log_safe(f"webhook desk={desk} lease=record err={type(e).__name__}")

@@ -17,7 +17,8 @@ _ALIAS_PATH = "/api/mill"
 COMMANDS = frozenset(
     {
         "open",
-        "unpark",
+        "park",
+    "unpark",
         "claim",
         "assign",
         "unclaim",
@@ -240,7 +241,7 @@ def resolve_body_file(path: str, what: str = "body") -> str:
 
 
 # Commands whose project is checked before the call (#243-#245).
-_PROJECT_GUARD = {"open", "todo", "label-add", "label-remove", "unpark"}
+_PROJECT_GUARD = {"open", "todo", "label-add", "label-remove", "park", "unpark"}
 
 
 def _guard_args(command: str, cmd: str, args: Any) -> None:

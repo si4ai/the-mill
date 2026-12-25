@@ -67,6 +67,7 @@ Holds, two or three desks each needing two locks in a cycle:
 | No deadlock or livelock, one global lock order | proved (H07, H08) |
 | No starvation | **violated** (H09): no queue, a desk can lose every race; proved for finite work (H10) |
 | A dead desk's holds | **violated** while nobody resets it (H11): no TTL; proved once someone runs `mill reset` or `mill retire` on it (H12), and the release keeps mutual exclusion (H13); fails on a mutation where reset keeps the holds (M05) |
+| Admin force-drop (`mill_hold_release_other`, card 931/941) | **violated by design** on a live desk (H14, trust matrix: the live holder still believes it holds until its next command); proved to preserve mutual exclusion when force-dropping a dead desk's hold (H15) |
 
 ## Findings in the code's words
 
