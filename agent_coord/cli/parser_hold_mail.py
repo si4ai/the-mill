@@ -107,7 +107,9 @@ def add_hold_mail_parsers(sub) -> None:
         description=(
             "mill send roster NAME --body-file PATH (every desk on the roster), "
             "or mill send desk NAME / --to-desk DESK (repeatable). [--room ROOM] opens a new room. "
-            "--roster names the sender roster; omitted, the seat's single non-Office roster, else Office."
+            "--roster names the sender roster; omitted, the seat's single non-Office roster, else Office. "
+            "Keep letters compact and pointer-first (commit sha, pr url, or file/log path) instead of pasting raw logs or diffs "
+            "(soft hint above MILL_MAIL_WARN_CHARS, default 1500; hard cap 4096 chars; --allow-long silences the soft hint)."
         ),
     )
     m.add_argument(
@@ -129,7 +131,7 @@ def add_hold_mail_parsers(sub) -> None:
         required=True,
         dest="body_file",
         metavar="PATH",
-        help="UTF-8 body file (1..4096 chars)",
+        help="UTF-8 body file (1..4096 chars; prefer compact pointer-first summaries: commit sha, pr url, file/log path)",
     )
     m.add_argument(
         "--roster",
@@ -165,12 +167,24 @@ def add_hold_mail_parsers(sub) -> None:
         default=False,
         help="required receipt: each dest is woken (even as a room copy) until it opens; you hear when they do",
     )
+    m.add_argument(
+        "--allow-long",
+        action="store_true",
+        default=False,
+        dest="allow_long",
+        help="silence the soft pointer-first size/log hint for legitimate long notes (4096-char hard cap still applies)",
+    )
     _cli()._label_flags(m, read=False)
 
     rp = sub.add_parser(
         "reply",
         help="nest under mail_id; default reply-all (sender U mail_tos), but in a planned room "
         "(done when:) a member's reply goes to the opener only; --body-file; --to-desk replaces",
+        description=(
+            "Reply to mail_id. Keep letters compact and pointer-first (commit sha, pr url, or file/log path) "
+            "instead of pasting raw logs or diffs (soft hint above MILL_MAIL_WARN_CHARS, default 1500; "
+            "hard cap 4096 chars; --allow-long silences the soft hint)."
+        ),
     )
     rp.add_argument("mail_id", type=int, help="parent mail id")
     rp.add_argument(
@@ -178,7 +192,7 @@ def add_hold_mail_parsers(sub) -> None:
         required=True,
         dest="body_file",
         metavar="PATH",
-        help="UTF-8 body file (1..4096 chars)",
+        help="UTF-8 body file (1..4096 chars; prefer compact pointer-first summaries: commit sha, pr url, file/log path)",
     )
     rp.add_argument(
         "--to-desk",
@@ -206,6 +220,13 @@ def add_hold_mail_parsers(sub) -> None:
         action="store_true",
         default=False,
         help="required receipt: each dest is woken (even as a room copy) until it opens; you hear when they do",
+    )
+    rp.add_argument(
+        "--allow-long",
+        action="store_true",
+        default=False,
+        dest="allow_long",
+        help="silence the soft pointer-first size/log hint for legitimate long notes (4096-char hard cap still applies)",
     )
     _cli()._label_flags(rp, read=False)
 

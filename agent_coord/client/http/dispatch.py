@@ -98,6 +98,14 @@ def mill_http_from_args(args: Any) -> int:
     # A failure keeps stderr to one ASCII line. label_warnings ride the stdout object.
     if not (isinstance(row, dict) and (row.get("ok") is False or row.get("error"))):
         emit_warnings(row)
+        if (
+            str(body.get("verb") or "") in ("send", "reply")
+            and not bool(getattr(args, "allow_long", False))
+            and isinstance(body.get("body"), str)
+        ):
+            from agent_coord.client.mail_budget import assess_mail_body, emit_budget_hint
+
+            emit_budget_hint(assess_mail_body(body["body"]))
     body_read.remember(str(body.get("sender_desk") or body.get("owner") or ""), args, row)
     if mine and isinstance(row, dict) and row.get("ok") is True:
         # #373: only the sitting desk's cards, before --find and paging cut the list.
