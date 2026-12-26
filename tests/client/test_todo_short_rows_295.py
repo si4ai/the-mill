@@ -15,7 +15,7 @@ GOLDEN = Path(__file__).with_name("todo_full_295.json")
 
 
 def _card(i, roster="the-mill", tree=None, labels=None, volunteer=""):
-    return {"project_id": roster, "need_id": f"need-{i}", "id": i, "status": "open",
+    return {"roster_id": roster, "need_id": f"need-{i}", "id": i, "status": "open",
             "doing": f"title {i}", "detail": "line\n" * 40, "volunteer": volunteer,
             "asker": "builder", "tree": tree, "labels": labels or []}
 
@@ -74,14 +74,14 @@ def test_default_rows_are_short(monkeypatch, capsys):
 def test_one_roster_page_names_it_once(monkeypatch, capsys):
     _wall(monkeypatch, board(4))
     _, _, row = _run(capsys)
-    assert all("project_id" not in r for r in _items(row["result"]))
+    assert all("roster_id" not in r for r in _items(row["result"]))
     assert row["page"]["roster"] == "the-mill"
 
 
 def test_mixed_rosters_keep_project_id(monkeypatch, capsys):
     _wall(monkeypatch, board(2) + board(2, roster="cold-test"))
     _, _, row = _run(capsys, project="")
-    assert all("project_id" in r for r in _items(row["result"]))
+    assert all("roster_id" in r for r in _items(row["result"]))
     assert "roster" not in row["page"]
 
 

@@ -2,7 +2,7 @@
 
 Default: each card prints as a short row (id, need, status, volunteer), at
 most TODO_PAGE cards per reply, and a page block says where you are.
-When every card on the page sits on one roster, project_id moves to the page
+When every card on the page sits on one roster, roster_id moves to the page
 block once instead of repeating on each row. --page N reads page N.
 --full prints today's reply: every card and every field, no paging. A NEED
 peek, --find and --raw keep their own shapes and are never cut or paged.
@@ -14,7 +14,7 @@ from typing import Any
 from agent_coord.helpers.errors import CoordError
 
 TODO_PAGE = 50
-SHORT_KEYS = ("id", "need_id", "status", "volunteer", "project_id", "focus")
+SHORT_KEYS = ("id", "need_id", "status", "volunteer", "roster_id", "focus")
 FULL_HINT = "short rows; --full prints every field of every card"
 
 
@@ -44,7 +44,7 @@ def cut(rows: list, page: int) -> tuple[list, dict]:
         raise CoordError(f"todo --page {n}: {len(rows)} card(s) make {of} page(s)")
     part = rows[(n - 1) * TODO_PAGE : n * TODO_PAGE]
     block: dict[str, Any] = {"n": n, "of": of, "size": TODO_PAGE, "cards": len(rows)}
-    rosters = {r.get("project_id") for r in part if isinstance(r, dict)}
+    rosters = {r.get("roster_id") for r in part if isinstance(r, dict)}
     if len(rosters) == 1 and None not in rosters:
         block["roster"] = rosters.pop()
     if n < of:
@@ -55,7 +55,7 @@ def cut(rows: list, page: int) -> tuple[list, dict]:
 
 def short(result: Any, roster: str = "") -> Any:
     """Short rows in a flat or grouped todo result; groups and order stay."""
-    keys = tuple(k for k in SHORT_KEYS if not (roster and k == "project_id"))
+    keys = tuple(k for k in SHORT_KEYS if not (roster and k == "roster_id"))
 
     def one(r: Any) -> Any:
         return {k: r[k] for k in keys if k in r} if isinstance(r, dict) else r

@@ -49,8 +49,11 @@ KNOWN_CYCLES = {
     # card 1099: the wake procedures take the desk's seat shared before their wake rows
     # (mill_mail_delete takes the seat, then the wake), so only mill_mail_delete is on this cycle: it
     # holds its own seat X, locks a wake, and its transition write reads that wake's desk seat (FK).
-    # Two desks deleting letters addressed to each other can meet; the order is the one the inline
-    # INSERT ... SELECT had before card 1099. Follow-up: card 1479 (seat order, or retry on 1213).
+    # Card 1479: mill_mail_delete now locks every seat it touches (the deleting desk and each
+    # wake's desk) exclusive, in ascending desk id, before the letter and the wakes, so two desks
+    # deleting letters addressed to each other queue on the lower seat instead of deadlocking
+    # (tests/server/records/test_mail_delete_seat_order_1479.py). The pair stays listed because
+    # this table-level check still sees the later seat FK read after the wake lock.
     ("seat", "wake"),
     # card 1099: mill_join_reset locks the reset desk's doing rows, then hold release reads the
     # resetting desk's seat (activity.desk_id FK). The other side locks its own seat, then its own

@@ -166,6 +166,23 @@ def task_event(cn, desk: str, meta: dict[str, Any], *, outcome: str = "") -> str
             measures["buffer_overflow_n"] = meta["counts"]["dropped"]
         if kind == "retry" and outcome == "give_up":
             measures["retry_give_up_n"] = 1
+    if kind in ("exit", "crash") and measures.get("end_reason") is not None:
+        # Card 1322: refresh this desk's token totals over the window after each ended run.
+        try:
+            roll = _doing.token_rollup(cn, int(row["desk_id"]))
+            measures["tokens"] = roll["tokens"]
+            measures["tokens_runs_n"] = roll["runs"]
+            measures["tokens_reported_n"] = roll["reported"]
+            measures["tokens_na_n"] = roll["na"]
+            measures["tokens_missing_n"] = roll["missing"]
+        except Exception:
+            pass
+    if kind in ("exit", "crash") and measures.get("end_reason") is not None:
+        # Card 1109: refresh this desk's time share, waiting and wake round trip scores.
+        try:
+            _doing.write_time_scores(cn, desk, int(row["desk_id"]))
+        except Exception:
+            pass
     for name, value in measures.items():
         if name == "last_run":
             continue  # already upserted above with the score transition

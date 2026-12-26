@@ -62,6 +62,7 @@ BEGIN
   DECLARE v_name BIGINT UNSIGNED;
   DECLARE v_r INT UNSIGNED;
   DECLARE v_n INT;
+  DECLARE v_lock BIGINT UNSIGNED;
   DECLARE v_ts DATETIME(6);
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
@@ -75,15 +76,20 @@ BEGIN
   IF p_tree IS NOT NULL AND TRIM(p_tree) <> '' THEN
     SET v_name = MILL_NAME_PUT('tree', p_tree);
   ELSE
+    -- Card 1117: serialize first-attach on the parent activity row and take a
+    -- current read of tree so concurrent attaches share one plan.
+    SELECT id INTO v_lock FROM activity
+     WHERE type = p_parent_type AND id = p_parent_id
+     FOR UPDATE;
     SELECT COUNT(DISTINCT name_id) INTO v_n
-      FROM tree WHERE type = p_parent_type AND id = p_parent_id;
+      FROM tree WHERE type = p_parent_type AND id = p_parent_id FOR UPDATE;
     IF v_n > 1 THEN
       SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'which TREE_* (activity is on more than one plan)';
     END IF;
     IF v_n = 1 THEN
       SELECT name_id INTO v_name
-        FROM tree WHERE type = p_parent_type AND id = p_parent_id LIMIT 1;
+        FROM tree WHERE type = p_parent_type AND id = p_parent_id LIMIT 1 FOR UPDATE;
     END IF;
   END IF;
   IF v_name IS NULL THEN

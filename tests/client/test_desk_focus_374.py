@@ -17,7 +17,7 @@ from agent_coord.client.todo_rows import TODO_PAGE
 
 
 def _card(i, volunteer="", status="open", labels=(), tree=None):
-    return {"project_id": "the-mill", "need_id": f"need-{i}", "id": i, "status": status,
+    return {"roster_id": "the-mill", "need_id": f"need-{i}", "id": i, "status": status,
             "doing": f"title {i}", "detail": "body", "volunteer": volunteer,
             "asker": "desk-z", "tree": tree, "labels": list(labels)}
 
@@ -82,7 +82,7 @@ def test_focus_first_in_rank_order_then_claimed_no_duplicates(monkeypatch, capsy
     assert _ids(row) == [4, 2, 1, 6]
     rows = row["result"]
     assert [r.get("focus") for r in rows] == [5, 9, None, None]
-    assert set(rows[0]) <= {"id", "need_id", "status", "volunteer", "project_id", "focus"}
+    assert set(rows[0]) <= {"id", "need_id", "status", "volunteer", "roster_id", "focus"}
     assert row["page"]["cards"] == 4
     assert "2 focus" in row["note"] and "2 claimed" in row["note"]
 
@@ -204,17 +204,17 @@ class Wall:
         if command == "trail":
             return _label_reply(sorted(self.rank, key=lambda t: t[1]))
         if command == "todo" and "rosters" in body:
-            on = [c for c in self.cards if c["project_id"] in body["rosters"] and c["status"] != "done"]
+            on = [c for c in self.cards if c["roster_id"] in body["rosters"] and c["status"] != "done"]
             return {"ok": True, "result": {"cards": on, "rosters": len(body["rosters"])}}
         if command == "todo":
             roster = body.get("project") or "the-mill"
-            hit = [c for c in self.cards if c["project_id"] == roster and str(c["id"]) == str(body.get("need"))]
+            hit = [c for c in self.cards if c["roster_id"] == roster and str(c["id"]) == str(body.get("need"))]
             return {"ok": True, "result": hit} if hit else {"ok": False, "error": f"todo: no card {body.get('need')} in {roster}"}
         raise AssertionError(command)
 
 
 def _fx(i, volunteer="", status="open", roster="fx-r9", labels=("desk-a",)):
-    return dict(_card(i, volunteer, status, labels=labels), project_id=roster)
+    return dict(_card(i, volunteer, status, labels=labels), roster_id=roster)
 
 
 def test_block_reads_focus_cards_on_any_roster_of_the_desk():

@@ -106,7 +106,7 @@ def score_desk_rows(
     d = d or {}
     by: dict[str, dict[str, Any]] = {}
     for k in d.get("kpis") or []:
-        desk = str(k.get("owner") or k.get("project_id") or "").strip() or "(unknown)"
+        desk = str(k.get("owner") or k.get("roster_id") or "").strip() or "(unknown)"
         if desk not in by:
             by[desk] = {
                 "desk": desk,
@@ -147,7 +147,7 @@ def score_desk_rows(
         row["last"] = "" if primary.get("value") is None else primary.get("value")
         row["target"] = "" if primary.get("target") is None else primary.get("target")
         row["kpi"] = primary.get("kpi") or ""
-        row["project_id"] = primary.get("project_id") or ""
+        row["roster_id"] = primary.get("roster_id") or ""
         row["note"] = primary.get("note") or ""
         row["published"] = primary.get("updated_at") or ""
         row["sourceJob"] = score_source_job(primary.get("note"), primary.get("kpi") or "")

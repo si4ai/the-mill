@@ -20,6 +20,7 @@ from .lifecycle import (
     _todo_rename_one,
     _todo_retire_one,
     _h_open,
+    _h_park,
     _h_unpark,
     _h_probe_delete,
 )
@@ -78,6 +79,7 @@ __all__ = [
     "_claim_once",
     "_require_project",
     "_h_open",
+    "_h_park",
     "_h_unpark",
     "_desk_slug",
     "_h_yield",

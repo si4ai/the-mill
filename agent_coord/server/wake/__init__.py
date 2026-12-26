@@ -99,8 +99,12 @@ del _part
 _part = _load_part("lease_gate")
 WAKE_WINDOW_S = _part.WAKE_WINDOW_S
 lease_s = _part.lease_s
+WAKE_DEBOUNCE_S = _part.WAKE_DEBOUNCE_S
+debounce_s = _part.debounce_s
 _GATE = _part._GATE
 _GATE_LOCK = _part._GATE_LOCK
+_DEBOUNCE = _part._DEBOUNCE
+_DEBOUNCE_ITEM = _part._DEBOUNCE_ITEM
 _SKIP_EMPTY = _part._SKIP_EMPTY
 _TRAIL = _part._TRAIL
 _NOTE = _part._NOTE
@@ -131,6 +135,8 @@ _book = _part._book
 _item_key = _part._item_key
 _hold_locked = _part._hold_locked
 _hold_or_take = _part._hold_or_take
+expire_lapsed_leases = _part.expire_lapsed_leases
+_debounce_hold = _part._debounce_hold
 _adopt_from_book = _part._adopt_from_book
 _record_ring = _part._record_ring
 lease_renew = _part.lease_renew
@@ -143,6 +149,8 @@ _part = _load_part("lease_done")
 _send_trailing = _part._send_trailing
 trail = _part.trail
 _clean_note = _part._clean_note
+_arm_debounce = _part._arm_debounce
+_flush_debounce = _part._flush_debounce
 lease_done = _part.lease_done
 auto_done = _part.auto_done
 del _part
@@ -288,6 +296,11 @@ def post_desk(
         # A wake already went out and its lease is live: skip the checks and the DNS
         # lookup. Checked and recorded in one lock hold (F144a, card 887).
         _wake_log(desk, frame, hint_id, "coalesced reason=lease")
+        return "coalesced"
+    if not trailing and _debounce_hold(desk, frame, hint_id, reason, room):
+        # Card 1445: a lease just ended; hold items during the short post-lease
+        # debounce window so bursts ring once with pending_count.
+        _wake_log(desk, frame, hint_id, "coalesced reason=debounce")
         return "coalesced"
     # Card 1615: every item has a re-ring key; a non-mail item is damped once it
     # was rung before (a leave / trailing ring carries no other repeat marker).

@@ -210,3 +210,63 @@ def live_in_book(cn, desk: str, max_age_s: float) -> tuple[str, float] | None:
     except (TypeError, ValueError):
         return None
     return row[0][len(PREFIX):], age
+
+
+def expire_lapsed(
+    cn,
+    desk: str = "",
+    *,
+    max_age_s: float,
+    skip_tokens: set[str] | None = None,
+) -> int:
+    """Card 1325: close open book leases older than max_age_s as W12 expired.
+
+    Wall memory (wake._GATE) is lost on a restart; a lease that lapsed across a
+    restart never enters _LAPSED. Query transition for ring -> lease_live rows
+    older than max_age_s with no terminal row (done/expired/cleared), skip any
+    token currently live in wall memory, and record one W12 expired row each.
+    """
+    from agent_coord.server import mail_activity as ma
+
+    cutoff_us = max(0, int(float(max_age_s) * 1e6))
+    skip = {str(t or "").strip() for t in (skip_tokens or ()) if str(t or "").strip()}
+    where = ""
+    params: list[Any] = [cutoff_us]
+    if str(desk or "").strip():
+        did = int(ma.desk_id_for(cn, desk) or 0)
+        if did <= 0:
+            return 0
+        where = " AND r.desk_id = %s"
+        params = [did, cutoff_us]
+    cur = cn.cursor()
+    try:
+        cur.execute(
+            "SELECT r.join_key, TIMESTAMPDIFF(MICROSECOND, r.at, UTC_TIMESTAMP(6)) / 1e6"
+            " FROM transition r"
+            " WHERE r.activity_type = 'wake' AND r.to_state = 'lease_live'"
+            " AND r.from_state = 'ring' AND r.join_key LIKE 'lease:%%'"
+            + where
+            + " AND r.at <= UTC_TIMESTAMP(6) - INTERVAL %s MICROSECOND"
+            " AND NOT EXISTS (SELECT 1 FROM transition e WHERE e.join_key = r.join_key"
+            " AND e.activity_type = 'wake' AND e.to_state IN ('done', 'expired', 'cleared'))"
+            " ORDER BY r.id ASC",
+            tuple(params),
+        )
+        rows = cur.fetchall() or []
+    finally:
+        cur.close()
+    closed = 0
+    for row in rows:
+        if not row or len(row) < 2 or not isinstance(row[0], str) or not row[0].startswith(PREFIX):
+            continue
+        token = row[0][len(PREFIX):]
+        if not token or token in skip:
+            continue
+        try:
+            age_s = float(row[1] or 0.0)
+        except (TypeError, ValueError):
+            age_s = float(max_age_s)
+        late_s = max(0, int(age_s - float(max_age_s)))
+        if record_end(cn, token, "expired", {"late_s": late_s}):
+            closed += 1
+    return closed

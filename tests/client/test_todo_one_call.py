@@ -10,7 +10,7 @@ import agent_coord.server.api.mill.rpc as rpc
 from agent_coord.helpers.errors import CoordError
 
 ROSTERS = ["Office", "cold-test", "the-mill"]
-CARDS = {r: [{"project_id": r, "need_id": f"n-{r}"}] for r in ROSTERS}
+CARDS = {r: [{"roster_id": r, "need_id": f"n-{r}"}] for r in ROSTERS}
 
 
 def _wall(new: bool, calls: list):
@@ -39,13 +39,13 @@ def test_all_is_one_todo_call(monkeypatch):
     got, calls = _run(monkeypatch, True, True)
     assert [c[0] for c in calls].count("todo") == 1
     assert got["note"] == "every roster (3)"
-    assert [r["project_id"] for r in got["result"]] == ROSTERS
+    assert [r["roster_id"] for r in got["result"]] == ROSTERS
 
 
 def test_plain_is_one_todo_call(monkeypatch):
     got, calls = _run(monkeypatch, True, False)
     assert [c for c in calls if c[0] == "todo"] == [("todo", "Office", ("Office", "cold-test"))]
-    assert [r["project_id"] for r in got["result"]] == ["Office", "cold-test"]
+    assert [r["roster_id"] for r in got["result"]] == ["Office", "cold-test"]
 
 
 def test_older_wall_list_answer_is_an_error_not_a_loop(monkeypatch):
@@ -79,13 +79,13 @@ def test_many_rosters_read_in_chunks_of_the_wall_limit(monkeypatch):
             return {"ok": True, "result": {"projects": list(names)}}
         sizes.append(len(b["rosters"]))
         assert len(b["rosters"]) <= rpc.TODO_ROSTERS_MAX
-        return {"ok": True, "result": {"cards": [{"project_id": r} for r in b["rosters"]], "rosters": len(b["rosters"])}}
+        return {"ok": True, "result": {"cards": [{"roster_id": r} for r in b["rosters"]], "rosters": len(b["rosters"])}}
 
     monkeypatch.setattr(http, "mill_http_call", fake)
     a = SimpleNamespace(cmd="todo", project="", need="", all=True)
     got = http._todo_call(a, {"verb": "todo", "project": "the-mill", "owner": "me"})
     assert sizes == [200, 200, 1]
-    assert [r["project_id"] for r in got["result"]] == names
+    assert [r["roster_id"] for r in got["result"]] == names
     assert got["note"] == "every roster (%d)" % len(names)
 
 

@@ -136,7 +136,7 @@ def _require_project(cn, project: str) -> None:
 
     who = _stored(project)
     if not who:
-        raise CoordError("todo: project required")
+        raise CoordError("todo: roster required")
     if rec_name.get(cn, who, CONST_ROSTER) is not None:
         return
     if rec_name.get(cn, who, CONST_TREE) is not None:
@@ -376,7 +376,7 @@ def _h_open(c: Book, body: dict[str, Any], project: str, owner: str | None) -> A
     else:
         rows = rec_todo.insert(c._cn, _stored(project), _stored(owner or ""), st, body_s)
         tid = int(rows[0]["id"]) if rows else 0
-    rec = {"project_id": project, "need_id": need, "id": tid, "status": st, "detail": detail}
+    rec = {"roster_id": project, "need_id": need, "id": tid, "status": st, "detail": detail}
     if str(body.get("done_when") or "").strip():
         rec["done_when"] = _done_when(c, tid, project, need, body.get("done_when"), owner)["done_when"]
     try:
@@ -394,6 +394,7 @@ def _h_open(c: Book, body: dict[str, Any], project: str, owner: str | None) -> A
 def _h_unpark(c: Book, body: dict[str, Any], project: str, owner: str | None) -> Any:
     from agent_coord.server.records import todo as rec_todo
     from agent_coord.server.records import tree as rec_tree
+    from agent_coord.server.records.db import in_request_tx, request_tx
 
     need = _rpc.slug(str(body.get("need") or ""))
     hit = rec_todo.find(c._cn, project, need)
@@ -414,19 +415,31 @@ def _h_unpark(c: Book, body: dict[str, Any], project: str, owner: str | None) ->
             raise CoordError("unpark: a card cannot be its own parent")
         if not _activity_live(c._cn, parent_t, parent_id):
             raise CoordError(f"unpark: no {parent_t} {parent_id}")
-        rec_tree.add(c._cn, parent_t, parent_id, "todo", tid)
-    if not rec_tree.has_parent(c._cn, "todo", tid):
-        raise CoordError(
-            "unpark: todo has no TREE parent; pass --parent-type and --parent-id to attach it"
-        )
-    st = rec_todo.normalize_status(str(hit.get("status") or ""), default="open")
-    if st != "parked":
-        # SP also refuses under the card lock (F186); this is the desk-facing line.
-        if st == "open":
-            return {"ok": True, "need": need, "status": "open"}  # no-op
-        raise CoordError(f"unpark: {project}/{need} is {st}; nothing changed")
-    rec_todo.update(c._cn, tid, _stored(owner or ""), status="open")
-    rec = {"ok": True, "need": need, "status": "open"}
+
+    # Card 1461: attach and status write commit together in one request_tx so a
+    # failure or kill between them never leaves a parked card attached to a tree.
+    def _apply() -> tuple[dict[str, Any], bool]:
+        if parent_t and parent_id:
+            rec_tree.add(c._cn, parent_t, parent_id, "todo", tid)
+        if not rec_tree.has_parent(c._cn, "todo", tid):
+            raise CoordError(
+                "unpark: todo has no TREE parent; pass --parent-type and --parent-id to attach it"
+            )
+        st = rec_todo.normalize_status(str(hit.get("status") or ""), default="open")
+        if st != "parked":
+            # SP also refuses under the card lock (F186); this is the desk-facing line.
+            if st == "open":
+                return {"ok": True, "need": need, "status": "open"}, False  # no-op
+            raise CoordError(f"unpark: {project}/{need} is {st}; nothing changed")
+        rec_todo.update(c._cn, tid, _stored(owner or ""), status="open")
+        return {"ok": True, "need": need, "status": "open"}, True
+
+    if in_request_tx(c._cn) or not hasattr(c._cn, "cursor"):
+        rec, moved = _apply()
+    else:
+        rec, moved = request_tx(c._cn, _apply)
+    if not moved:
+        return rec
     try:
         from agent_coord.server import todo_activity as ta
 
@@ -437,6 +450,35 @@ def _h_unpark(c: Book, body: dict[str, Any], project: str, owner: str | None) ->
         pass
     _rpc._poke(c, "todo", tid, "unpark", owner=owner)
     return rec
+
+
+def _h_park(c: Book, body: dict[str, Any], project: str, owner: str | None) -> Any:
+    """Card 1050: mill park ROSTER NEED - asker or Admin parks an open/claimed card."""
+    from agent_coord.server.admin.guard import is_role_admin
+    from agent_coord.server.records import todo as rec_todo
+
+    need = _rpc.slug(str(body.get("need") or ""))
+    hit = rec_todo.find(c._cn, project, need)
+    if not hit:
+        raise CoordError(_next(f"no such need: {project}/{need}", f"find it: mill todo --all --find {need}"))
+    who = _stored(owner or "")
+    ask = _rpc._desk_slug(c._cn, hit, "asker", "creator")
+    if not who or (who != ask and not is_role_admin(c._cn, who)):
+        hint = (
+            f"who-may: park is the asker ({ask}) or Admin; ask them"
+            if ask
+            else "who-may: park is the asker or Admin; the card's asker does not resolve, so only Admin may"
+        )
+        raise CoordError(hint)
+    tid = int(hit["id"])
+    st = rec_todo.normalize_status(str(hit.get("status") or ""), default="open")
+    if st == "parked":
+        return {"ok": True, "need": need, "status": "parked"}
+    if st not in ("open", "claimed"):
+        raise CoordError(f"park: {project}/{need} is {st}; nothing changed")
+    rec_todo.update(c._cn, tid, who, status="parked", volunteer="-")
+    _rpc._poke(c, "todo", tid, "park", owner=owner)
+    return {"ok": True, "need": need, "status": "parked"}
 
 def _h_probe_delete(c: Book, body: dict[str, Any], project: str, owner: str | None) -> Any:
     """Test-only (#160): soft-delete the caller's own t-<8 hex> todo or score."""

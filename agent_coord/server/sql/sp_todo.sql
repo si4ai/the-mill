@@ -112,15 +112,18 @@ BEGIN
    FOR UPDATE;
   SET v_n = 0;
   SET v_name = NULL;
+  -- Card 1117: FOR UPDATE forces a current read after the parent activity lock
+  -- instead of a stale REPEATABLE READ snapshot (prevents concurrent first-attach
+  -- calls from creating two plans for the same parent).
   SELECT COUNT(DISTINCT name_id) INTO v_n
-    FROM tree WHERE type = p_parent_type AND id = p_parent_id;
+    FROM tree WHERE type = p_parent_type AND id = p_parent_id FOR UPDATE;
   IF v_n > 1 THEN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'which TREE_* (activity is on more than one plan)';
   END IF;
   IF v_n = 1 THEN
     SELECT name_id INTO v_name
-      FROM tree WHERE type = p_parent_type AND id = p_parent_id LIMIT 1;
+      FROM tree WHERE type = p_parent_type AND id = p_parent_id LIMIT 1 FOR UPDATE;
   END IF;
   IF v_name IS NULL THEN
     -- 0.8.0: a parent touch is the office's (desk NULL): a desk column holds a seat, never roster id 1.

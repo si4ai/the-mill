@@ -13,7 +13,7 @@ from agent_coord.helpers.errors import CoordError
 
 
 def _card(i, volunteer="", status="open", roster="the-mill", detail="line"):
-    return {"project_id": roster, "need_id": f"need-{i}", "id": i, "status": status,
+    return {"roster_id": roster, "need_id": f"need-{i}", "id": i, "status": status,
             "doing": f"title {i}", "detail": detail, "volunteer": volunteer,
             "asker": "desk-z", "tree": None, "labels": []}
 

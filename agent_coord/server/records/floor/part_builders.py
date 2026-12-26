@@ -323,7 +323,6 @@ def build_scores(
             row = {
                 "id": r.get("id"),
                 "roster_id": aff,
-                "project_id": aff,
                 "kpi": _floor()._nm(r.get("kpi")),
                 "value": r.get("value") or "",
                 "target": r.get("target") or "",

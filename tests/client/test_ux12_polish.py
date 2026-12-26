@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def _card(i, need, detail="", roster="cold-test"):
     # #818: cards have no title (no doing field).
-    return {"project_id": roster, "need_id": need, "id": i, "status": "open",
+    return {"roster_id": roster, "need_id": need, "id": i, "status": "open",
             "detail": detail, "progress": ["x" * 400], "volunteer": "", "asker": "u1",
             "tree": None, "labels": []}
 

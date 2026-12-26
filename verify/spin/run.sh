@@ -145,6 +145,8 @@ H10|holds|-DDESKS=2 -DPOLICY=2 -DROUNDS=1|starve|pass|finite work: every desk ge
 H11|holds|-DDESKS=2 -DPOLICY=2 -DDIE=1|np|violated|FINDING: no TTL: a dead desk nobody resets keeps its holds forever
 H12|holds|-DDESKS=2 -DPOLICY=2 -DDIE=1 -DRESET=1|np|pass|card 842: reset or retire of a dead desk frees its holds; the others progress
 H13|holds|-DDESKS=2 -DPOLICY=2 -DDIE=1 -DRESET=1|mutex|pass|card 842: the release keeps mutual exclusion
+H14|holds|-DDESKS=2 -DPOLICY=2 -DADMIN_DROP=1|mutex|violated|card 941: Admin force-drop of a live hold breaks mutex by design
+H15|holds|-DDESKS=2 -DPOLICY=2 -DDIE=1 -DADMIN_DROP=1 -DADMIN_DROP_DEAD=1|mutex|pass|card 941: Admin force-drop of a dead hold keeps mutex
 M05|holds|-DDESKS=2 -DPOLICY=2 -DDIE=1 -DRESET=1 -DMUT_RESET_KEEPS|np|violated|mutation of card 842: reset that keeps the holds leaves the others stuck
 M03|holds|-DDESKS=2 -DPOLICY=0 -DMUT_HOLD_NOLOCK|mutex|violated|mutation: no FOR UPDATE breaks mutual exclusion
 V21|holds|-DREAD_DROP=1|ltl:sync_fresh|pass|F3: a sync whose hold read starts after the drop commit never shows the hold (each read commits, so a fresh snapshot)

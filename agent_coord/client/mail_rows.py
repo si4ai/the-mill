@@ -15,6 +15,7 @@ detail line; --full prints the detail as before.
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from agent_coord.helpers.errors import CoordError
@@ -113,12 +114,26 @@ def _preview(body: Any) -> tuple[str, bool]:
     return text[:BODY_PREVIEW], True
 
 
+_CREATED = re.compile(
+    r"^(\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d)(?:\.\d+)?(Z|[+-]\d\d:\d\d)?$"
+)
+
+
+def _short_created(value: Any) -> str:
+    """created to the second; a zone (Z or +HH:MM / -HH:MM) stays (card 1008)."""
+    text = str(value or "")
+    m = _CREATED.match(text)
+    if not m:
+        return text[:19]
+    return m.group(1) + (m.group(2) or "")
+
+
 def short_letter(r: Any, keep_tree: bool = True) -> Any:
     if not isinstance(r, dict):
         return r
     out: dict[str, Any] = {"id": r.get("id")}
     if "created" in r:
-        out["created"] = str(r.get("created") or "")[:19]
+        out["created"] = _short_created(r.get("created"))
     sender = r.get("sender")
     out["from"] = sender.get("deskId") if isinstance(sender, dict) else sender
     if r.get("parent_id") is not None:

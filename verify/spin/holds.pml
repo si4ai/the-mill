@@ -16,12 +16,15 @@
  * What the code does, and so what this model does:
  *   - mill hold never waits: it takes the lock or is refused at once (exit 1).
  *   - no TTL, no expiry, no lease: a hold lasts until its owner runs mill drop.
- *   - only the owner can drop it, with one exception: mill reset and mill retire
- *     of a desk free every hold it owns in the same call as the seat change
- *     (card 842: mill_join_reset and mill_name_delete call
- *     mill_hold_release_desk, sp_hold.sql). A superseded connect and a clock-out
- *     leave holds held (holds belong to the desk name; connect_sync_frame only
- *     lists them, push.py).
+ *   - only the owner can drop via mill_hold_delete, with two Admin exceptions:
+ *     (1) mill reset and mill retire of a desk free every hold it owns in the
+ *     same call as the seat change (card 842: mill_join_reset and
+ *     mill_name_delete call mill_hold_release_desk, sp_hold.sql);
+ *     (2) Admin force-drop of another desk's hold (card 931/F223, card 941:
+ *     mill_hold_release_other(p_id, p_by, p_expect) frees a single resource
+ *     when owner matches p_expect; ADMIN_DROP=1). A superseded connect and a
+ *     clock-out leave holds held (holds belong to the desk name;
+ *     connect_sync_frame only lists them, push.py).
  *   - what a desk does after a refusal is not in the code. It is the desk's
  *     policy, and the model checks three:
  *       POLICY 0  keep what you hold and try the next lock again (spin-retry)
@@ -36,6 +39,9 @@
  *   DIE        1 = a desk may stop for good while it holds locks (a dead session)
  *   RESET      1 = (with DIE) someone runs mill reset or mill retire on a dead
  *              desk: mill_hold_release_desk frees all its holds in one step
+ *   ADMIN_DROP 1 = Admin calls mill_hold_release_other(r, Admin, expect) to
+ *              force-drop one hold (card 931/F223, card 941); with
+ *              ADMIN_DROP_DEAD=1, Admin only force-drops holds of dead desks
  *   MUT_RESET_KEEPS  mutation of card 842: reset frees the seat but not the holds;
  *                    must leave the other desks stuck (H12 fails)
  *   MUT_HOLD_NOLOCK  mutation: the upsert reads desk_id and writes it in two steps
@@ -543,6 +549,12 @@ ltl no_cross_refusal { [] !ref_cross }
 #ifndef RESET
 #define RESET 0
 #endif
+#ifndef ADMIN_DROP
+#define ADMIN_DROP 0
+#endif
+#ifndef ADMIN_DROP_DEAD
+#define ADMIN_DROP_DEAD 0
+#endif
 
 #define FREE 255
 #define RES DESKS            /* one lock per desk, needed in a cycle */
@@ -652,6 +664,40 @@ end_admin:
 }
 #endif
 
+#if ADMIN_DROP
+/* Card 931/F223 (card 941): Admin calls mill_hold_release_other(r, Admin, expect)
+ * to force-drop a single resource. When ADMIN_DROP_DEAD=0, Admin may force-drop
+ * a live desk's hold (its local belief MINE(k, r) stays set until its next
+ * command, so mutex is violated by design per the trust matrix). When
+ * ADMIN_DROP_DEAD=1 (with DIE=1), Admin only force-drops a dead desk's hold
+ * whose session does nothing more, preserving mutual exclusion. */
+proctype AdminDrop() {
+  byte r, expect;
+end_admin_drop:
+  do
+  :: atomic {
+       r = 0;
+       do
+#if ADMIN_DROP_DEAD
+       :: r < RES && owner[r] != FREE && dead[owner[r]] ->
+          expect = owner[r];
+          owner[r] = FREE;
+          MINE(expect, r) = false;
+          break
+#else
+       :: r < RES && owner[r] != FREE ->
+          expect = owner[r];
+          owner[r] = FREE;
+          break
+#endif
+       :: r < RES -> r++
+       :: r >= RES -> break
+       od
+     }
+  od
+}
+#endif
+
 init {
   byte k;
   atomic {
@@ -660,7 +706,10 @@ init {
     k = 0;
     do :: k < DESKS -> run Desk(k); k++ :: k >= DESKS -> break od;
 #if RESET
-    run Admin()
+    run Admin();
+#endif
+#if ADMIN_DROP
+    run AdminDrop()
 #endif
   }
 }
