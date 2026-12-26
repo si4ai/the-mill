@@ -116,6 +116,31 @@ KIND = {
     ("delete", "kind"): "enum", ("delete", "slug"): "name",
     ("restore", "kind"): "enum", ("restore", "slug"): "name",
     ("purge", "kind"): "enum", ("purge", "slug"): "name",
+    ("hold", "output_format"): "enum",  # card 1664: --format md|json
+    ("drop", "output_format"): "enum",  # card 1664: --format md|json
+    ("send", "output_format"): "enum",  # card 1664: --format md|json
+    ("reply", "output_format"): "enum",  # card 1664: --format md|json
+    ("mail-thread", "output_format"): "enum",  # card 1664: --format md|json
+    ("mark", "output_format"): "enum",  # card 1664: --format md|json
+    ("trail", "output_format"): "enum",  # card 1664: --format md|json
+    ("inbox", "output_format"): "enum",  # card 1664: --format md|json
+    ("connected", "output_format"): "enum",  # card 1664: --format md|json
+    ("todo", "output_format"): "enum",  # card 1664: --format md|json
+    ("create todo", "output_format"): "enum",  # card 1664: --format md|json
+    ("claim", "output_format"): "enum",  # card 1664: --format md|json
+    ("unclaim", "output_format"): "enum",  # card 1664: --format md|json
+    ("park", "output_format"): "enum",  # card 1664: --format md|json
+    ("unpark", "output_format"): "enum",  # card 1664: --format md|json
+    ("assign", "output_format"): "enum",  # card 1664: --format md|json
+    ("pass", "output_format"): "enum",  # card 1664: --format md|json
+    ("label", "output_format"): "enum",  # card 1664: --format md|json
+    ("unlabel", "output_format"): "enum",  # card 1664: --format md|json
+    ("watch", "output_format"): "enum",  # card 1664: --format md|json
+    ("add", "output_format"): "enum",  # card 1664: --format md|json
+    ("remove", "output_format"): "enum",  # card 1664: --format md|json
+    ("score", "output_format"): "enum",  # card 1664: --format md|json
+    ("delete", "output_format"): "enum",  # card 1664: --format md|json
+    ("restore", "output_format"): "enum",  # card 1664: --format md|json
 }
 
 CASES = {
