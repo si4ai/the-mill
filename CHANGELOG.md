@@ -10,6 +10,20 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 
 ## New changes
 
+0.9.5 (2026-12-25)
+
+- fix: desk timestamps carry a zone, a self re-claim writes no claim row, tw keeps a terminal on the child's stdin, and cross mail deletes lock seats in desk id order (cards 1008, 1332, 1323, 1479)
+- Document mill park in docs/protocol/commands.md (#1050)
+- Fix 0.9.5 wave 2 wake, todo/tree, desk-start, and hold SPIN gaps (#1284 #1325 #1445 #1461 #1050 #1117 #950 #941)
+- fix: mill 0.9.5 batch 3 roster_id output, time and wake scores, tw token self-report (cards 640, 1109, 1322)
+- bump to 0.9.5rc1
+- test: fix Windows pty collection and flaky 1109 wait_ms for 0.9.5rc2
+- bump to 0.9.5rc2
+- fix: card 1008 remaining naive timestamps (todo --full, mail short rows, body history)
+- release: bump version to 0.9.5rc3
+
+## Last changes
+
 0.9.4 (2026-12-25)
 
 - refactor: split batch 1 large modules into packages (#1620)
@@ -24,13 +38,3 @@ Upcoming changes are our current plan, not a promise; they can change or move at
 - test(tw): run the live reconcile tests portably on Windows (card 1636)
 - Version bump only; no changelog change.
 - fix(connect): start connect -- CMD on the Windows TCP bridge (card 1636)
-
-## Last changes
-
-0.9.3 (2026-12-24)
-
-- refactor: split wave 1 large modules into packages (#1620)
-- ci: pin repo-context-optimizer 0.4.3 in the rco lock
-- feat(wake): add precision-biased wake-noise filter
-- test(tw): keep the record last when a connect hop note follows
-- bump to 0.9.3rc1
