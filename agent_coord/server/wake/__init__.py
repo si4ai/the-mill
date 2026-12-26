@@ -200,6 +200,21 @@ clear_dedup = _part.clear_dedup
 reset_noise_filter = _part.reset_noise_filter
 del _part
 
+_part = _load_part("batch_window")
+ENV_COALESCE_S = _part.ENV_COALESCE_S
+ENV_COALESCE_LEGACY_S = _part.ENV_COALESCE_LEGACY_S
+DEFAULT_COALESCE_S = _part.DEFAULT_COALESCE_S
+_BATCH = _part._BATCH
+_BATCH_SEQ = _part._BATCH_SEQ
+coalesce_s = _part.coalesce_s
+is_urgent_wake = _part.is_urgent_wake
+_schedule_batch = _part._schedule_batch
+cancel_batch = _part.cancel_batch
+cancel_all_batches = _part.cancel_all_batches
+_batch_hold = _part._batch_hold
+_flush_batch = _part._flush_batch
+del _part
+
 
 
 def post_desk(
@@ -302,6 +317,15 @@ def post_desk(
         # debounce window so bursts ring once with pending_count.
         _wake_log(desk, frame, hint_id, "coalesced reason=debounce")
         return "coalesced"
+    if not is_urgent_wake(frame, reason=reason, trailing=trailing, ring=ring):
+        if _batch_hold(desk, frame, hint_id, reason, room):
+            # card 1658: hold non-urgent mail in a short batch wake window.
+            _wake_log(desk, frame, hint_id, "coalesced reason=batch")
+            return "coalesced"
+    else:
+        batch_n = cancel_batch(desk)
+        if batch_n > 0 and pending_count < batch_n + 1:
+            pending_count = batch_n + 1
     # Card 1615: every item has a re-ring key; a non-mail item is damped once it
     # was rung before (a leave / trailing ring carries no other repeat marker).
     rkey = _rering_key(desk, frame, hint_id, mid)
