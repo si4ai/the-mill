@@ -205,17 +205,28 @@ def mill_http_from_args(args: Any) -> int:
         rooms_block = None
     from agent_coord.client import member_rows
 
+    from agent_coord.cli.format_md import (
+        explicit_json_requested,
+        render_markdown,
+        resolve_output_format,
+    )
+
+    out_fmt = resolve_output_format(args)
     if (
         member_rows.applies(args)
+        and not explicit_json_requested(args)
         and isinstance(row, dict)
         and row.get("ok") is True
         and isinstance(row.get("result"), list)
     ):
-        print(member_rows.render(row["result"]), end="", flush=True)
+        if out_fmt == "md":
+            print(render_markdown("member", row, args=args), flush=True)
+        else:
+            print(member_rows.render(row["result"]), end="", flush=True)
         return 0
     if (
         str(getattr(args, "cmd", "") or "") == "trail"
-        and not bool(getattr(args, "as_json", False))
+        and not explicit_json_requested(args)
         and not bool(getattr(args, "raw", False))
         and isinstance(row, dict)
         and row.get("ok") is True
@@ -305,9 +316,15 @@ def mill_http_from_args(args: Any) -> int:
 
             emit_failure(args=args, text=str(row.get("error") or ""), envelope=public)
             return 1
-        print(json.dumps(public, default=str), flush=True)
+        if out_fmt == "md":
+            print(render_markdown(cmd_now, public, args=args), flush=True)
+        else:
+            print(json.dumps(public, default=str), flush=True)
         if refused_hold or _http._refused_drop(args, row):
             return 1
         return 0
-    print(json.dumps(row, default=str), flush=True)
+    if out_fmt == "md":
+        print(render_markdown(cmd_now, row, args=args), flush=True)
+    else:
+        print(json.dumps(row, default=str), flush=True)
     return 0
