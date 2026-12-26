@@ -190,8 +190,12 @@ def resolve_send_body(raw: str) -> str:
                 "(quote '@path' in PowerShell so @ is not splat)"
             ) from e
     s = s.lstrip("\ufeff").strip()
-    if not s or len(s) > MAIL_BODY_MAX:
+    if not s:
         raise CoordError(f"body must be 1..{MAIL_BODY_MAX} chars")
+    if len(s) > MAIL_BODY_MAX:
+        from agent_coord.client.mail_budget import oversize_error_message
+
+        raise CoordError(oversize_error_message(len(s), MAIL_BODY_MAX, what="body"))
     return s
 
 
@@ -216,7 +220,9 @@ def read_replace_body(path: str) -> str:
 
         raise CoordError(refusal_line("body:no_text", "", 0))
     if len(s) > MAIL_BODY_MAX:
-        raise CoordError(f"body must be 1..{MAIL_BODY_MAX} chars")
+        from agent_coord.client.mail_budget import oversize_error_message
+
+        raise CoordError(oversize_error_message(len(s), MAIL_BODY_MAX, what="body"))
     return s
 
 
@@ -235,8 +241,12 @@ def resolve_body_file(path: str, what: str = "body") -> str:
     except UnicodeDecodeError as e:
         raise CoordError(f"{what}-file: not UTF-8: {p}") from e
     s = s.lstrip("\ufeff").strip()
-    if not s or len(s) > MAIL_BODY_MAX:
+    if not s:
         raise CoordError(f"{what} must be 1..{MAIL_BODY_MAX} chars")
+    if len(s) > MAIL_BODY_MAX:
+        from agent_coord.client.mail_budget import oversize_error_message
+
+        raise CoordError(oversize_error_message(len(s), MAIL_BODY_MAX, what=what))
     return s
 
 
@@ -340,7 +350,9 @@ def _replace_body_fields(args: Any, body: dict[str, Any]) -> None:
         if raw == "":
             raise CoordError(refusal_line("body:no_text", kind, int(body.get("id") or 0)))
         if len(raw) > MAIL_BODY_MAX:
-            raise CoordError(f"body must be 1..{MAIL_BODY_MAX} chars")
+            from agent_coord.client.mail_budget import oversize_error_message
+
+            raise CoordError(oversize_error_message(len(raw), MAIL_BODY_MAX, what="body"))
     body["body"] = raw
     body.pop("project", None)
 
