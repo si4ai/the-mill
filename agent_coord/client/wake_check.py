@@ -56,7 +56,7 @@ Runner = Callable[[list[str]], "tuple[int, str, str]"]
 
 
 def run_mill(args: list[str]) -> tuple[int, str, str]:
-    proc = subprocess.run(["mill", *args], capture_output=True, text=True, encoding="utf-8")
+    proc = subprocess.run(["mill", "--json", *args], capture_output=True, text=True, encoding="utf-8")
     return proc.returncode, proc.stdout, proc.stderr
 
 

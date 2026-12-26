@@ -129,6 +129,7 @@ _part = _load_part('parser_shared_flags')
 _NO_SENDER_DESK = _part._NO_SENDER_DESK
 _sender_desk_everywhere = _part._sender_desk_everywhere
 _yes_everywhere = _part._yes_everywhere
+_format_everywhere = _part._format_everywhere
 _no_abbrev = _part._no_abbrev
 _subparser = _part._subparser
 del _part

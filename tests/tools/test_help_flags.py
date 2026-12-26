@@ -2,7 +2,7 @@
 
 A flag added to a subparser without a matching row in docs/protocol/cli-*.md (the
 text mill help COMMAND prints) fails here. Hidden commands (help suppressed) and the
-flags every command takes (--help, --office, --yes), and --desk on desk commands (documented in the session line, not each command row), are skipped.
+flags every command takes (--help, --office, --yes, and --format md|json with --md / --json, card 1664), and --desk on desk commands (documented in the session line, not each command row), are skipped. A command's own --json (dest as_json) is still checked.
 """
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from agent_coord.__main__ import _build_parser
 from agent_coord.install.office import help_text
 
 _EVERY_COMMAND = {"--help", "--office", "--yes", "--desk"}
+_FORMAT_DESTS = {"output_format", "flag_md", "flag_json"}
 
 
 def _shown_commands() -> dict[str, argparse.ArgumentParser]:
@@ -33,7 +34,7 @@ def test_help_topic_names_every_flag(command: str) -> None:
     flags = [
         o
         for a in COMMANDS[command]._actions
-        if a.help != argparse.SUPPRESS
+        if a.help != argparse.SUPPRESS and a.dest not in _FORMAT_DESTS
         for o in a.option_strings
         if o.startswith("--") and o not in _EVERY_COMMAND
     ]
