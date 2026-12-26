@@ -43,7 +43,7 @@ END //
 -- p_card only picks the row's roster (the card's); the card itself rides in the tw_start meta.
 CREATE PROCEDURE mill_doing_task(
   IN p_desk VARCHAR(64),
-  IN p_join_key VARCHAR(96),
+  IN p_join_key VARCHAR(96) CHARACTER SET ascii COLLATE ascii_bin,
   IN p_card BIGINT UNSIGNED,
   IN p_start TINYINT
 )
@@ -173,7 +173,11 @@ BEGIN
     JOIN seat st ON st.desk_id = t.desk_id
     LEFT JOIN LATERAL (
       SELECT COUNT(*) AS n, MAX(g.created) AS newest
-        FROM doing g WHERE g.desk_id = t.desk_id AND MILL_DOING_LIVE(g.id)
+        FROM doing g
+       WHERE g.desk_id = t.desk_id
+         AND NOT EXISTS (SELECT 1 FROM transition e
+                          WHERE e.activity_type = 'doing' AND e.activity_id = g.id
+                            AND e.to_state IN ('finished', 'failed', 'stale', 'cleared'))
     ) lv ON TRUE
    ORDER BY IFNULL(lv.newest, '1970-01-01') DESC, d.name;
 
@@ -221,7 +225,7 @@ BEGIN
       JOIN name d ON d.id = g.desk_id
       JOIN name ro ON ro.id = g.roster_id
       LEFT JOIN LATERAL (
-        SELECT e.at, e.to_state FROM transition e
+        SELECT e.at, e.to_state FROM transition e FORCE INDEX (idx_type_id_at)
          WHERE e.activity_type = 'doing' AND e.activity_id = g.id
            AND e.to_state IN ('finished', 'failed', 'stale', 'cleared')
          ORDER BY e.id LIMIT 1
@@ -236,13 +240,22 @@ BEGIN
              IF(g.card IS NULL, NULL, 'todo') AS on_type, g.card AS on_id, 'task' AS act,
              CAST(NULL AS CHAR) AS evidence, ro.name AS roster,
              en.at AS ended_at, en.to_state AS ended_by, 'doing' AS src
-        FROM (SELECT g0.*, MILL_DOING_CARD(g0.id) AS card FROM doing g0
+        FROM (SELECT g0.*, cd.card
+                FROM doing g0
+                LEFT JOIN LATERAL (
+                  SELECT CAST(JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.card')) AS UNSIGNED) AS card
+                    FROM transition s FORCE INDEX (idx_type_id_at)
+                   WHERE s.activity_type = 'doing' AND s.activity_id = g0.id AND s.reason = 'tw_start'
+                     AND JSON_EXTRACT(s.meta, '$.card') IS NOT NULL
+                   ORDER BY s.id LIMIT 1
+                ) cd ON TRUE
                WHERE (v_one IS NULL OR g0.desk_id = v_one)
-                 AND (p_since IS NULL OR g0.created >= p_since)) g
+                 AND (p_since IS NULL OR g0.created >= p_since)
+                 AND p_on_type = 'todo' AND cd.card = p_on_id) g
         JOIN name d ON d.id = g.desk_id
         JOIN name ro ON ro.id = g.roster_id
         LEFT JOIN LATERAL (
-          SELECT e.at, e.to_state FROM transition e
+          SELECT e.at, e.to_state FROM transition e FORCE INDEX (idx_type_id_at)
            WHERE e.activity_type = 'doing' AND e.activity_id = g.id
              AND e.to_state IN ('finished', 'failed', 'stale', 'cleared')
            ORDER BY e.id LIMIT 1
