@@ -281,3 +281,20 @@ def test_older_office_sends_the_whole_room_and_the_client_still_cuts_it(monkeypa
     rc, line, row = _run(capsys, "mail-thread", scope="room")
     assert rc == 0 and len(row["result"]["chain"]) == MAIL_PAGE
     assert row["page"]["of"] == 3
+
+
+def test_short_rows_keep_the_zone_on_created_card_1008() -> None:
+    """Card 1008: mail-thread --room and inbox short rows keep the zone on created."""
+    from agent_coord.client.mail_rows import short_letter, short_room
+
+    base = {"id": 1, "sender": {"deskId": "desk-a"}, "body": "x"}
+    assert short_letter(dict(base, created="2026-12-25 23:57:00.816771+00:00"))["created"] == (
+        "2026-12-25 23:57:00+00:00"
+    )
+    assert short_letter(dict(base, created="2026-12-25 23:57:00.816771-08:00"))["created"] == (
+        "2026-12-25 23:57:00-08:00"
+    )
+    assert short_letter(dict(base, created="2026-12-25T23:57:00.816771Z"))["created"] == "2026-12-25T23:57:00Z"
+    assert short_letter(dict(base, created="2026-12-25 23:57:00.816771"))["created"] == "2026-12-25 23:57:00"
+    room = short_room({"chain": [dict(base, created="2026-12-25 23:57:00.816771+00:00")]})
+    assert room["chain"][0]["created"] == "2026-12-25 23:57:00+00:00"

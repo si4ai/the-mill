@@ -14,6 +14,9 @@ Precision and recall: the key list is the filter. A timestamp under a key
 not listed here stays naive (a miss), and a listed key whose value is not a
 date is left alone because the value must match a date and time exactly.
 A miss is preferred to changing text that is not a stamp.
+
+The edited line ("edited by DESK at STAMP") on an edited card or letter
+carries its stamp inside text, so the stamp at its end gets the offset too.
 """
 from __future__ import annotations
 
@@ -22,6 +25,9 @@ from datetime import datetime
 from typing import Any
 
 _NAIVE = re.compile(r"^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(?::\d\d(?:\.\d{1,6})?)?$")
+_EDITED = re.compile(
+    r"^(edited by .+ at )(\d{4}-\d\d-\d\d[ T]\d\d:\d\d(?::\d\d(?:\.\d{1,6})?)?)$"
+)
 
 _STAMP_KEYS = frozenset({
     "at",
@@ -30,6 +36,8 @@ _STAMP_KEYS = frozenset({
     "deleted",
     "since",
     "heartbeat",
+    "body_updated",
+    "old_updated",
     "expires",
     "start",
     "end",
@@ -71,4 +79,9 @@ def with_zone(obj: Any, key: Any = None) -> Any:
     if isinstance(obj, str) and _is_stamp_key(key) and _NAIVE.match(obj):
         zone = _offset_for(obj)
         return obj + zone if zone else obj
+    if isinstance(obj, str) and key == "edited":
+        m = _EDITED.match(obj)
+        if m:
+            zone = _offset_for(m.group(2))
+            return obj + zone if zone else obj
     return obj
