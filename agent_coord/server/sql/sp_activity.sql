@@ -199,6 +199,7 @@ BEGIN
   DECLARE v_grain VARCHAR(16);
   DECLARE v_name BIGINT UNSIGNED;
   DECLARE v_office BIGINT UNSIGNED;
+  DECLARE v_now DATETIME(6);
   DECLARE CONTINUE HANDLER FOR NOT FOUND BEGIN END;
 
   SET v_kind = LOWER(IFNULL(p_kind, ''));
@@ -212,6 +213,9 @@ BEGIN
 
   SET v_name = NULL;
   SET v_office = 1;  -- Office is id 1 (kind FK enforces roster; no type guard)
+  -- Read the clock once: MILL_NOW() inside ON is NOT DETERMINISTIC and turns the
+  -- range read of updated / timestamp into a scan of the whole index.
+  SET v_now = MILL_NOW();
   IF v_kind = 'project' THEN
     SELECT id INTO v_name FROM name WHERE type = 'roster' AND name = p_id AND deleted IS NULL LIMIT 1;
   ELSEIF v_kind = 'role' THEN
@@ -219,7 +223,7 @@ BEGIN
   END IF;
 
   IF v_grain = 'min' AND v_kind = 'project' THEN
-    CALL mill_activity_bucket(p_id, 0, '', DATE_SUB(MILL_NOW(), INTERVAL 15 MINUTE), 'min');
+    CALL mill_activity_bucket(p_id, 0, '', DATE_SUB(v_now, INTERVAL 15 MINUTE), 'min');
   ELSEIF v_grain = 'min' AND v_kind = 'role' THEN
     SELECT
       CAST(DATE_FORMAT(a.updated, '%Y-%m-%d %H:%i:00') AS DATETIME(6)) AS updated,
@@ -228,7 +232,7 @@ BEGIN
     FROM member m
     JOIN activity a
       ON a.desk_id = m.desk_id
-     AND a.updated >= DATE_SUB(MILL_NOW(), INTERVAL 15 MINUTE)
+     AND a.updated >= DATE_SUB(v_now, INTERVAL 15 MINUTE)
     LEFT JOIN name dn ON dn.id = a.desk_id
     LEFT JOIN name an ON an.id = a.roster_id
     WHERE m.name_id = v_name
@@ -242,7 +246,7 @@ BEGIN
     FROM seat j
     JOIN activity a
       ON a.desk_id = j.desk_id
-     AND a.updated >= DATE_SUB(MILL_NOW(), INTERVAL 15 MINUTE)
+     AND a.updated >= DATE_SUB(v_now, INTERVAL 15 MINUTE)
     LEFT JOIN name dn ON dn.id = a.desk_id
     LEFT JOIN name an ON an.id = a.roster_id
     WHERE j.lan_ip = p_id
@@ -283,7 +287,7 @@ BEGIN
     JOIN score_evidence e
       ON e.score_id = s.id
      AND e.`timestamp` >= '1970-01-02 00:00:00'
-     AND e.`timestamp` >= DATE_SUB(DATE(MILL_NOW()), INTERVAL 30 DAY)
+     AND e.`timestamp` >= DATE_SUB(DATE(v_now), INTERVAL 30 DAY)
     LEFT JOIN name dn ON dn.id = s.desk_id
     WHERE m.name_id = v_name
     ORDER BY s.desk_id, e.`timestamp`;
@@ -296,7 +300,7 @@ BEGIN
     JOIN score_evidence e
       ON e.score_id = s.id
      AND e.`timestamp` >= '1970-01-02 00:00:00'
-     AND e.`timestamp` >= DATE_SUB(DATE(MILL_NOW()), INTERVAL 30 DAY)
+     AND e.`timestamp` >= DATE_SUB(DATE(v_now), INTERVAL 30 DAY)
     LEFT JOIN name dn ON dn.id = s.desk_id
     WHERE j.lan_ip = p_id
     ORDER BY s.desk_id, e.`timestamp`;

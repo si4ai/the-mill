@@ -199,6 +199,13 @@ def runs(cn, roster: str, phase: str = "") -> list[dict]:
     """
     import json
 
+    # Resolve the roster once: MILL_NAME_GET inside WHERE runs per member row.
+    # A name the book does not hold is NULL, and name_id = NULL matches no row.
+    from .db import scalar
+
+    roster_id = scalar(cn, "SELECT MILL_NAME_GET('roster', %s)", (roster,))
+    if roster_id is None:
+        return []
     cur = cn.cursor(dictionary=True)
     try:
         cur.execute(
@@ -208,10 +215,10 @@ def runs(cn, roster: str, phase: str = "") -> list[dict]:
             " FROM score s"
             " JOIN transition t ON t.activity_type = 'score' AND t.activity_id = s.id"
             " LEFT JOIN name dn ON dn.id = s.desk_id"
-            " WHERE s.desk_id IN (SELECT desk_id FROM member WHERE name_id = MILL_NAME_GET('roster', %s))"
+            " WHERE s.desk_id IN (SELECT desk_id FROM member WHERE name_id = %s)"
             " AND s.kpi = 'doing.task.last_run'"
             " ORDER BY t.at DESC, t.id DESC",
-            (roster,),
+            (int(roster_id),),
         )
         raw = list(cur.fetchall())
     finally:

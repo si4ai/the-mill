@@ -250,7 +250,7 @@ class _GetPovRowsMethods:
                             " (j.time_connect IS NOT NULL AND (j.time_disconnect IS NULL"
                             "  OR j.time_connect >= j.time_disconnect))"
                             " OR (j.time_disconnect IS NOT NULL"
-                            "  AND j.time_disconnect >= mill_now() - INTERVAL 1 DAY"
+                            "  AND j.time_disconnect >= clk.n - INTERVAL 1 DAY"
                             "  AND (j.time_connect IS NULL OR j.time_disconnect > j.time_connect))"
                             ")"
                         )
@@ -269,6 +269,7 @@ class _GetPovRowsMethods:
                             " (j.time_connect IS NOT NULL AND (j.time_disconnect IS NULL"
                             "  OR j.time_connect >= j.time_disconnect)) AS connected"
                             " FROM name n JOIN seat j ON j.desk_id = n.id"
+                            " JOIN (SELECT MILL_NOW() AS n) clk"
                             " WHERE " + where,
                             tuple(params),
                         )

@@ -178,7 +178,9 @@ BEGIN
     SET v_proj = IFNULL(MILL_NAME_GET('roster', p_project), 0);
   END IF;
   SELECT 'seat' AS type, h.desk_id AS id, h.created, h.updated, h.desk_id, h.token_hash,
-         (SELECT COUNT(*) FROM doing g WHERE g.desk_id = h.desk_id AND MILL_DOING_LIVE(g.id)) AS doing_n,
+         (SELECT COUNT(*) FROM doing g WHERE g.desk_id = h.desk_id AND NOT EXISTS (SELECT 1 FROM transition e
+                        WHERE e.activity_type = 'doing' AND e.activity_id = g.id
+                          AND e.to_state IN ('finished', 'failed', 'stale', 'cleared'))) AS doing_n,
          h.delivery_mode, h.endpoint_url, h.lan_ip, h.time_connect, h.time_disconnect,
          dsk.name AS desk, dsk.type AS desk_type,
          IF(ra.id IS NULL, NULL, JSON_OBJECT(
