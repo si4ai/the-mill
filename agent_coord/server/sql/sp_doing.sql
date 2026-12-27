@@ -28,12 +28,14 @@ BEGIN
 END //
 
 -- The card a tw run is for: its tw_start transition's meta.card (tw --card), or NULL.
+-- FORCE INDEX (idx_type_id_at): with stale InnoDB persistent stats (right after a bulk load or
+-- TRUNCATE) the ORDER BY s.id LIMIT 1 plan walked the transition primary key instead.
 CREATE FUNCTION MILL_DOING_CARD(p_id BIGINT UNSIGNED) RETURNS BIGINT UNSIGNED
   NOT DETERMINISTIC
   READS SQL DATA
 BEGIN
   RETURN (SELECT CAST(JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.card')) AS UNSIGNED)
-            FROM transition s
+            FROM transition s FORCE INDEX (idx_type_id_at)
            WHERE s.activity_type = 'doing' AND s.activity_id = p_id AND s.reason = 'tw_start'
              AND JSON_EXTRACT(s.meta, '$.card') IS NOT NULL
            ORDER BY s.id LIMIT 1);
