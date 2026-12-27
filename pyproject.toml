@@ -76,6 +76,7 @@ agent_coord = [
   "docs/protocol/usecases.md",
   "docs/protocol/commands.md",
   "docs/protocol/cli-desk.md",
+  "docs/protocol/mail-budget.md",
   "docs/protocol/cli-install.md",
   "docs/protocol/cli-admin.md",
   "docs/protocol/skill.md",
