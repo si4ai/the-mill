@@ -1,4 +1,4 @@
-"""pure-python scoring for bundled hc hash-projection artifacts.
+"""pure-python scoring for bundled hc artifacts.
 
 reproduces hybrid-classifier 0.2.1 serving for encoder hash_projection
 (word tokens plus char 3-grams, blake2b signed hashing, l2 norm), head
@@ -19,12 +19,15 @@ precision-vs-recall tradeoff (shadow only; nothing here acts):
   connect sync. it uses the precision profile (band 0.05/0.15, gray fallback
   reject). held-out: f1 0.4222, precision 0.4043, recall 0.4419, gray 30.94%.
 - mill_topics tags rooms, cards and letters for discovery, where a missed topic
-  hides an item and an extra tag costs one noisy tag. the candidate's default
-  profile is balanced (band 0.10/0.20, gray fallback undecided; held-out micro
-  f1 0.4108, precision 0.3709, recall 0.4603, gray 15.75%). the recall profile
-  (band 0.01/0.21) is logged beside it because discovery prefers extra
-  candidate tags; the precision profile is not logged.
-labels are seed/weak labels, so these scores are a baseline, not a verdict.
+  hides an item and an extra tag costs one noisy tag. the v0002 candidate's
+  default profile is balanced (band 0.30/0.40, gray fallback undecided; scout
+  150-item blind gold micro f1 0.7114, precision 0.7067, recall 0.7162, gray
+  18.67%). the recall profile (band 0.15/0.35, gray fallback accept) is logged
+  beside it because discovery prefers extra candidate tags; the precision
+  profile is not logged.
+mill_topics v0002 uses temperature calibration (T 0.25) over bge-small-en-v1.5
+embeddings (encoder.py); mill_wake v0001 keeps hash projection and isotonic
+calibration.
 """
 from __future__ import annotations
 
@@ -118,7 +121,18 @@ def calibrate(calibrator: dict[str, Any] | None, scores: dict[str, float]) -> di
     if method == "isotonic":
         knots = [(float(a), float(b)) for a, b in calibrator.get("knots", ())]
         return {label: isotonic(knots, p) for label, p in scores.items()}
+    if method == "temperature":
+        t = float(calibrator["temperature"])
+        if not t > 0.0:
+            raise ValueError("temperature must be positive")
+        return {label: temperature_scale(p, t) for label, p in scores.items()}
     raise ValueError(f"unsupported calibrator {method!r}")
+
+
+def temperature_scale(prob: float, temperature: float) -> float:
+    """match hc TemperatureCalibrator.transform_row: sigmoid(logit(p) / T)."""
+    cp = min(max(float(prob), 1e-6), 1.0 - 1e-6)
+    return sigmoid(math.log(cp / (1.0 - cp)) / float(temperature))
 
 
 def band_of(score: float, low: float, high: float) -> str:

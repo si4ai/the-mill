@@ -22,7 +22,14 @@ from typing import Any
 
 from agent_coord.server.hc_shadow.config import bundled_model_dir
 
-VERSION = "v0001"
+VERSIONS: dict[str, str] = {
+    "mill_wake": "v0001",
+    "mill_topics": "v0002",
+}
+
+# encoders shadow scoring supports (manifest encoder_type; absent means hash_projection).
+ENCODER_TYPES = frozenset({"hash_projection", "sentence_transformer"})
+DENSE_ENCODER_MODEL = "BAAI/bge-small-en-v1.5"
 
 # profiles logged per classifier, and the operating profile whose prediction is
 # the headline shadow decision. see scoring.py for the tradeoff rationale.
@@ -53,6 +60,10 @@ class LoadedArtifact:
     @property
     def dims(self) -> int:
         return int(self.head["dims"])
+
+    @property
+    def encoder_type(self) -> str:
+        return str(self.manifest.get("encoder_type") or "hash_projection")
 
     @property
     def labels(self) -> tuple[str, ...]:
@@ -110,7 +121,17 @@ def _validate(classifier: str, head: Any, calibrator: Any, profiles: Any, manife
     if calibrator is not None:
         if not isinstance(calibrator, dict):
             raise ArtifactUnavailable("calibrator invalid")
-        if calibrator.get("method") == "isotonic":
+        method = calibrator.get("method")
+        if method == "temperature":
+            try:
+                t = float(calibrator["temperature"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ArtifactUnavailable("temperature invalid") from exc
+            if not t > 0.0:
+                raise ArtifactUnavailable("temperature invalid")
+        elif method not in (None, "none", "isotonic"):
+            raise ArtifactUnavailable(f"unsupported calibrator {method!r}")
+        if method == "isotonic":
             knots = calibrator.get("knots")
             if not isinstance(knots, list):
                 raise ArtifactUnavailable("isotonic knots invalid")
@@ -136,19 +157,24 @@ def _validate(classifier: str, head: Any, calibrator: Any, profiles: Any, manife
         raise ArtifactUnavailable("manifest invalid")
     if manifest.get("classifier") not in (None, classifier):
         raise ArtifactUnavailable("manifest classifier mismatch")
-    if manifest.get("encoder_type") not in (None, "hash_projection"):
+    encoder_type = manifest.get("encoder_type") or "hash_projection"
+    if encoder_type not in ENCODER_TYPES:
         raise ArtifactUnavailable("unsupported encoder")
+    if encoder_type == "sentence_transformer" and manifest.get("encoder_model") not in (None, DENSE_ENCODER_MODEL):
+        raise ArtifactUnavailable("unsupported encoder model")
 
 
 def load_artifact(
     classifier: str,
     *,
     model_dir: Path | None = None,
-    version: str = VERSION,
+    version: str | None = None,
 ) -> LoadedArtifact:
     """load one artifact; raises ArtifactUnavailable on any problem."""
     if classifier not in SHADOW_PROFILES:
         raise ArtifactUnavailable(f"unknown shadow classifier {classifier}")
+    if version is None:
+        version = VERSIONS[classifier]
     external = model_dir is not None
     root = Path(model_dir) if external else bundled_model_dir()
     base = root / classifier / version

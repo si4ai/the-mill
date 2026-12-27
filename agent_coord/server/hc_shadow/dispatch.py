@@ -18,6 +18,7 @@ from typing import Any, Callable
 
 from agent_coord.server.hc_shadow import artifact as art
 from agent_coord.server.hc_shadow import config as cfg
+from agent_coord.server.hc_shadow import encoder
 from agent_coord.server.hc_shadow import scoring
 from agent_coord.server.hc_shadow import telemetry
 
@@ -61,7 +62,10 @@ def reset_counts() -> None:
 
 def score_text(loaded: art.LoadedArtifact, text: str) -> dict[str, Any]:
     """score one text; return per-profile decisions plus the headline prediction."""
-    vec = scoring.hash_projection(text, loaded.dims)
+    if loaded.encoder_type == "sentence_transformer":
+        vec = encoder.encode(text, model_name=art.DENSE_ENCODER_MODEL, dims=loaded.dims)
+    else:
+        vec = scoring.hash_projection(text, loaded.dims)
     scores = scoring.calibrate(loaded.calibrator, scoring.raw_scores(loaded.head, vec))
     by_profile: dict[str, Any] = {}
     for name in art.SHADOW_PROFILES[loaded.classifier]:
@@ -83,6 +87,32 @@ def score_text(loaded: art.LoadedArtifact, text: str) -> dict[str, Any]:
     }
 
 
+def _skip_row(
+    job: ShadowJob,
+    loaded: art.LoadedArtifact,
+    live: dict[str, Any],
+    now: str,
+    reason: str,
+) -> dict[str, Any]:
+    """structured row for an item the classifier could not score (no prediction)."""
+    row: dict[str, Any] = {
+        "ts": now,
+        "mode": "shadow",
+        "classifier": loaded.classifier,
+        "artifact_version": loaded.version,
+        "artifact_source": loaded.source,
+        "item_kind": job.item_kind,
+        "item_id": str(job.item_id),
+        "input_hash": telemetry.text_hash(job.text),
+        "live": live,
+        "status": "skipped",
+        "skip_reason": reason,
+    }
+    if job.desk:
+        row["desk"] = job.desk
+    return row
+
+
 def build_rows(job: ShadowJob, conf: cfg.ShadowConfig) -> list[dict[str, Any]]:
     live = dict(job.live)
     if job.live_fn is not None:
@@ -101,7 +131,12 @@ def build_rows(job: ShadowJob, conf: cfg.ShadowConfig) -> list[dict[str, Any]]:
             _bump("unavailable")
             continue
         started = time.perf_counter()
-        result = score_text(loaded, job.text)
+        try:
+            result = score_text(loaded, job.text)
+        except encoder.EncoderUnavailable as exc:
+            _bump("unavailable")
+            rows.append(_skip_row(job, loaded, live, now, exc.reason))
+            continue
         row = {
             "ts": now,
             "mode": "shadow",
