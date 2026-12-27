@@ -99,11 +99,70 @@ def task_event(cn, desk: str, meta: dict[str, Any], *, outcome: str = "") -> str
                 cause = emeta.get("cause")
                 if cause:
                     waits[cause] = waits.get(cause, 0) + 1
+        from . import daily_buckets
+
+        start_ev = next((ev for ev in events if ev.get("reason") == "tw_start"), None)
+        if kind == "start" and start_ev is not None:
+            try:
+                daily_buckets.record_run_start(
+                    cn, start_ev["at"], card=meta.get("card"), pr=meta.get("pr"),
+                )
+                lease = meta.get("lease")
+                if isinstance(lease, str) and lease:
+                    daily_buckets.record_wake_start(cn, int(row["desk_id"]), start_ev["at"], lease)
+            except Exception:
+                pass
         if waits:
             measures["wait_by_cause"] = json.dumps(waits, sort_keys=True)
         if to_state in (tr.State.finished, tr.State.failed):
             measures["end_reason"] = reason.value
-            # Card 1502: time per command word, summed from this desk's tw rows (30 days).
+            end_ev = events[-1] if events else None
+            if start_ev is not None and end_ev is not None:
+                smeta = _doing._meta_obj(start_ev.get("meta"))
+                emeta = _doing._meta_obj(end_ev.get("meta"))
+                cmd = smeta.get("cmd")
+                if not (isinstance(cmd, str) and cmd):
+                    rec = emeta.get("rec")
+                    rcmd = rec.get("command") if isinstance(rec, dict) else None
+                    cmd = rcmd if isinstance(rcmd, str) and rcmd and rcmd != "other" else None
+                sms = smeta.get("ts_ms")
+                ems = emeta.get("ts_ms")
+                if (
+                    cmd
+                    and isinstance(sms, int) and not isinstance(sms, bool)
+                    and isinstance(ems, int) and not isinstance(ems, bool)
+                ):
+                    try:
+                        daily_buckets.record_command_run(
+                            cn, int(row["desk_id"]), start_ev["at"], cmd, max(0, ems - sms),
+                        )
+                    except Exception:
+                        pass
+                try:
+                    run_us = max(0, int(round((end_ev["at"] - start_ev["at"]).total_seconds() * 1_000_000)))
+                    bi = emeta.get("bytes_in")
+                    bo = emeta.get("bytes_out")
+                    daily_buckets.record_run_end(
+                        cn,
+                        start_ev["at"],
+                        card=smeta.get("card"),
+                        pr=smeta.get("pr"),
+                        bytes_in=bi if isinstance(bi, int) and not isinstance(bi, bool) and bi >= 0 else 0,
+                        bytes_out=bo if isinstance(bo, int) and not isinstance(bo, bool) and bo >= 0 else 0,
+                        run_us=run_us,
+                    )
+                except Exception:
+                    pass
+            if end_ev is not None:
+                try:
+                    daily_buckets.record_token_run(cn, int(row["desk_id"]), end_ev["at"], meta)
+                except Exception:
+                    pass
+                try:
+                    daily_buckets.record_time_run(cn, int(row["desk_id"]), end_ev["at"], events)
+                except Exception:
+                    pass
+            # Card 1502: time per command word, summed from daily buckets in score_evidence (30 days).
             by_cmd = _doing.command_rollup(cn, int(row["desk_id"]))
             if by_cmd:
                 measures["ms_by_command"] = _doing.command_score_value(by_cmd)
