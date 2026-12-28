@@ -1,6 +1,6 @@
 # The released desk client for copilot-setup-steps.yml, installed with
 # --require-hashes --no-deps after ci.txt (which carries its runtime deps).
 # Hashes are the PyPI wheel and sdist of that release.
-the-mill==0.8.24 \
-    --hash=sha256:09ae66f6b959894d067c514f8fbbaf8eea3034e501e30d5394d36d14c84df8f9 \
-    --hash=sha256:90f8e5c60132f6b3b6a656fe05fb99d72acabbfa1796737e05fab49d58c758f8
+the-mill==0.9.4 \
+    --hash=sha256:1225dcc7a27db3a4cd2fa0017a4b2f5deebb350b3c77fbf82c5695d82cf9913a \
+    --hash=sha256:86616cf7c49ad6d7bfae97622cf7c1d220210f6acdb959e3c0aa8abc5b05daed

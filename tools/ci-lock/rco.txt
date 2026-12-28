@@ -298,10 +298,10 @@ regex==2026.11.19 \
     --hash=sha256:f6f87e7e8278dc9b8d72471f913a7f37df12b61c0b357b9569d026d248106d16 \
     --hash=sha256:fa4a76d563c0ec6b97210ceb8a3e50e8aecc0b78164aafee9da94e50b9c6b4d5
     # via tiktoken
-repo-context-optimizer==0.4.5 \
-    --hash=sha256:cce7985410bdc1df5f6d4fab7a02a9c605b6705c56887b8f82f8dd1c78193d37 \
-    --hash=sha256:ff2eed3447f727b1251ff98665199127b293d30404528105efa2212c337f8f2f
-    # via -r tools/ci-lock/rco.in
+repo-context-optimizer==0.4.7 \
+    --hash=sha256:65478848c5435517ed297630a415f5e79c246e0e7742b655e7f84c518a6ce1e6 \
+    --hash=sha256:f974fa355201fe7941b01c3673af4f83809a55f97fb7fa7ac64887a404e7da55
+    # via -r rco.in
 requests==2.34.2 \
     --hash=sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0 \
     --hash=sha256:f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed
@@ -371,7 +371,7 @@ tiktoken==0.14.0 \
     --hash=sha256:f3d6cf93fbe2e7117eb7bedca684216fbe328a41f0843ce34245451d8eb2df1c \
     --hash=sha256:f5e7665f6624e052e5e7f6a36919ab69279decdc976d7b16b4fa15e1897d0513 \
     --hash=sha256:f702e0aeeb6506e57687e881c59e844ebe8f0a6a097ddafe20e3ab25f387be4e
-    # via -r tools/ci-lock/rco.in
+    # via -r rco.in
 urllib3==2.8.0 \
     --hash=sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3 \
     --hash=sha256:63bf2ead4c879426ebf22ef2a781eeb4aa3b4ae798a0435506f8687fd5bb9b63
