@@ -127,11 +127,14 @@ def test_workflows_hand_the_secret_to_every_check_pack_run() -> None:
     rel = (WF / "release.yml").read_text(encoding="utf-8")
     secret = "${{ secrets.MILL_PRIVATE_NAMES }}"
     assert "workflow_call:\n    secrets:\n      MILL_PRIVATE_NAMES:\n        required: true" in ci
-    for where, job in (("ci check_pack", _job(ci, "check_pack")), ("release verify", _job(rel, "verify"))):
-        step = job.split("python tools/check_pack.py dist", 1)[0].rsplit("\n      - ", 1)[1]
-        assert f"MILL_PRIVATE_NAMES: {secret}" in step, where
+    step = _job(ci, "check_pack").split("python tools/check_pack.py dist", 1)[0].rsplit("\n      - ", 1)[1]
+    assert f"MILL_PRIVATE_NAMES: {secret}" in step, "ci check_pack"
+    # the shared release build maps its PRIVATE_NAMES secret to MILL_PRIVATE_NAMES
+    # for dist_check_command, which runs check_pack
+    build = _job(rel, "build")
+    assert "python tools/check_pack.py dist" in build
+    assert f"PRIVATE_NAMES: {secret}" in build, "release build"
     assert "head.repo.fork" in _job(ci, "check_pack")
-    assert f"MILL_PRIVATE_NAMES: {secret}" in _job(rel, "ci")
     # The list is passed in env only: never echoed, never written to a file.
     for text in (ci, rel):
         for ln in text.splitlines():
