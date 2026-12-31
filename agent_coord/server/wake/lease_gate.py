@@ -269,6 +269,10 @@ def gate_clear(desk: str, cn=None) -> None:
         for key in [k for k in _wake()._RERINGS if k[0] == d]:
             _wake()._RERINGS.pop(key, None)
     try:
+        _wake().cancel_batch(d)
+    except Exception:
+        pass
+    try:
         _wake().clear_dedup(d)
     except Exception:
         pass
@@ -303,6 +307,10 @@ def lease_synced(desk: str, frames=()) -> None:
         t = _wake()._TRAIL.get(d)
         if t is not None:
             t["keys"] = set()
+    try:
+        _wake().cancel_batch(d)
+    except Exception:
+        pass
 
 
 def _schedule(delay: float, fn, *args) -> None:

@@ -83,6 +83,14 @@ def _run_parsed(p: MillArgumentParser, argv: list[str] | None) -> int:
         return 0
     if not args.cmd:
         p.error("the following arguments are required: cmd")
+    from agent_coord.cli.format_md import explicit_json_requested, resolve_output_format
+
+    try:
+        _out_fmt = resolve_output_format(args)
+    except ValueError as e:
+        p.error(str(e))
+    if explicit_json_requested(args) and hasattr(args, "as_json"):
+        args.as_json = True
     from agent_coord.client.grouping import refusal as _group_refusal
 
     _never = _group_refusal(str(args.cmd), str(getattr(args, "group_by", "") or ""))
@@ -104,6 +112,9 @@ def _run_parsed(p: MillArgumentParser, argv: list[str] | None) -> int:
 
         emit_failure(e, args=args)
         return 1
+    from agent_coord.cli.print_json import set_print_format
+
+    set_print_format(_out_fmt, str(args.cmd or ""))
     try:
         from agent_coord.client.tokens import apply_session_token_env
 
@@ -139,4 +150,6 @@ def _run_parsed(p: MillArgumentParser, argv: list[str] | None) -> int:
 
         emit_failure(e, args=locals().get("args"))
         return 1
+    finally:
+        set_print_format("json", "")
     return 1

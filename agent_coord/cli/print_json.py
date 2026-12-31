@@ -64,10 +64,27 @@ def _format_error(exc: BaseException) -> str:
         return str(exc)
     return _cli().json.dumps({"ok": False, "error": str(exc), "sync": sync}, default=str)
 
+_ACTIVE_FORMAT = "json"
+_ACTIVE_CMD = ""
+
+
+def set_print_format(fmt: str, cmd: str = "") -> None:
+    """Bind output format for _print during one CLI command invocation."""
+    global _ACTIVE_FORMAT, _ACTIVE_CMD
+    _ACTIVE_FORMAT = "md" if fmt == "md" else "json"
+    _ACTIVE_CMD = str(cmd or "")
+
+
 def _print(obj) -> int:
     from agent_coord.install import redact_user_paths
 
-    raw = _cli().json.dumps(redact_user_paths(obj), default=str, indent=2)
+    clean = redact_user_paths(obj)
+    if _ACTIVE_FORMAT == "md":
+        from agent_coord.cli.format_md import render_markdown
+
+        raw = render_markdown(_ACTIVE_CMD, clean)
+    else:
+        raw = _cli().json.dumps(clean, default=str, indent=2)
     print(raw, flush=True)
     return len(raw.encode("utf-8"))
 

@@ -5,6 +5,8 @@ Card 1021: desks no longer write scores; the note limit lives on records.point_a
 """
 from __future__ import annotations
 
+import argparse
+
 import pytest
 
 from agent_coord.helpers.errors import CoordError
@@ -45,7 +47,7 @@ def test_note_at_the_limit_is_recorded(monkeypatch):
 def test_help_names_the_limit():
     from agent_coord.__main__ import _build_parser
 
-    sub = next(a for a in _build_parser()._actions if a.dest == "cmd" or getattr(a, "choices", None))
+    sub = next(a for a in _build_parser()._actions if isinstance(a, argparse._SubParsersAction))
     score = sub.choices["score"]
     note = next(a for a in score._actions if "--note" in a.option_strings)
     assert "200" in note.help

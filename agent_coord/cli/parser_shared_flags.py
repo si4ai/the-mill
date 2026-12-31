@@ -112,6 +112,40 @@ def _yes_everywhere(parser: argparse.ArgumentParser, top: bool = True) -> None:
                 _cli()._yes_everywhere(child, top=False)
 
 
+def _format_everywhere(parser: argparse.ArgumentParser) -> None:
+    """Every leaf command accepts --format md|json, --md, and --json (card 1664)."""
+    for act in parser._actions:
+        if isinstance(act, _cli().argparse._SubParsersAction):
+            for child in act.choices.values():
+                has_sub = any(isinstance(a, _cli().argparse._SubParsersAction) for a in child._actions)
+                if not has_sub:
+                    if "--format" not in child._option_string_actions:
+                        child.add_argument(
+                            "--format",
+                            dest="output_format",
+                            choices=("md", "json"),
+                            default=_cli().argparse.SUPPRESS,
+                            help="output format: md (compact markdown) or json (default: json)",
+                        )
+                    if "--md" not in child._option_string_actions:
+                        child.add_argument(
+                            "--md",
+                            dest="flag_md",
+                            action="store_true",
+                            default=_cli().argparse.SUPPRESS,
+                            help="shorthand for --format md",
+                        )
+                    if "--json" not in child._option_string_actions:
+                        child.add_argument(
+                            "--json",
+                            dest="flag_json",
+                            action="store_true",
+                            default=_cli().argparse.SUPPRESS,
+                            help="shorthand for --format json",
+                        )
+                _cli()._format_everywhere(child)
+
+
 def _no_abbrev(parser: argparse.ArgumentParser) -> None:
     """Whole flags only (#254): a removed flag must not resolve as a prefix of a kept one.
 

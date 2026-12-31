@@ -39,6 +39,8 @@ def _reset_wake_debounce(monkeypatch):
     import sys
 
     monkeypatch.setenv("AGENT_COORD_WAKE_DEBOUNCE_S", "0")
+    monkeypatch.setenv("MILL_WAKE_COALESCE_SEC", "0")
+    monkeypatch.delenv("AGENT_COORD_WAKE_COALESCE_S", raising=False)
     yield
     mod = sys.modules.get("agent_coord.server.wake")
     if mod is not None and hasattr(mod, "_GATE_LOCK"):

@@ -17,7 +17,7 @@ mill connect hint-cold --vendor grok-build >/dev/null 2>&1 &
 trap "kill $!" EXIT
 mill route add mail:MAIL -- python PATH_OF_ON_MAIL_PY
 printf '%s\n' 'hint-cold mail' > body.txt
-mill send desk hint-cold --body-file body.txt > send.json
+mill send desk hint-cold --body-file body.txt --json > send.json
 id=$(python -c 'import json; print(json.load(open("send.json"))["result"]["id"])')
 ev=~/.mill/handlers/DESK_hint-cold/hint-evidence.jsonl
 i=0

@@ -69,6 +69,27 @@ def _build_parser() -> MillArgumentParser:
         action="store_true",
         help="desk commands: print lean result (old unwrap) instead of full ok/mill/id/result/sync envelope",
     )
+    p.add_argument(
+        "--format",
+        dest="output_format",
+        choices=("md", "json"),
+        default=None,
+        help="output format: md (compact markdown) or json (default: json; scripts should pass --json)",
+    )
+    p.add_argument(
+        "--md",
+        dest="flag_md",
+        action="store_true",
+        default=False,
+        help="shorthand for --format md",
+    )
+    p.add_argument(
+        "--json",
+        dest="flag_json",
+        action="store_true",
+        default=False,
+        help="shorthand for --format json",
+    )
     sub = p.add_subparsers(dest="cmd", required=False, metavar="COMMAND")
 
 
@@ -89,5 +110,6 @@ def _build_parser() -> MillArgumentParser:
     _cli()._attach_office_help(p)
     _cli()._no_abbrev(p)
     _cli()._yes_everywhere(p)
+    _cli()._format_everywhere(p)
     _cli()._sender_desk_everywhere(p)
     return p

@@ -176,10 +176,18 @@ class Held(list):
     ids: tuple = ()
 
 
+def _desk_id(cn, desk: str):
+    """Resolve a desk name once. MILL_NAME_GET inside WHERE is evaluated per row
+    and MySQL will not use the desk_id indexes for that comparison (card 1675)."""
+    from .db import scalar
+
+    return scalar(cn, "SELECT MILL_NAME_GET('desk', %s)", (str(desk or "").strip(),))
+
+
 # #831: the same rows mill_push_take hands out, read without deleting them.
 _PEEK_SQL = (
     "SELECT p.id, p.cause AS kind, p.payload, p.state AS outcome, p.created FROM wake p"
-    " WHERE p.desk_id = MILL_NAME_GET('desk', %s)"
+    " WHERE p.desk_id = %s"
     " AND p.state <> 'taken'"
     " AND (p.cause = 'expired' OR p.created >= CURRENT_TIMESTAMP(6) - INTERVAL 7 DAY)"
     " ORDER BY p.id"
@@ -191,7 +199,11 @@ def peek(cn, desk: str) -> Held:
     (the socket was superseded or closed) leaves them for the next sync."""
     from .db import rows_done
 
-    rows = rows_done(cn, _PEEK_SQL, (str(desk or "").strip(),))
+    desk_id = _desk_id(cn, desk)
+    if desk_id is None:
+        rows = []
+    else:
+        rows = rows_done(cn, _PEEK_SQL, (int(desk_id),))
     out = Held(_items(rows))
     out.ids = tuple(int(r["id"]) for r in rows if r.get("id") is not None)
     return out
@@ -290,7 +302,7 @@ def fold_hints(items: list[dict]) -> list[dict]:
 # #832: the newest hint or letter this desk has not had live (receipts never ring).
 _WAITING_SQL = (
     "SELECT p.id, p.cause AS kind, p.payload FROM wake p"
-    " WHERE p.desk_id = MILL_NAME_GET('desk', %s)"
+    " WHERE p.desk_id = %s"
     " AND p.state IN ('missed', 'error', 'retry_armed') AND p.cause IN ('hint', 'mail') AND p.state <> 'taken'"
     " ORDER BY p.id DESC LIMIT 1"
 )
@@ -320,7 +332,11 @@ def waiting(cn, desk: str) -> dict | None:
     """#832: the newest hint or letter row not handed over live, or None."""
     from .db import rows_done
 
-    rows = rows_done(cn, _WAITING_SQL, (str(desk or "").strip(),))
+    desk_id = _desk_id(cn, desk)
+    if desk_id is None:
+        rows = []
+    else:
+        rows = rows_done(cn, _WAITING_SQL, (int(desk_id),))
     if not rows:
         return None
     row = rows[0]
