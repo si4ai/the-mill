@@ -18,7 +18,7 @@ import yaml
 
 from tests.shared_github import SHARED_PIN, VALIDATOR_PIN
 
-RELEASE_PIN = "00f4315618851028ddf4c5562ea800741abc630e"
+RELEASE_PIN = "346761020eac05711b38354000ab715bdab256a5"
 
 ROOT = Path(__file__).resolve().parents[2]
 WF = ROOT / ".github" / "workflows"
@@ -760,6 +760,9 @@ def test_shared_org_workflows_use_one_pin() -> None:
         for name, pin in re.findall(r"uses: si4ai/\.github/\.github/workflows/([\w.-]+)@([0-9a-f]{40})", code):
             if name == "release_build.yml":
                 release_pins.append(pin)
+                continue
+            if p.name == "release.yml" and name == "release_pass_gate.yml":
+                assert pin == RELEASE_PIN, pin
                 continue
             (validator_pins if name == "validator.yml" else pins).append(pin)
         pins += re.findall(r"repository: si4ai/\.github\n\s+ref: ([0-9a-f]{40})", code)
