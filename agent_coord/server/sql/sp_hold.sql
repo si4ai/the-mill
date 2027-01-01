@@ -31,7 +31,7 @@ BEGIN
 END //
 
 -- Card 1267: the take and its key hash (meta.kh) commit together. A held row
--- is refused for every caller, including its holder's desk. The row never expires.
+-- is refused for every caller, including its holder's desk. No per-row TTL (stale_sweep frees offline holds idle >= 7 days).
 CREATE PROCEDURE mill_hold_upsert(
   IN p_project  VARCHAR(64),
   IN p_desk     VARCHAR(64),

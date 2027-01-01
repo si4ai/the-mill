@@ -33,6 +33,7 @@ CONFORMANCE_TESTS = (
     "tests/server/test_sync_ack_831.py",
     "tests/client/test_retire_desk_admin_880.py",
     "tests/install/test_spin_edge_product_916.py",
+    "tests/server/test_stale_sweep.py",
 )
 
 
@@ -71,6 +72,9 @@ def test_path_filter_covers_models_wake_hold_code_tests_and_gate_files():
         "agent_coord/server/wake/lease_gate.py",
         "agent_coord/server/wake_lease.py",
         "agent_coord/server/records/hold.py",
+        "agent_coord/server/records/stale_sweep.py",
+        "agent_coord/server/score_tick.py",
+        "tests/server/test_stale_sweep.py",
         "agent_coord/server/sql/sp_hold.sql",
         "agent_coord/server/sql/sp_push.sql",
         "agent_coord/server/push/fanout.py",
@@ -263,3 +267,13 @@ def _caller_gate(selected: str = "true", suite: str = "success", core_ok: str = 
 )
 def test_caller_gate_follows_mill_and_protocol_selection(kwargs, expected):
     assert _caller_gate(**kwargs) == expected
+
+
+def test_path_filter_selects_sweep_only_changes():
+    """Card #1735: a sweep-only change selects protocol_conformance."""
+    for path in (
+        "agent_coord/server/records/stale_sweep.py",
+        "agent_coord/server/score_tick.py",
+        "tests/server/test_stale_sweep.py",
+    ):
+        assert _selected([path]), f"sweep-only change to {path} must trigger protocol_conformance"
