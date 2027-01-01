@@ -785,7 +785,28 @@ def tick(*, dest: Path | None = None, window_s: int = WINDOW_S) -> dict[str, Any
     pub = publish(counts)
     counts["publish"] = pub
     counts["tw_sweep"] = sweep_offline_tw()
+    counts["stale_sweep"] = sweep_stale_claims_and_holds_tick()
     return counts
+
+
+def sweep_stale_claims_and_holds_tick(*, idle_days: int = 7, dry_run: bool = False) -> dict[str, Any]:
+    """scheduled stale sweep for idle claimed cards and idle offline holds. Never raises."""
+    from agent_coord.server.records import connect
+    from agent_coord.server.records.stale_sweep import sweep_stale_claims_and_holds
+
+    try:
+        cn = connect()
+    except Exception as e:
+        return {"ok": False, "error": type(e).__name__}
+    try:
+        return sweep_stale_claims_and_holds(cn, idle_days=idle_days, dry_run=dry_run)
+    except Exception as e:
+        return {"ok": False, "error": type(e).__name__}
+    finally:
+        try:
+            cn.close()
+        except Exception:
+            pass
 
 
 def sweep_offline_tw() -> dict[str, Any]:
