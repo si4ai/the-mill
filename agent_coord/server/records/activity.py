@@ -73,16 +73,25 @@ def buckets(
         "SELECT CAST(" + start + " AS DATETIME(6)) AS updated, a.type, a.act, a.desk_id,"
         " COUNT(*) AS items, ANY_VALUE(dn.name) AS desk, ANY_VALUE(an.name) AS roster"
         " FROM activity a"
+        " JOIN (SELECT MILL_NOW() AS n) clk"
         " LEFT JOIN name dn ON dn.id = a.desk_id"
         " LEFT JOIN name an ON an.id = a.roster_id"
-        " WHERE a.roster_id = MILL_NAME_GET('roster', %s)"
-        " AND a.updated >= IFNULL(%s, DATE_SUB(MILL_NOW(), INTERVAL %s SECOND))"
+        " WHERE a.roster_id = %s"
+        " AND a.updated >= IFNULL(%s, DATE_SUB(clk.n, INTERVAL %s SECOND))"
         " AND (%s = '' OR a.type = %s)"
         " AND (%s = '' OR a.act = %s)"
         " GROUP BY 1, a.type, a.act, a.desk_id"
         " ORDER BY 1, a.type, a.act, a.desk_id"
     )
-    args = (roster, since, BUCKET_SINCE_S[grain], type_s, type_s, act, act)
+    # Resolve the roster once: MILL_NAME_GET inside WHERE runs per row and keeps
+    # MySQL off the roster_id index. A name the book does not hold is NULL, and
+    # roster_id = NULL matches no row, so the read is skipped.
+    from .db import scalar
+
+    roster_id = scalar(cn, "SELECT MILL_NAME_GET('roster', %s)", (roster,))
+    if roster_id is None:
+        return []
+    args = (int(roster_id), since, BUCKET_SINCE_S[grain], type_s, type_s, act, act)
     cur = cn.cursor(dictionary=True)
     try:
         cur.execute(sql, args)

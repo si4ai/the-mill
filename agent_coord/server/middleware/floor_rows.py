@@ -134,8 +134,9 @@ def _scope_strip(cn, kind: str, label: str) -> dict:
             "SELECT r.name, d.name FROM hold h"
             " JOIN name r ON r.id = h.resource_id"
             " JOIN name d ON d.id = h.desk_id"
+            " JOIN (SELECT MILL_NOW() AS n) clk"
             " WHERE h.desk_id IS NOT NULL"
-            " AND h.updated < mill_now() - INTERVAL 1 DAY"
+            " AND h.updated < clk.n - INTERVAL 1 DAY"
             " ORDER BY h.updated LIMIT 12",
         )
         holds_rows = [
@@ -143,8 +144,8 @@ def _scope_strip(cn, kind: str, label: str) -> dict:
             for r in cur.fetchall()
         ]
         cur.execute(
-            "SELECT COUNT(*) FROM hold WHERE desk_id IS NOT NULL"
-            " AND updated < mill_now() - INTERVAL 1 DAY",
+            "SELECT COUNT(*) FROM hold JOIN (SELECT MILL_NOW() AS n) clk WHERE desk_id IS NOT NULL"
+            " AND updated < clk.n - INTERVAL 1 DAY",
         )
         holds = int((cur.fetchone() or [0])[0] or 0)
         cur.execute(
@@ -282,7 +283,7 @@ def _page_rows(cn, tab: str, *, scope: str = "", desk: str = "", project: str = 
                 " (j.time_connect IS NOT NULL AND (j.time_disconnect IS NULL"
                 "  OR j.time_connect >= j.time_disconnect))"
                 " OR (j.time_disconnect IS NOT NULL"
-                "  AND j.time_disconnect >= mill_now() - INTERVAL 1 DAY"
+                "  AND j.time_disconnect >= clk.n - INTERVAL 1 DAY"
                 "  AND (j.time_connect IS NULL OR j.time_disconnect > j.time_connect))"
                 ")"
             )
@@ -299,7 +300,8 @@ def _page_rows(cn, tab: str, *, scope: str = "", desk: str = "", project: str = 
             elif scope != "mine":
                 return {"tab": tab, "rows": []}
             cur.execute(
-                "SELECT n.id FROM name n JOIN seat j ON j.desk_id=n.id WHERE " + where,
+                "SELECT n.id FROM name n JOIN seat j ON j.desk_id=n.id"
+                " JOIN (SELECT MILL_NOW() AS n) clk WHERE " + where,
                 tuple(params),
             )
             ids = [int(r[0]) for r in cur.fetchall() if r and r[0]]
@@ -432,8 +434,9 @@ def _page_rows(cn, tab: str, *, scope: str = "", desk: str = "", project: str = 
                 " FROM hold h"
                 " JOIN name r ON r.id=h.resource_id"
                 " JOIN name d ON d.id=h.desk_id"
+                " JOIN (SELECT MILL_NOW() AS n) clk"
                 " WHERE h.desk_id IS NOT NULL"
-                " AND h.updated < mill_now() - INTERVAL 1 DAY"
+                " AND h.updated < clk.n - INTERVAL 1 DAY"
                 " ORDER BY h.updated LIMIT 40",
             )
             rows = [
