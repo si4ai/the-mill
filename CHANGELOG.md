@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.7rc1 - 2027-01-01
+## 0.9.7 - 2027-01-01
 
 ### added
 
@@ -11,6 +11,8 @@
 - bump shared si4ai CI stack to 72e9d42 and keep the mill's own test jobs
 - explain the import order suppression in gate plan tests
 - adopt shared si4ai CI stack at 5e6ca1e
+- bump shared si4ai ci stack to 643eeed1
+- update changelog tests for the shared dated release format
 - doing: move 30-day rollups onto score_evidence daily buckets
 
 ### fixed
