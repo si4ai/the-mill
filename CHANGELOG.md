@@ -1,12 +1,30 @@
 # Changelog
 
-## TBD (upcoming)
-Upcoming changes are our current plan, not a promise; they can change or move at release time.
+## 0.9.7rc1 - 2027-01-01
 
-- card 1053 / transition-retention: archive + rollup for transition (and optional wake); deferred past 0.8.10; DDL needs office human review before code
-- after card 935 lands: repo admin applies the merge-commit ruleset draft for `release/*`
-- card 950 desk-start launcher: moved to 0.8.5 (live: no visible grok screen)
-- card 943: per-desk GitHub apps (needs human app create/install)
+### added
+
+- shadow-wire mill_topics and mill_wake
+
+### changed
+
+- bump shared si4ai CI stack to 72e9d42 and keep the mill's own test jobs
+- explain the import order suppression in gate plan tests
+- adopt shared si4ai CI stack at 5e6ca1e
+- doing: move 30-day rollups onto score_evidence daily buckets
+
+### fixed
+
+- explain the optional encoder type ignore
+- doing: treat a missing daily-bucket score row as empty
+- sql: keep NOT DETERMINISTIC functions out of WHERE, ON, and HAVING
+
+### security & provenance
+
+- **rco security scan:** version `0.4.8`; outcome `not recorded` (findings: not recorded)
+- **scan classifiers:** none
+- **hc / hc-runtime:** version `hc 0.2.4`; verification `not recorded`
+- **shipped classifier bundles:** `mill_topics` (id=`v0001`, manifest_sha256=`db804b9b3ef0c302d7d92d8e7865d0b4d69addfc2d5e7be67a6c25e58b97ce48`, mode=`not recorded`); `mill_wake` (id=`v0001`, manifest_sha256=`a24ddf0c471ea296ba26e213159c7a25177b0bf5eb1320381649950c2b07333c`, mode=`not recorded`)
 
 ## New changes
 
