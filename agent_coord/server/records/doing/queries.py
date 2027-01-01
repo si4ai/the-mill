@@ -102,22 +102,22 @@ def live_doings(cn, desks: list[str]) -> dict[str, dict[str, Any]]:
                    IFNULL(CONVERT_TZ(g.created, @@session.time_zone, '+00:00'),
                           g.created + INTERVAL TIMESTAMPDIFF(SECOND, NOW(6), UTC_TIMESTAMP(6)) SECOND) AS created_utc,
                    COUNT(*) OVER () AS n,
-                   (SELECT s.join_key FROM transition s
+                   (SELECT s.join_key FROM transition s FORCE INDEX (idx_type_id_at)
                      WHERE s.activity_type='doing' AND s.activity_id=g.id
                      ORDER BY s.id LIMIT 1) AS join_key,
                    (SELECT JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.parent_watch_id'))
-                      FROM transition s
+                      FROM transition s FORCE INDEX (idx_type_id_at)
                      WHERE s.activity_type='doing' AND s.activity_id=g.id AND s.reason='tw_start'
                        AND JSON_TYPE(JSON_EXTRACT(s.meta, '$.parent_watch_id'))='STRING'
                      ORDER BY s.id LIMIT 1) AS parent_watch_id,
                    (SELECT JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.card'))
-                      FROM transition s
+                      FROM transition s FORCE INDEX (idx_type_id_at)
                      WHERE s.activity_type='doing' AND s.activity_id=g.id AND s.reason='tw_start'
                        AND JSON_TYPE(JSON_EXTRACT(s.meta, '$.card'))='INTEGER'
                      ORDER BY s.id LIMIT 1) AS card
               FROM doing g
               LEFT JOIN transition t ON t.id=(
-                SELECT latest.id FROM transition latest
+                SELECT latest.id FROM transition latest FORCE INDEX (idx_type_id_at)
                  WHERE latest.activity_type='doing' AND latest.activity_id=g.id
                    AND latest.reason <> 'tw_call'
                  ORDER BY latest.id DESC LIMIT 1)
