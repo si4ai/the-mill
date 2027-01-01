@@ -142,16 +142,13 @@ def test_sweep_live_clears_claims_and_offline_holds_and_skips_reconnected() -> N
         {"id": 52, "name": "lock-b", "holder_id": 22, "holder": "validator", "idle_days": 15.0, "connected": False},
     ]
 
-    class _DummyTx:
-        def __enter__(self):
-            return self
-        def __exit__(self, *a):
-            return False
+    def _callback_tx(cn, run):
+        return run()
 
     with (
         patch.object(stale_sweep, "find_stale_claims", return_value=fake_claims),
         patch.object(stale_sweep, "find_stale_holds", return_value=fake_holds),
-        patch("agent_coord.server.records.db.request_tx", return_value=_DummyTx()),
+        patch("agent_coord.server.records.db.request_tx", side_effect=_callback_tx),
         patch("agent_coord.server.records.db.call") as mock_call,
         patch("agent_coord.server.records.hold.seat_connected", side_effect=lambda _cn, d: d == "validator"),
         patch("agent_coord.server.records.hold.delete_other", return_value=[{"ok": 1, "op": "released"}]) as mock_drop,

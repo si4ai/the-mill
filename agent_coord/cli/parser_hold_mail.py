@@ -181,7 +181,7 @@ def add_hold_mail_parsers(sub) -> None:
         action="store_true",
         default=False,
         dest="handoff",
-        help="validate the outgoing body against the structured handoff contract (outcome + claims with path:line evidence) before sending",
+        help="validate the outgoing body against the structured handoff contract (outcome + claims with path:line, mill ID, or mill command evidence) before sending",
     )
     _cli()._label_flags(m, read=False)
 
@@ -242,7 +242,7 @@ def add_hold_mail_parsers(sub) -> None:
         action="store_true",
         default=False,
         dest="handoff",
-        help="validate the outgoing body against the structured handoff contract (outcome + claims with path:line evidence) before sending",
+        help="validate the outgoing body against the structured handoff contract (outcome + claims with path:line, mill ID, or mill command evidence) before sending",
     )
     _cli()._label_flags(rp, read=False)
 
@@ -349,13 +349,14 @@ def add_hold_mail_parsers(sub) -> None:
             "(builder -> validator -> release -> gardener). See docs/protocol/handoff.md."
         ),
     )
-    ho.add_argument(
+    ho_modes = ho.add_mutually_exclusive_group()
+    ho_modes.add_argument(
         "--template",
         action="store_true",
         default=False,
         help="print a blank structured handoff template",
     )
-    ho.add_argument(
+    ho_modes.add_argument(
         "--check",
         default="",
         metavar="PATH",
@@ -369,7 +370,7 @@ def add_hold_mail_parsers(sub) -> None:
         action="append",
         default=None,
         dest="claims",
-        help="verifiable claim with path:line evidence (repeatable)",
+        help="verifiable claim with path:line, mill ID (todo:42, mail:42, hold:42), or mill command evidence (repeatable)",
     )
     ho.add_argument(
         "--constraint",

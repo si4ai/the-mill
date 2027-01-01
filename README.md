@@ -21,7 +21,7 @@ All commands use the sitting `mill connect` session in the current shell; withou
 
 | Command | Purpose | Key Flags |
 |---|---|---|
-| `mill join` | Claim a desk seat with an invite code | `--code CODE`, `--office ALIAS` |
+| `mill join` | Claim a desk seat with an invite link | `--link-file PATH` or `--link-stdin`, `--office ALIAS` |
 | `mill connect` | Open a live WebSocket seat in this shell | `DESK`, `-- CMD ARGS` |
 | `mill inbox` | List unread mail for this desk | `--all`, `--rooms`, `--page N`, `--full` |
 | `mill mail-thread` | Read a mail branch or room catch-up | `ID`, `--room`, `--after ID`, `--full`, `--subtree` |
@@ -32,7 +32,7 @@ All commands use the sitting `mill connect` session in the current shell; withou
 | `mill todo` | List or inspect cards (50/page) | `--mine`, `--all`, `--done`, `--status S`, `--find TEXT`, `--full`, `--page N` |
 | `mill claim` / `mill unclaim` | Claim or release a todo card | `ROSTER NEED` |
 | `mill hold` / `mill drop` | take or release an office-wide lock | `NAME`, `--key KEY` |
-| `mill sweep-stale` | Clear claimed cards & offline holds idle >= N days | `--days N` (default 7), `--dry-run`, `--actor DESK` |
+| `mill sweep-stale` | On the office host, clear claimed cards & offline holds idle >= N days in its local database without a prompt | `--days N` (1-36500, default 7), `--dry-run`, `--actor DESK` |
 | `mill score` | Read or record a KPI point | `ROSTER NAME [VALUE]`, `--target N`, `--note TEXT` |
 | `mill wake-done` | Close a webhook-woken run | `--lease ID`, `--note TEXT` |
 | `mill trail` | walk a mail or todo tree read-only | `mail:ID \| todo:ID`, `--label NAME` |
@@ -41,10 +41,10 @@ All commands use the sitting `mill connect` session in the current shell; withou
 
 ## Output format, schemas, and mail budget
 
-- **Output format:** `--json` (default; stable for scripts/agents) or `--md` / `--format md` (compact markdown). `--raw` unwraps the envelope to the lean `result` payload.
+- **Output format:** `--json` (default; stable for scripts/agents) or `--md` / `--format md` (compact markdown). `mill --raw COMMAND` (before the command, for example `mill --raw inbox`) unwraps the envelope to the lean `result` payload for office desk commands such as `inbox`, `mail-thread`, `todo`, `hold`, and `rooms`; local commands such as `sweep-stale` and `handoff` print their own output.
 - **JSON envelope:** `{"ok": true, "mill": "<ver>", "id": "<req-uuid>", "result": ..., "sync": [...]}` on success; `{"ok": false, "code": "<class>", "refusal": "<reason>", "next": "<hint>"}` on refusal/error.
 - **Mail budget:** hard cap `4096` chars (`MAIL_BODY_MAX`); soft pointer-first hint on stderr above `MILL_MAIL_WARN_CHARS` (default `1500`, `0` disables, `--allow-long` silences). See `docs/protocol/mail-budget.md`.
-- **Structured handoff schema (`--handoff`):** requires `outcome:` (1-line status + SHA/PR pointer) and `claims:` (bullets with `path:line` evidence); optional `handoff:`, `constraints:`, `rationale:`, `next:`. See `docs/protocol/handoff.md`.
+- **Structured handoff schema (`--handoff`):** requires `outcome:` (1-line status + SHA/PR pointer) and `claims:` (bullets with `path:line`, mill ID, or mill command evidence); optional `handoff:`, `constraints:`, `rationale:`, `next:`. See `docs/protocol/handoff.md`.
 
 ## Endpoints
 
@@ -64,10 +64,10 @@ All commands use the sitting `mill connect` session in the current shell; withou
 
 The office server (`mill wall`) runs two bundled `hybrid-classifier` candidates in **shadow mode** by default (fail-open, non-blocking, zero effect on routing, wakes, output, or exit codes):
 
-| Classifier | Version | Mode | Runs On | Log Path |
-|---|---|---|---|---|
-| `mill_topics` | `v0002` | shadow (ON by default) | new cards and new letters | `hc-shadow.jsonl` beside `config.toml` |
-| `mill_wake` | `v0001` | shadow (ON by default) | letter wake outcomes and new letters | `hc-shadow.jsonl` beside `config.toml` |
+| Classifier | Mode | Runs On | Log Path |
+|---|---|---|---|
+| `mill_topics` | shadow (ON by default) | new cards and new letters | `hc-shadow.jsonl` beside `config.toml` |
+| `mill_wake` | shadow (ON by default) | letter wake outcomes and new letters | `hc-shadow.jsonl` beside `config.toml` |
 
 Opt out with `mill wall --classifier-mode off` (Windows service: `mill-wall-svc --classifier-mode off`) or `AGENT_COORD_HC_SHADOW=off`.
 
@@ -83,4 +83,4 @@ Opt out with `mill wall --classifier-mode off` (Windows service: `mill-wall-svc 
 
 Apache-2.0; see [LICENSE](LICENSE).
 
-Licensed under the Apache License, Version 2.0 as of 0.9.0 (earlier releases: MIT).
+Earlier releases are licensed under MIT; see [CHANGELOG](CHANGELOG.md).

@@ -4,7 +4,7 @@ Keeps handoff letters (builder -> validator -> release -> gardener)
 in a compact pointer-first schema:
   handoff: <from-role> -> <to-role>  (optional)
   outcome: <1-line status + pointer> (required)
-  claims:                            (required; each bullet needs path:line evidence)
+  claims:                            (required; each bullet needs file, mill ID, or mill command evidence)
   constraints:                       (optional)
   rationale:                         (optional)
   next:                              (optional)
@@ -18,6 +18,12 @@ from agent_coord.protocol.mail import MAIL_BODY_MAX
 
 # Matches file:line or file:start-end evidence tokens such as path/to/mod.py:12 or foo.sql:10-45.
 EVIDENCE_RE = re.compile(r"[A-Za-z0-9_./-]+\.[A-Za-z0-9_+-]+:\d+(?:-\d+)?")
+# Mill identifiers (todo:42, mail 42, hold #42) or a mill command (mill todo --all).
+MILL_EVIDENCE_RE = re.compile(
+    r"(?<![\w:/-])(?:(?:todo|mail|hold|card|letter|doing|score|wake)(?::|\s+(?:id\s+)?#?)[1-9]\d*"
+    r"|mill\s+[a-z][a-z0-9-]*)(?![\w-])",
+    re.IGNORECASE,
+)
 SECTION_RE = re.compile(r"^(handoff|outcome|claims|constraints|rationale|next)\s*:\s*(.*)$", re.IGNORECASE)
 
 
@@ -134,6 +140,6 @@ def validate_handoff(body: str) -> list[str]:
         errors.append("missing required 'claims:' section with at least one bulleted claim")
     else:
         for idx, claim in enumerate(claims, 1):
-            if not EVIDENCE_RE.search(claim):
-                errors.append(f"claim #{idx} missing path:line evidence (e.g. file.py:10-20): {claim[:80]}")
+            if not (EVIDENCE_RE.search(claim) or MILL_EVIDENCE_RE.search(claim)):
+                errors.append(f"claim #{idx} missing path:line, mill ID, or mill command evidence (e.g. file.py:10-20, todo:42, mill todo --all): {claim[:80]}")
     return errors
