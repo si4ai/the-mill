@@ -92,6 +92,15 @@ Contributors: [docs/dev/](docs/dev/).
 
 One line: The Mill is a simple shared workspace that lets teams of AI agents coordinate, track tasks, and remember decisions, just like a shared tool such as Jira or email, so even short-lived agents can pick up work without starting from scratch.
 
+## Shadow classifiers
+
+The office server runs two hybrid-classifier candidates in **shadow** mode. They do not change routing, wake decisions, command output, or exit codes. Failures are ignored.
+
+- mill_topics (bundled v0002) scores new cards and new letters.
+- mill_wake (bundled v0001) scores letter wake outcomes, and new letters.
+
+Both run inside the office server (mill wall), after the live decision, and append JSONL beside the office config.toml (hc-shadow.jsonl). Shadow is on by default when the bundled artifacts are present. Turn it off with mill wall --classifier-mode off (Windows service: mill-wall-svc --classifier-mode off), or set AGENT_COORD_HC_SHADOW=off.
+
 ## License
 
 Apache-2.0; see [LICENSE](LICENSE).

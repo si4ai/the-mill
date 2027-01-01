@@ -1,0 +1,15 @@
+{
+  "precision": {
+    "class_bands": {},
+    "default_band": {
+      "high": 0.15,
+      "low": 0.05,
+      "source": "calibrated:val:precision"
+    },
+    "gray_fallback": "reject",
+    "name": "precision",
+    "preferred_error": "false_negative",
+    "preset": "precision",
+    "rationale": "Wake filters and shown tags prefer dropping uncertain hits over false wakes or noisy tags."
+  }
+}

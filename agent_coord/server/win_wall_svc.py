@@ -308,7 +308,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--port", type=int, default=None)
     p.add_argument("--api-only", action="store_true", default=False)
     p.add_argument("--no-api-only", action="store_true")
+    p.add_argument(
+        "--classifier-mode",
+        choices=("shadow", "off"),
+        default="shadow",
+        help="shadow (default) logs mill_topics and mill_wake beside the live decision; off disables shadow logging",
+    )
     args = p.parse_args(argv)
+    from agent_coord.server.hc_shadow.config import apply_classifier_mode
+
+    apply_classifier_mode(args.classifier_mode)
     from agent_coord.config import settings
 
     s = settings()

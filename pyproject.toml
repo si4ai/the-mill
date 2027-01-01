@@ -50,6 +50,7 @@ agent_coord = [
   "web/wall_ui/**/*.svg",
   "server/sql/*",
   "server/concepts/lists/*",
+  "server/hc_shadow/models/*/*/*.json",
   "install/scripts/*",
 ]
 

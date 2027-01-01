@@ -1,0 +1,43 @@
+{
+  "allow_judge": false,
+  "calibration": "isotonic",
+  "calibration_fit_split": "val",
+  "classifier": "mill_wake",
+  "encoder_dims": 512,
+  "encoder_type": "hash_projection",
+  "files": {
+    "calibrator.json": "2c577336a9a361a56c099740778fc5068ab8726513eb20564e1d78efca4295a0",
+    "head.json": "d9f97a0d874eaa5658f6dda40612205656bdf2640b686a0c6dd367216fd8808d",
+    "profiles.json": "3e4e9aadac9c26034a78f8c52bf21f27ca948e260042507bed8bb383bf0ede09"
+  },
+  "head_type": "linear_logistic",
+  "hyperparams": {
+    "epochs": 160,
+    "l2": 0.01,
+    "learning_rate": 0.1,
+    "scale": 2.0
+  },
+  "labels": [
+    "wake"
+  ],
+  "manifest_sha256": "a24ddf0c471ea296ba26e213159c7a25177b0bf5eb1320381649950c2b07333c",
+  "profiles": [
+    "precision"
+  ],
+  "search_test_evaluation": {
+    "brier_score": 0.144385,
+    "ece": 0.095118,
+    "gray_zone_rate": 0.3094,
+    "macro_f1": 0.4222,
+    "micro_f1": 0.4222,
+    "precision": 0.4043,
+    "recall": 0.4419
+  },
+  "shadow_only": true,
+  "source": "hc search bayesian isotonic winner tpe-t007-253a98 (hc021_debug_1 mill_wake)",
+  "status": "promoted-candidate",
+  "train_items": 983,
+  "trial_id": "tpe-t007-253a98",
+  "val_items": 181,
+  "version": "v0001"
+}
