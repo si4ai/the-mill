@@ -1,6 +1,7 @@
 """Card 1120: generate CHANGELOG.md at bump from PR ## Changelog sections."""
 from __future__ import annotations
 
+import importlib.util
 import textwrap
 from pathlib import Path
 
@@ -11,6 +12,7 @@ import sys
 
 sys.path.insert(0, str(ROOT / "tools"))
 import changelog_generate as cg  # noqa: E402
+from tests.shared_github import shared_tools  # noqa: E402
 
 SAMPLE = textwrap.dedent(
     """\
@@ -287,12 +289,37 @@ def test_mixed_window_dedupes_by_pr_and_applies_reverts_across_flows():
     ]
 
 
-def test_hotfix_version_is_read_and_rotates_once():
+def test_hotfix_version_is_read_and_rotates_once(monkeypatch):
     assert cg.VERSION_RE.fullmatch("0.8.16.1")
     assert cg.SHIPPED_HEAD.fullmatch("0.8.16.1 (2026-11-21)").group(1) == "0.8.16.1"
     assert cg.BUMP_SUBJECT.match("the mill 0.8.16.1: tw hotfix")
     assert not cg.VERSION_RE.fullmatch("0.8.16.1.2")
+
+    hotfix = ".".join(("0", "8", "16", "1"))
+    legacy = cg.apply_rotation(SAMPLE, version=hotfix, date="2026-11-21", bullets=["card 1223: hotfix"])
+    assert legacy.count(f"{hotfix} (2026-11-21)") == 1
+    assert cg.already_has_version(cg.split_changelog(legacy)[1], hotfix)
+
+    tools = shared_tools()
+    monkeypatch.syspath_prepend(str(tools))
+    name = "shared_changelog_generate"
+    spec = importlib.util.spec_from_file_location(name, tools / "changelog_generate.py")
+    assert spec is not None and spec.loader is not None
+    shared = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, name, shared)
+    spec.loader.exec_module(shared)
+
     text = (cg.ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    updated = cg.apply_rotation(text, version="0.8.16.1", date="2026-11-21", bullets=["card 1223: hotfix"])
-    assert updated.count("0.8.16.1 (2026-11-21)") == 1
-    assert cg.already_has_version(cg.split_changelog(updated)[1], "0.8.16.1")
+    version = shared.normalize_version(f"v{hotfix}")
+    assert version == hotfix
+    assert shared.classify_commit_subject("hotfix: card 1223: fix release")[0] == "fixed"
+    provenance = shared.build_security_provenance(ROOT, auto_collect=False)
+    section = shared.render_version_section(
+        version, "2026-11-21", {"fixed": ["card 1223: hotfix"]}, provenance
+    )
+    updated = shared.merge_changelog_text(text, version, section)
+    repeated = shared.merge_changelog_text(updated, version, section)
+    assert repeated == updated
+    assert updated.count(f"## {hotfix} - 2026-11-21") == 1
+    assert updated.startswith(f"# Changelog\n\n## {hotfix} - 2026-11-21\n\n### fixed\n\n- card 1223: hotfix\n")
+    assert updated.endswith(text[text.index("\n## ") + 1:])
