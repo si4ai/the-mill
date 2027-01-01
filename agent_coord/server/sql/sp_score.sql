@@ -143,6 +143,7 @@ BEGIN
   -- No mill_activity_put; desk_id kept.
   DECLARE v_ts DATETIME(6);
   DECLARE v_lock BIGINT UNSIGNED;
+  DECLARE v_desk BIGINT UNSIGNED;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     ROLLBACK;
@@ -150,9 +151,11 @@ BEGIN
   END;
   IF @mill_req_tx IS NULL THEN START TRANSACTION; END IF;
   SET v_ts = MILL_NOW();
+  -- Resolve the desk once: MILL_NAME_GET inside WHERE runs per seat row.
+  SET v_desk = MILL_NAME_GET('desk', p_desk);
   -- Lock order (card 1113, F183): the caller's seat, then the score, both exclusive, before any
   -- read of the score (IF EXISTS in a routine reads shared).
-  SELECT id INTO v_lock FROM seat WHERE desk_id = MILL_NAME_GET('desk', p_desk) FOR UPDATE;
+  SELECT id INTO v_lock FROM seat WHERE desk_id = v_desk FOR UPDATE;
   SET v_lock = NULL;
   SELECT id INTO v_lock FROM score WHERE id = p_id FOR UPDATE;
   IF v_lock IS NOT NULL THEN
