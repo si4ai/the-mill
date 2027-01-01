@@ -7,12 +7,13 @@ from pathlib import Path
 
 import pytest
 
+from tests.shared_github import shared_tools
+
 ROOT = Path(__file__).resolve().parents[2]
 import sys
 
 sys.path.insert(0, str(ROOT / "tools"))
 import changelog_generate as cg  # noqa: E402
-from tests.shared_github import shared_tools  # noqa: E402
 
 SAMPLE = textwrap.dedent(
     """\
