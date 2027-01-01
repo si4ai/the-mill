@@ -21,15 +21,15 @@ class _DB:
         fresh = NOW - timedelta(days=1)
         self.state = {
             "claims": {
-                101: {"volunteer_id": 12, "volunteer": "builder", "updated": old, "status": "claimed"},
-                102: {"volunteer_id": 12, "volunteer": "builder", "updated": fresh, "status": "claimed"},
-                103: {"volunteer_id": 12, "volunteer": "builder", "updated": old, "status": "claimed"},
+                101: {"volunteer_id": 12, "volunteer": "builder", "updated": old, "claimed_at": old, "status": "claimed"},
+                102: {"volunteer_id": 12, "volunteer": "builder", "updated": fresh, "claimed_at": fresh, "status": "claimed"},
+                103: {"volunteer_id": 12, "volunteer": "builder", "updated": old, "claimed_at": old, "status": "claimed"},
             },
             "holds": {
-                51: {"holder_id": 21, "holder": "auditor", "since": old},
-                52: {"holder_id": 21, "holder": "auditor", "since": fresh},
-                53: {"holder_id": 22, "holder": "validator", "since": old},
-                54: {"holder_id": 21, "holder": "auditor", "since": old},
+                51: {"holder_id": 21, "holder": "auditor", "since": old, "key_hash": "a" * 64},
+                52: {"holder_id": 21, "holder": "auditor", "since": fresh, "key_hash": "b" * 64},
+                53: {"holder_id": 22, "holder": "validator", "since": old, "key_hash": "c" * 64},
+                54: {"holder_id": 21, "holder": "auditor", "since": old, "key_hash": "d" * 64},
             },
         }
         self.committed = copy.deepcopy(self.state)
@@ -81,14 +81,45 @@ class _Cursor:
             cn.active = True
         elif sql.startswith("SELECT UTC_TIMESTAMP"):
             self._set([{"now": NOW}])
+        elif "FROM seat WHERE desk_id = %s FOR UPDATE" in sql:
+            self._set([{"id": args[0]}])
+        elif "FROM todo t" in sql and "FOR UPDATE" in sql:
+            days, card_id = args
+            c = cn.state["claims"].get(card_id)
+            cutoff = NOW - timedelta(days=days)
+            if c:
+                self._set([{
+                    "status": c["status"],
+                    "assigned_id": c["volunteer_id"] if c["status"] == "claimed" else None,
+                    "updated": c["updated"],
+                    "claimed_at": c["claimed_at"],
+                    "is_idle": 1 if c["updated"] <= cutoff else 0,
+                }])
+            else:
+                self._set([])
+        elif sql.startswith("SELECT 1 AS hit FROM transition s"):
+            self._set([])
         elif "FROM todo t" in sql:
             cutoff = NOW - timedelta(days=args[-1])
             self._set([
                 {"id": i, "roster": "the-mill", "need": f"card-{i}", "volunteer_id": c["volunteer_id"],
-                 "volunteer": c["volunteer"], "updated": c["updated"], "recent_tw_at": None}
+                 "volunteer": c["volunteer"], "updated": c["updated"], "claimed_at": c["claimed_at"], "recent_tw_at": None}
                 for i, c in cn.state["claims"].items()
                 if c["status"] == "claimed" and c["updated"] <= cutoff
             ])
+        elif "FROM hold h" in sql and "FOR UPDATE" in sql:
+            days, hold_id = args
+            h = cn.state["holds"].get(hold_id)
+            cutoff = NOW - timedelta(days=days)
+            if h:
+                self._set([{
+                    "desk_id": h["holder_id"] if h["holder"] else None,
+                    "since": h["since"],
+                    "is_idle": 1 if h["since"] <= cutoff else 0,
+                    "key_hash": h["key_hash"],
+                }])
+            else:
+                self._set([])
         elif "FROM hold h" in sql:
             cutoff = NOW - timedelta(days=args[0])
             self._set([
@@ -96,6 +127,12 @@ class _Cursor:
                 for i, h in cn.state["holds"].items()
                 if h["holder"] and h["since"] <= cutoff
             ])
+        elif "FROM seat j" in sql and "FOR UPDATE" in sql:
+            holder_id = args[0]
+            if holder_id == 22:
+                self._set([{"desk_id": 22, "time_connect": NOW, "time_disconnect": None}])
+            else:
+                self._set([{"desk_id": holder_id, "time_connect": NOW - timedelta(days=11), "time_disconnect": NOW - timedelta(days=10)}])
         elif "FROM seat j" in sql:
             self._set([{"connected": 1}] if args[0] == "validator" else [])
         elif "FROM member m" in sql:
