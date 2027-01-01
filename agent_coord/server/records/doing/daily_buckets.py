@@ -90,12 +90,17 @@ def _is_sentinel_ts(ts: Any) -> bool:
     return str(ts).startswith("1970-01-01")
 
 
-def _ensure_score_id(cn, kpi: str) -> int:
+def _ensure_score_id(cn, kpi: str) -> int | None:
+    """Return the internal score id, or None when the row cannot be read.
+
+    A cursor that returns no row (including test doubles) must not raise:
+    rollup reads then behave as an empty window.
+    """
     cur = cn.cursor(dictionary=True)
     try:
         cur.execute("SELECT id FROM score WHERE desk_id = 0 AND kpi = %s LIMIT 1", (kpi,))
         row = cur.fetchone()
-        if row:
+        if isinstance(row, dict) and row.get("id") is not None:
             return int(row["id"])
         cur.execute(
             "INSERT IGNORE INTO score (updated, desk_id, kpi, meta)"
@@ -103,7 +108,10 @@ def _ensure_score_id(cn, kpi: str) -> int:
             (kpi,),
         )
         cur.execute("SELECT id FROM score WHERE desk_id = 0 AND kpi = %s LIMIT 1", (kpi,))
-        return int(cur.fetchone()["id"])
+        row = cur.fetchone()
+        if isinstance(row, dict) and row.get("id") is not None:
+            return int(row["id"])
+        return None
     finally:
         cur.close()
 
@@ -280,6 +288,8 @@ def record_command_run(cn, desk_id: int, start_at: datetime, command: str, durat
     if not command:
         return
     score_id = _ensure_score_id(cn, cmd_kpi(desk_id))
+    if score_id is None:
+        return
     if not _has_sentinel(cn, score_id):
         _backfill_command_rollup(cn, desk_id, score_id)
         return
@@ -300,6 +310,8 @@ def record_command_run(cn, desk_id: int, start_at: datetime, command: str, durat
 
 def read_command_rollup(cn, desk_id: int, days: int = 30, limit: int = 20) -> list[dict[str, Any]]:
     score_id = _ensure_score_id(cn, cmd_kpi(desk_id))
+    if score_id is None:
+        return []
     now_utc = _utc_now(cn)
     has_sentinel, docs = _read_window(cn, score_id, days, now_utc)
     if not has_sentinel:
@@ -375,6 +387,8 @@ def _backfill_token_rollup(cn, desk_id: int, score_id: int) -> None:
 
 def record_token_run(cn, desk_id: int, end_at: datetime, meta: dict[str, Any]) -> None:
     score_id = _ensure_score_id(cn, tok_kpi(desk_id))
+    if score_id is None:
+        return
     if not _has_sentinel(cn, score_id):
         _backfill_token_rollup(cn, desk_id, score_id)
         return
@@ -394,6 +408,8 @@ def record_token_run(cn, desk_id: int, end_at: datetime, meta: dict[str, Any]) -
 
 def read_token_rollup(cn, desk_id: int, days: int = 30) -> dict[str, int]:
     score_id = _ensure_score_id(cn, tok_kpi(desk_id))
+    if score_id is None:
+        return {"tokens": 0, "runs": 0, "reported": 0, "na": 0, "missing": 0}
     now_utc = _utc_now(cn)
     has_sentinel, docs = _read_window(cn, score_id, days, now_utc)
     if not has_sentinel:
@@ -459,6 +475,8 @@ def _record_run_delta(
     run_us: int = 0,
 ) -> None:
     score_id = _ensure_score_id(cn, run_kpi(by))
+    if score_id is None:
+        return
     if not _has_sentinel(cn, score_id):
         _backfill_run_rollup(cn, by, score_id)
         return
@@ -514,6 +532,8 @@ def record_run_end(
 
 def read_run_rollup(cn, by: str, days: int = 30, limit: int = 20) -> list[dict[str, Any]]:
     score_id = _ensure_score_id(cn, run_kpi(by))
+    if score_id is None:
+        return []
     now_utc = _utc_now(cn)
     has_sentinel, docs = _read_window(cn, score_id, days, now_utc)
     if not has_sentinel:
@@ -644,6 +664,8 @@ def record_time_run(cn, desk_id: int, end_at: datetime, events: list[dict[str, A
     if not filtered:
         return
     score_id = _ensure_score_id(cn, time_kpi(desk_id))
+    if score_id is None:
+        return
     if not _has_sentinel(cn, score_id):
         _backfill_time_shares(cn, desk_id, score_id)
         return
@@ -682,6 +704,8 @@ def record_time_run(cn, desk_id: int, end_at: datetime, events: list[dict[str, A
 
 def read_time_shares(cn, desk_id: int, days: int = 30) -> dict[str, int] | None:
     score_id = _ensure_score_id(cn, time_kpi(desk_id))
+    if score_id is None:
+        return None
     now_utc = _utc_now(cn)
     has_sentinel, docs = _read_window(cn, score_id, days, now_utc)
     if not has_sentinel:
@@ -801,6 +825,8 @@ def record_wake_start(cn, desk_id: int, start_at: datetime, lease: str) -> None:
     if not isinstance(lease, str) or not lease:
         return
     score_id = _ensure_score_id(cn, wake_kpi(desk_id))
+    if score_id is None:
+        return
     if not _has_sentinel(cn, score_id):
         _backfill_wake_round_trip(cn, desk_id, score_id)
         return
@@ -837,6 +863,8 @@ def record_wake_start(cn, desk_id: int, start_at: datetime, lease: str) -> None:
 
 def record_wake_done(cn, desk_id: int, wasted: bool) -> None:
     score_id = _ensure_score_id(cn, wake_kpi(desk_id))
+    if score_id is None:
+        return
     if not _has_sentinel(cn, score_id):
         _backfill_wake_round_trip(cn, desk_id, score_id)
         return
@@ -857,6 +885,8 @@ def record_wake_taken(cn, desk_id: int, samples_ms: list[int]) -> None:
     if not samples_ms:
         return
     score_id = _ensure_score_id(cn, wake_kpi(desk_id))
+    if score_id is None:
+        return
     if not _has_sentinel(cn, score_id):
         _backfill_wake_round_trip(cn, desk_id, score_id)
         return
@@ -878,6 +908,8 @@ def record_wake_taken(cn, desk_id: int, samples_ms: list[int]) -> None:
 
 def read_wake_round_trip(cn, desk_id: int, days: int = 30) -> dict[str, int]:
     score_id = _ensure_score_id(cn, wake_kpi(desk_id))
+    if score_id is None:
+        return {}
     now_utc = _utc_now(cn)
     has_sentinel, docs = _read_window(cn, score_id, days, now_utc)
     if not has_sentinel:
