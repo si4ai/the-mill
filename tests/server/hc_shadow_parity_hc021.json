@@ -1,0 +1,3168 @@
+[
+ {
+  "id": "syn-000",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering"
+     ],
+     "gray": [
+      "engineering"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0237,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0,
+    "people": 0.0,
+    "qa": 0.001,
+    "research": 0.0093,
+    "sales": 0.0,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": ""
+ },
+ {
+  "id": "syn-001",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": [
+      "engineering",
+      "people"
+     ]
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "finance",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "finance",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.1149,
+    "finance": 0.0239,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0231,
+    "people": 0.1223,
+    "qa": 0.0236,
+    "research": 0.024,
+    "sales": 0.0241,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [
+    "wake"
+   ],
+   "gray": [],
+   "scores": {
+    "wake": 1.0
+   }
+  },
+  "text": "Please review the PR and reply with your verdict."
+ },
+ {
+  "id": "syn-002",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "mill-meta"
+     ],
+     "gray": [
+      "engineering",
+      "mill-meta"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0596,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0237,
+    "ops": 0.0,
+    "people": 0.0,
+    "qa": 0.0,
+    "research": 0.0,
+    "sales": 0.0,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "ack, thanks"
+ },
+ {
+  "id": "syn-003",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "mill-meta",
+      "people",
+      "qa",
+      "research"
+     ],
+     "gray": [
+      "engineering",
+      "mill-meta",
+      "people",
+      "qa",
+      "research"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0504,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.035,
+    "ops": 0.0,
+    "people": 0.0107,
+    "qa": 0.0232,
+    "research": 0.0685,
+    "sales": 0.0,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [
+    "wake"
+   ],
+   "scores": {
+    "wake": 0.0704
+   }
+  },
+  "text": "Invoice overdue: finance needs the budget approved by legal before sales signs."
+ },
+ {
+  "id": "syn-004",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "finance",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "support"
+     ],
+     "gray": [
+      "engineering",
+      "finance",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "support"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0451,
+    "finance": 0.0227,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.023,
+    "ops": 0.0503,
+    "people": 0.024,
+    "qa": 0.024,
+    "research": 0.055,
+    "sales": 0.0,
+    "support": 0.0129
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [
+    "wake"
+   ],
+   "scores": {
+    "wake": 0.13
+   }
+  },
+  "text": "Can you check the failing test in CI? Your turn."
+ },
+ {
+  "id": "syn-005",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": [
+      "engineering",
+      "ops"
+     ]
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "ops",
+      "support"
+     ],
+     "gray": [
+      "engineering",
+      "ops",
+      "support"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.1207,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.1484,
+    "people": 0.0,
+    "qa": 0.0,
+    "research": 0.0,
+    "sales": 0.0,
+    "support": 0.0133
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [
+    "wake"
+   ],
+   "scores": {
+    "wake": 0.1472
+   }
+  },
+  "text": "Deploy rollback done; ops monitoring the release. Support ticket closed."
+ },
+ {
+  "id": "syn-006",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": [
+      "ops"
+     ]
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "marketing",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "sales",
+      "support"
+     ],
+     "gray": [
+      "engineering",
+      "marketing",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "sales",
+      "support"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0508,
+    "finance": 0.0,
+    "legal": 0.0061,
+    "marketing": 0.0647,
+    "mill-meta": 0.0242,
+    "ops": 0.1538,
+    "people": 0.0132,
+    "qa": 0.0668,
+    "research": 0.0975,
+    "sales": 0.0245,
+    "support": 0.023
+   }
+  },
+  "mill_wake": {
+   "accepted": [
+    "wake"
+   ],
+   "gray": [],
+   "scores": {
+    "wake": 0.2269
+   }
+  },
+  "text": "Could you take a look at the hiring plan and the onboarding checklist for new desks?"
+ },
+ {
+  "id": "syn-007",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "marketing",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "marketing",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0561,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0239,
+    "mill-meta": 0.0239,
+    "ops": 0.0584,
+    "people": 0.0228,
+    "qa": 0.0519,
+    "research": 0.0243,
+    "sales": 0.0227,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0009
+   }
+  },
+  "text": "Research notes: compare the two retrieval approaches on the benchmark."
+ },
+ {
+  "id": "syn-008",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": [
+      "engineering"
+     ]
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "marketing",
+      "mill-meta",
+      "ops",
+      "people",
+      "research",
+      "sales",
+      "support"
+     ],
+     "gray": [
+      "engineering",
+      "marketing",
+      "mill-meta",
+      "ops",
+      "people",
+      "research",
+      "sales",
+      "support"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.1538,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.023,
+    "mill-meta": 0.0231,
+    "ops": 0.0235,
+    "people": 0.0368,
+    "qa": 0.0,
+    "research": 0.0624,
+    "sales": 0.0515,
+    "support": 0.0104
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0112
+   }
+  },
+  "text": "Marketing draft for the launch post is ready for review."
+ },
+ {
+  "id": "syn-009",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "legal",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "sales",
+      "support"
+     ],
+     "gray": [
+      "engineering",
+      "legal",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "sales",
+      "support"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0239,
+    "finance": 0.0,
+    "legal": 0.0189,
+    "marketing": 0.0,
+    "mill-meta": 0.023,
+    "ops": 0.0231,
+    "people": 0.0232,
+    "qa": 0.0236,
+    "research": 0.0,
+    "sales": 0.0241,
+    "support": 0.0233
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0006
+   }
+  },
+  "text": "fyi: status update only, nothing needed."
+ },
+ {
+  "id": "syn-010",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "ops",
+      "research"
+     ],
+     "gray": [
+      "engineering",
+      "ops",
+      "research"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0241,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0239,
+    "people": 0.0,
+    "qa": 0.0,
+    "research": 0.0239,
+    "sales": 0.0,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [
+    "wake"
+   ],
+   "gray": [],
+   "scores": {
+    "wake": 0.2041
+   }
+  },
+  "text": "The contract renewal needs a signature by Friday; please confirm."
+ },
+ {
+  "id": "syn-011",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "mill-meta",
+      "people",
+      "research",
+      "support"
+     ],
+     "gray": [
+      "engineering",
+      "mill-meta",
+      "people",
+      "research",
+      "support"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0523,
+    "finance": 0.0077,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0106,
+    "ops": 0.0,
+    "people": 0.0147,
+    "qa": 0.0,
+    "research": 0.0243,
+    "sales": 0.0079,
+    "support": 0.0508
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "Customer reported a login failure; support is investigating."
+ },
+ {
+  "id": "syn-012",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "ops",
+      "qa",
+      "research"
+     ],
+     "gray": [
+      "engineering",
+      "ops",
+      "qa",
+      "research"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0672,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0005,
+    "ops": 0.0229,
+    "people": 0.0,
+    "qa": 0.0233,
+    "research": 0.0238,
+    "sales": 0.0,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "Budget forecast for next quarter attached."
+ },
+ {
+  "id": "syn-013",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [
+      "qa"
+     ],
+     "gray": [
+      "engineering"
+     ]
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "sales",
+      "support"
+     ],
+     "gray": [
+      "engineering",
+      "mill-meta",
+      "ops",
+      "people",
+      "research",
+      "sales",
+      "support"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.1482,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.024,
+    "ops": 0.0873,
+    "people": 0.0243,
+    "qa": 0.9555,
+    "research": 0.0757,
+    "sales": 0.0262,
+    "support": 0.0542
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [
+    "wake"
+   ],
+   "scores": {
+    "wake": 0.1315
+   }
+  },
+  "text": "QA found a regression in the wall timeline view."
+ },
+ {
+  "id": "syn-014",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "finance",
+      "marketing",
+      "mill-meta",
+      "ops",
+      "qa",
+      "sales",
+      "support"
+     ],
+     "gray": [
+      "engineering",
+      "finance",
+      "marketing",
+      "mill-meta",
+      "ops",
+      "qa",
+      "sales",
+      "support"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0587,
+    "finance": 0.0231,
+    "legal": 0.0,
+    "marketing": 0.0241,
+    "mill-meta": 0.0242,
+    "ops": 0.024,
+    "people": 0.0,
+    "qa": 0.0553,
+    "research": 0.0081,
+    "sales": 0.0571,
+    "support": 0.0231
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.043
+   }
+  },
+  "text": "Operations runbook updated after the incident."
+ },
+ {
+  "id": "syn-015",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0525,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0,
+    "people": 0.0,
+    "qa": 0.0022,
+    "research": 0.0,
+    "sales": 0.0228,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [
+    "wake"
+   ],
+   "gray": [],
+   "scores": {
+    "wake": 0.1791
+   }
+  },
+  "text": "item 0: please engineering build"
+ },
+ {
+  "id": "syn-016",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "finance",
+      "ops",
+      "people",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "finance",
+      "ops",
+      "people",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0242,
+    "finance": 0.0179,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0229,
+    "people": 0.0228,
+    "qa": 0.0,
+    "research": 0.0242,
+    "sales": 0.0243,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 1: status sales pipeline"
+ },
+ {
+  "id": "syn-017",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0514,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0233,
+    "ops": 0.0231,
+    "people": 0.0229,
+    "qa": 0.0239,
+    "research": 0.0,
+    "sales": 0.0228,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 2: review research survey"
+ },
+ {
+  "id": "syn-018",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "finance",
+      "mill-meta",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "finance",
+      "mill-meta",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0506,
+    "finance": 0.0115,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0629,
+    "ops": 0.0,
+    "people": 0.0228,
+    "qa": 0.024,
+    "research": 0.0523,
+    "sales": 0.0642,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 3: question? mill card"
+ },
+ {
+  "id": "syn-019",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering"
+     ],
+     "gray": [
+      "engineering"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0237,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0,
+    "people": 0.0,
+    "qa": 0.0,
+    "research": 0.0,
+    "sales": 0.0,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [
+    "wake"
+   ],
+   "gray": [],
+   "scores": {
+    "wake": 0.2437
+   }
+  },
+  "text": "item 4: please ops deploy"
+ },
+ {
+  "id": "syn-020",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "ops",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "ops",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0583,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0051,
+    "ops": 0.0237,
+    "people": 0.0,
+    "qa": 0.0,
+    "research": 0.0237,
+    "sales": 0.0506,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 5: status engineering build"
+ },
+ {
+  "id": "syn-021",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "people",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "people",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0591,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0,
+    "people": 0.0243,
+    "qa": 0.0,
+    "research": 0.0212,
+    "sales": 0.0501,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 6: review sales pipeline"
+ },
+ {
+  "id": "syn-022",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0525,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0242,
+    "ops": 0.0237,
+    "people": 0.0228,
+    "qa": 0.0553,
+    "research": 0.0232,
+    "sales": 0.0242,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 7: question? research survey"
+ },
+ {
+  "id": "syn-023",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "mill-meta",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "mill-meta",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0541,
+    "ops": 0.0,
+    "people": 0.0178,
+    "qa": 0.0232,
+    "research": 0.0174,
+    "sales": 0.0232,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [
+    "wake"
+   ],
+   "gray": [],
+   "scores": {
+    "wake": 0.2298
+   }
+  },
+  "text": "item 8: please mill card"
+ },
+ {
+  "id": "syn-024",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "finance",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "finance",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0235,
+    "finance": 0.0228,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0,
+    "people": 0.0038,
+    "qa": 0.0,
+    "research": 0.0235,
+    "sales": 0.0238,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 9: status ops deploy"
+ },
+ {
+  "id": "syn-025",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": [
+      "engineering"
+     ]
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "ops",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "ops",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.162,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0228,
+    "people": 0.0,
+    "qa": 0.0,
+    "research": 0.0,
+    "sales": 0.0244,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 10: review engineering build"
+ },
+ {
+  "id": "syn-026",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0594,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0048,
+    "people": 0.0231,
+    "qa": 0.0228,
+    "research": 0.05,
+    "sales": 0.0642,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 11: question? sales pipeline"
+ },
+ {
+  "id": "syn-027",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa"
+     ],
+     "gray": [
+      "engineering",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.023,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0157,
+    "ops": 0.0149,
+    "people": 0.0233,
+    "qa": 0.024,
+    "research": 0.0,
+    "sales": 0.0,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [
+    "wake"
+   ],
+   "gray": [],
+   "scores": {
+    "wake": 0.1691
+   }
+  },
+  "text": "item 12: please research survey"
+ },
+ {
+  "id": "syn-028",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "finance",
+      "mill-meta",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "finance",
+      "mill-meta",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0,
+    "finance": 0.0234,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0559,
+    "ops": 0.0,
+    "people": 0.0,
+    "qa": 0.0236,
+    "research": 0.0493,
+    "sales": 0.0299,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 13: status mill card"
+ },
+ {
+  "id": "syn-029",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": [
+      "engineering"
+     ]
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "people",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "people",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.1538,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0,
+    "people": 0.0233,
+    "qa": 0.0,
+    "research": 0.0,
+    "sales": 0.0241,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 14: review ops deploy"
+ },
+ {
+  "id": "syn-030",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [
+      "engineering"
+     ],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "ops",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "ops",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.2209,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0202,
+    "people": 0.0,
+    "qa": 0.008,
+    "research": 0.0239,
+    "sales": 0.0592,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 15: question? engineering build"
+ },
+ {
+  "id": "syn-031",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "people",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "people",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0234,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0,
+    "people": 0.0195,
+    "qa": 0.0,
+    "research": 0.0111,
+    "sales": 0.0144,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [
+    "wake"
+   ],
+   "gray": [],
+   "scores": {
+    "wake": 0.1615
+   }
+  },
+  "text": "item 16: please sales pipeline"
+ },
+ {
+  "id": "syn-032",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "finance",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "finance",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0201,
+    "finance": 0.0207,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0232,
+    "ops": 0.0236,
+    "people": 0.0227,
+    "qa": 0.0241,
+    "research": 0.0158,
+    "sales": 0.013,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 17: status research survey"
+ },
+ {
+  "id": "syn-033",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "mill-meta",
+      "people",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "mill-meta",
+      "people",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0242,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0511,
+    "ops": 0.0,
+    "people": 0.0227,
+    "qa": 0.0,
+    "research": 0.0232,
+    "sales": 0.0579,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 18: review mill card"
+ },
+ {
+  "id": "syn-034",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": [
+      "engineering"
+     ]
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.1075,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0,
+    "people": 0.0083,
+    "qa": 0.0148,
+    "research": 0.0236,
+    "sales": 0.0503,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 19: question? ops deploy"
+ },
+ {
+  "id": "syn-035",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0561,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0,
+    "people": 0.0,
+    "qa": 0.0,
+    "research": 0.0,
+    "sales": 0.023,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [
+    "wake"
+   ],
+   "gray": [],
+   "scores": {
+    "wake": 0.1955
+   }
+  },
+  "text": "item 20: please engineering build"
+ },
+ {
+  "id": "syn-036",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "ops",
+      "people",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "ops",
+      "people",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0236,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0131,
+    "people": 0.0102,
+    "qa": 0.0072,
+    "research": 0.0243,
+    "sales": 0.0243,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 21: status sales pipeline"
+ },
+ {
+  "id": "syn-037",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0538,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0229,
+    "ops": 0.0234,
+    "people": 0.0234,
+    "qa": 0.0234,
+    "research": 0.0,
+    "sales": 0.0236,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 22: review research survey"
+ },
+ {
+  "id": "syn-038",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "mill-meta",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "mill-meta",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0266,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0555,
+    "ops": 0.0,
+    "people": 0.0,
+    "qa": 0.024,
+    "research": 0.0385,
+    "sales": 0.0528,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 23: question? mill card"
+ },
+ {
+  "id": "syn-039",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "people"
+     ],
+     "gray": [
+      "engineering",
+      "people"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0238,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0,
+    "people": 0.0171,
+    "qa": 0.0,
+    "research": 0.0,
+    "sales": 0.0,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [
+    "wake"
+   ],
+   "gray": [],
+   "scores": {
+    "wake": 0.2401
+   }
+  },
+  "text": "item 24: please ops deploy"
+ },
+ {
+  "id": "syn-040",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "ops",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "ops",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0518,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0229,
+    "people": 0.0,
+    "qa": 0.0,
+    "research": 0.0236,
+    "sales": 0.0242,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 25: status engineering build"
+ },
+ {
+  "id": "syn-041",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "people",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "people",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0618,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0,
+    "people": 0.0238,
+    "qa": 0.0,
+    "research": 0.0219,
+    "sales": 0.0513,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 26: review sales pipeline"
+ },
+ {
+  "id": "syn-042",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0641,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0228,
+    "ops": 0.024,
+    "people": 0.0127,
+    "qa": 0.0508,
+    "research": 0.023,
+    "sales": 0.0242,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 27: question? research survey"
+ },
+ {
+  "id": "syn-043",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "mill-meta",
+      "qa",
+      "sales"
+     ],
+     "gray": [
+      "mill-meta",
+      "qa",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.05,
+    "ops": 0.0,
+    "people": 0.0,
+    "qa": 0.0228,
+    "research": 0.0099,
+    "sales": 0.0228,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [
+    "wake"
+   ],
+   "gray": [],
+   "scores": {
+    "wake": 0.212
+   }
+  },
+  "text": "item 28: please mill card"
+ },
+ {
+  "id": "syn-044",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "finance",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "finance",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0227,
+    "finance": 0.0104,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0,
+    "people": 0.0,
+    "qa": 0.0,
+    "research": 0.0228,
+    "sales": 0.0227,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 29: status ops deploy"
+ },
+ {
+  "id": "syn-045",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": [
+      "engineering"
+     ]
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "ops",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "ops",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.1835,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0185,
+    "people": 0.0,
+    "qa": 0.0,
+    "research": 0.0,
+    "sales": 0.0504,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 30: review engineering build"
+ },
+ {
+  "id": "syn-046",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": [
+      "engineering"
+     ]
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.1084,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.015,
+    "people": 0.0184,
+    "qa": 0.023,
+    "research": 0.0462,
+    "sales": 0.0615,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 31: question? sales pipeline"
+ },
+ {
+  "id": "syn-047",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa"
+     ],
+     "gray": [
+      "engineering",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0232,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0157,
+    "ops": 0.0224,
+    "people": 0.0219,
+    "qa": 0.0281,
+    "research": 0.0,
+    "sales": 0.0,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [
+    "wake"
+   ],
+   "gray": [],
+   "scores": {
+    "wake": 0.1975
+   }
+  },
+  "text": "item 32: please research survey"
+ },
+ {
+  "id": "syn-048",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "finance",
+      "mill-meta",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "finance",
+      "mill-meta",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0,
+    "finance": 0.023,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.053,
+    "ops": 0.0,
+    "people": 0.0,
+    "qa": 0.0221,
+    "research": 0.0361,
+    "sales": 0.0512,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 33: status mill card"
+ },
+ {
+  "id": "syn-049",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": [
+      "engineering"
+     ]
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "people",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "people",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.1146,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0,
+    "people": 0.0129,
+    "qa": 0.0,
+    "research": 0.0,
+    "sales": 0.0242,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 34: review ops deploy"
+ },
+ {
+  "id": "syn-050",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": [
+      "engineering"
+     ]
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "ops",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "ops",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.1622,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0223,
+    "people": 0.0,
+    "qa": 0.019,
+    "research": 0.0238,
+    "sales": 0.0546,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 35: question? engineering build"
+ },
+ {
+  "id": "syn-051",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "people",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "people",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0237,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0,
+    "people": 0.0227,
+    "qa": 0.0099,
+    "research": 0.0184,
+    "sales": 0.0188,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [
+    "wake"
+   ],
+   "gray": [],
+   "scores": {
+    "wake": 0.1541
+   }
+  },
+  "text": "item 36: please sales pipeline"
+ },
+ {
+  "id": "syn-052",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "finance",
+      "mill-meta",
+      "ops",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "finance",
+      "mill-meta",
+      "ops",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0229,
+    "finance": 0.021,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0169,
+    "ops": 0.0236,
+    "people": 0.0,
+    "qa": 0.0505,
+    "research": 0.0229,
+    "sales": 0.0105,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 37: status research survey"
+ },
+ {
+  "id": "syn-053",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "mill-meta",
+      "people",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "mill-meta",
+      "people",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0243,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0508,
+    "ops": 0.0,
+    "people": 0.0126,
+    "qa": 0.0,
+    "research": 0.0146,
+    "sales": 0.0547,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 38: review mill card"
+ },
+ {
+  "id": "syn-054",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": [
+      "engineering"
+     ]
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.1509,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0,
+    "people": 0.0142,
+    "qa": 0.0175,
+    "research": 0.0232,
+    "sales": 0.0507,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 39: question? ops deploy"
+ },
+ {
+  "id": "syn-055",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0529,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0007,
+    "people": 0.0,
+    "qa": 0.0025,
+    "research": 0.0137,
+    "sales": 0.023,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [
+    "wake"
+   ],
+   "gray": [],
+   "scores": {
+    "wake": 0.1813
+   }
+  },
+  "text": "item 40: please engineering build"
+ },
+ {
+  "id": "syn-056",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "finance",
+      "ops",
+      "people",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "finance",
+      "ops",
+      "people",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0234,
+    "finance": 0.0228,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0167,
+    "people": 0.0137,
+    "qa": 0.0052,
+    "research": 0.0242,
+    "sales": 0.0448,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 41: status sales pipeline"
+ },
+ {
+  "id": "syn-057",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.051,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0234,
+    "ops": 0.0229,
+    "people": 0.0121,
+    "qa": 0.0237,
+    "research": 0.0,
+    "sales": 0.0236,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 42: review research survey"
+ },
+ {
+  "id": "syn-058",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "mill-meta",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "mill-meta",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0509,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.057,
+    "ops": 0.0,
+    "people": 0.0,
+    "qa": 0.0234,
+    "research": 0.0241,
+    "sales": 0.0912,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 43: question? mill card"
+ },
+ {
+  "id": "syn-059",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering"
+     ],
+     "gray": [
+      "engineering"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0241,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0,
+    "people": 0.0,
+    "qa": 0.0,
+    "research": 0.0,
+    "sales": 0.0,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [
+    "wake"
+   ],
+   "gray": [],
+   "scores": {
+    "wake": 0.2299
+   }
+  },
+  "text": "item 44: please ops deploy"
+ },
+ {
+  "id": "syn-060",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "ops",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "ops",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0581,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0233,
+    "people": 0.0,
+    "qa": 0.0,
+    "research": 0.0232,
+    "sales": 0.0243,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 45: status engineering build"
+ },
+ {
+  "id": "syn-061",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "people",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "people",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.065,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0,
+    "people": 0.0159,
+    "qa": 0.0,
+    "research": 0.0188,
+    "sales": 0.0626,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 46: review sales pipeline"
+ },
+ {
+  "id": "syn-062",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "mill-meta",
+      "ops",
+      "people",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0509,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0238,
+    "ops": 0.0234,
+    "people": 0.014,
+    "qa": 0.0478,
+    "research": 0.0228,
+    "sales": 0.0233,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 47: question? research survey"
+ },
+ {
+  "id": "syn-063",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "mill-meta",
+      "qa",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "mill-meta",
+      "qa",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0,
+    "finance": 0.0,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0522,
+    "ops": 0.0,
+    "people": 0.0,
+    "qa": 0.0166,
+    "research": 0.0141,
+    "sales": 0.0229,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [
+    "wake"
+   ],
+   "gray": [],
+   "scores": {
+    "wake": 0.23
+   }
+  },
+  "text": "item 48: please mill card"
+ },
+ {
+  "id": "syn-064",
+  "mill_topics": {
+   "profiles": {
+    "balanced": {
+     "accepted": [],
+     "gray": []
+    },
+    "recall": {
+     "accepted": [
+      "engineering",
+      "finance",
+      "research",
+      "sales"
+     ],
+     "gray": [
+      "engineering",
+      "finance",
+      "research",
+      "sales"
+     ]
+    }
+   },
+   "scores": {
+    "engineering": 0.0234,
+    "finance": 0.0234,
+    "legal": 0.0,
+    "marketing": 0.0,
+    "mill-meta": 0.0,
+    "ops": 0.0,
+    "people": 0.0,
+    "qa": 0.0,
+    "research": 0.0228,
+    "sales": 0.0228,
+    "support": 0.0
+   }
+  },
+  "mill_wake": {
+   "accepted": [],
+   "gray": [],
+   "scores": {
+    "wake": 0.0
+   }
+  },
+  "text": "item 49: status ops deploy"
+ }
+]
