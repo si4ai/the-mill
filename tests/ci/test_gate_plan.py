@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from tests import shared_gate as gp  # noqa: E402  # import after sys.path insert
-from tests.shared_github import SHARED_PIN  # noqa: E402
+from tests.shared_github import SHARED_PIN  # noqa: E402  # import after sys.path insert
 
 CI = ROOT / ".github" / "workflows" / "ci.yml"
 ALWAYS = sorted(gp.ALWAYS)
