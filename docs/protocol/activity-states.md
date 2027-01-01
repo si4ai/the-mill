@@ -144,7 +144,7 @@ No command parks a card after it is made. Parked is reachable only from create (
 
 ## hold
 
-A hold row is one per resource name (`tables.sql:356`, unique `resource_id` at `:365`). Held means `desk_id` is set; free means it is NULL. The row is never deleted. Holds do not expire: there is no timer in `sp_hold.sql` or `records/hold.py`, and a hold outlives the connect that took it.
+A hold row is one per resource name (`tables.sql:356`, unique `resource_id` at `:365`). Held means `desk_id` is set; free means it is NULL. The row is never deleted. A hold outlives the connect that took it and has no per-row timer in `sp_hold.sql` or `records/hold.py`, but the automatic stale sweep (`agent_coord/server/records/stale_sweep.py`, run by `score_tick.py` and `mill sweep-stale [--days N] [--dry-run]`) frees holds idle >= `--days` (default 7 days) whose holder is offline (`--dry-run` previews without mutating).
 
 ```mermaid
 stateDiagram-v2
@@ -171,7 +171,7 @@ stateDiagram-v2
 | H2 | free | held by caller | `mill hold NAME` | `sp_hold.sql:34` | same as H1 |
 | H3 | held by D | held by caller (hand-off; card 1267) | `mill hold NAME --key KEY` | `sp_hold.sql:34` (`hold_refresh`, meta.from D) | output `"handoff": true` and a new `release_key`; the old key is refused |
 | H4 | held | free | `mill drop NAME --key KEY` (any desk with the key) | `rpc.py:3048` -> `sp_hold.sql:156` `mill_hold_drop` | output `"released": true`; a second drop with the same key is refused |
-| H5 | held by D | free | `mill reset seat D --yes` or `mill retire desk D --yes` (Admin) | `sp_hold.sql:232` `mill_hold_release_desk` | `mill hold` no longer lists D's holds |
+| H5 | held by D | free | `mill reset seat D --yes`, `mill retire desk D --yes` (Admin), or automatic stale sweep (`mill sweep-stale` / `score_tick.py` for offline holds idle >= `--days`, default 7 days) | `sp_hold.sql:232` `mill_hold_release_desk`; `stale_sweep.py` -> `sp_hold.sql` `mill_hold_release_other` (`hold_force`) | `mill hold` no longer lists D's freed hold(s) |
 | H6 | any | same | `mill hold --peek NAME`, `mill hold` | reads only | a peek at a name never held says so in `hint` |
 
 Refused, nothing changed:
@@ -179,7 +179,7 @@ Refused, nothing changed:
 - hold of a name another desk holds: `"ok": false`, `"held": false`, `owner` names the holder, exit 1. A 1062 or 1213 on first insert becomes a refusal (`sp_hold.sql:86-103`).
 - drop with a wrong or spent key is refused and the hold stays. A keyless drop is the Admin override.
 
-Disagreements: `docs/protocol/skill.md:73` says holds never expire, yet an `expired` edge and a `hold.expired_n` KPI (`hold_activity.py:24`) exist. Card **1454**. The release_key is minted on the client (`agent_coord/client/outbound/__init__.py:487`); the office stores only the hash (`MILL_HOLD_KH`). If the process dies after the grant commits and before the key is kept, Admin `drop` with no key is the recovery, by design.
+Notes: the automatic stale sweep (`stale_sweep.py`) frees offline holds idle >= 7 days via `hold_force` (H5); an `expired` edge and `hold.expired_n` KPI (`hold_activity.py:24`, card **1454**) remain for telemetry. The release_key is minted on the client (`agent_coord/client/outbound/__init__.py:487`); the office stores only the hash (`MILL_HOLD_KH`). If the process dies after the grant commits and before the key is kept, Admin `drop` with no key is the recovery, by design.
 
 ## doing (the row)
 
@@ -416,8 +416,8 @@ This section lists states the tables above do not show. For each item: the race 
 |---|---|---|---|---|
 | seat | `Hub.discard` (`push.py:155-169`) calls `mark_socket(up=False)` (`records/join.py:60-80`): `time_disconnect` is stamped, log `connected->seated` | the kernel closes the TCP fd; the office `receive_text` loop exits (`asgi.py:704-706`) and the same `finally: HUB.discard` path runs (`asgi.py:721-723`), once the close is seen | the discard path | not in the spin models |
 | half-open `/ws` | n/a | if the close is not delivered, the office depends on uvicorn's WebSocket ping. `uvicorn_config` (`asgi.py:877-891`) does not set `ws_ping_interval` or `ws_ping_timeout`. The pack floor is `uvicorn[standard]>=0.32`, and uvicorn's `Config` defaults both to 20.0 seconds, so a missed pong should drop the socket in about 20-40 s. This was read from the dependency, not measured on a scratch office | uvicorn defaults only; not a mill setting | no |
-| holds | stay held; they do not expire and they outlive the connect (`skill.md:73`, `sp_hold.sql`) | same | by design; Admin `reset seat` / retire, or keyless Admin `drop`, frees them | `verify/spin/holds.pml` (take/drop, not disconnect) |
-| claims | the card stays `claimed` by the desk; volunteer is the desk, not the session | same | by design; `unclaim` or `claim --take-over` | `verify/spin/todo.pml` |
+| holds | stay held and outlive one connect; no per-row TTL, but the automatic stale sweep (`stale_sweep.py`, `score_tick.py`, `mill sweep-stale`, default >= 7 days, `--dry-run` previews) frees offline holds idle >= threshold | same | by design; Admin `reset seat` / retire, keyless Admin `drop`, or automatic stale sweep (`hold_force`, H5) frees them | `verify/spin/holds.pml` (take/drop), `verify/spin/sweep.pml` (stale sweep) |
+| claims | the card stays `claimed` by the desk; volunteer is the desk, not the session | same | by design; `unclaim`, `claim --take-over`, or automatic stale sweep (`stale_sweep.py` / `mill sweep-stale`, default >= 7 days idle with no card update and no `tw_start`, regardless of volunteer connection; `--dry-run` previews) | `verify/spin/todo.pml`, `verify/spin/sweep.pml` |
 | tw runs / doings | stay live. The next `mill connect` reconcile closes live runs the client no longer lists (`doing.py:180-213`, `tw_failed` with `cause=reconcile`). If the desk never reconnects, `sweep_stale_tasks` / `sweep_offline_desks` close them only after `STALE_AFTER_S` = 24 h offline (`doing.py:72`, `:116-174`) | same, after the seat is marked down | reconcile or the 24 h sweep, not the disconnect itself | `doing.pml` still describes the pre-1207 focus layer; it does not model this sweep |
 | child writers after the parent is gone | today: `ws rpc: sitting socket closed` (`client/ws/close_reconnect.py:221`) or no sitting connect. Under 1448: `MILL_SOCK` connection refused or `session ended`; no side door | same once the parent fds are closed | 1448 design (input); today's exact parent-pid bridge (`ws/bridge_files.py:236-269`) | no |
 
