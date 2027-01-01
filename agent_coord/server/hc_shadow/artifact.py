@@ -8,8 +8,9 @@ models/ folder. a missing, unreadable, corrupt, or mismatched artifact raises
 ArtifactUnavailable, which callers turn into a no-op (fail-open).
 
 integrity: when the manifest lists sha256 digests under "files", each listed
-file must match, so a truncated or edited artifact is refused rather than
-scored with wrong weights.
+file must match, allowing only lf/crlf line-ending conversion in json files,
+so a truncated or edited artifact is refused rather than scored with wrong
+weights.
 """
 from __future__ import annotations
 
@@ -90,11 +91,20 @@ def _read_json(path: Path) -> Any:
 
 def _check_digest(path: Path, want: str) -> None:
     try:
-        got = hashlib.sha256(path.read_bytes()).hexdigest()
+        raw = path.read_bytes()
     except OSError as exc:
         raise ArtifactUnavailable(f"unreadable {path.name}: {type(exc).__name__}") from exc
-    if got != str(want).lower():
-        raise ArtifactUnavailable(f"digest mismatch for {path.name}")
+    expected = str(want).lower()
+    if hashlib.sha256(raw).hexdigest() == expected:
+        return
+    # a checkout or text-mode write may convert json line endings in either
+    # direction: mill_wake was hashed with lf, mill_topics with crlf.
+    if path.suffix.lower() == ".json":
+        lf = raw.replace(b"\r\n", b"\n")
+        for candidate in (lf, lf.replace(b"\n", b"\r\n")):
+            if hashlib.sha256(candidate).hexdigest() == expected:
+                return
+    raise ArtifactUnavailable(f"digest mismatch for {path.name}")
 
 
 def _validate(classifier: str, head: Any, calibrator: Any, profiles: Any, manifest: Any) -> None:

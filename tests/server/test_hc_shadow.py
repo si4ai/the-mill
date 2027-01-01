@@ -269,6 +269,57 @@ def test_tampered_weights_fail_digest(tmp_path):
         art.load_artifact("mill_topics", model_dir=root)
 
 
+@pytest.mark.parametrize("classifier", ["mill_wake", "mill_topics"])
+@pytest.mark.parametrize("source", ["bundled", "external"])
+@pytest.mark.parametrize("ending", [b"\n", b"\r\n"], ids=["lf", "crlf"])
+def test_json_digest_accepts_line_ending_changes(tmp_path, monkeypatch, classifier, source, ending):
+    original = art.load_artifact(classifier)
+    art.clear_cache()
+    root = _copy_models(tmp_path / "m")
+    d = root / classifier / art.VERSIONS[classifier]
+    for p in d.glob("*.json"):
+        p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", ending))
+    if source == "bundled":
+        monkeypatch.setattr(art, "bundled_model_dir", lambda: root)
+        loaded = art.load_artifact(classifier)
+    else:
+        loaded = art.load_artifact(classifier, model_dir=root)
+    assert loaded.source == source
+    assert loaded.head == original.head
+    assert loaded.calibrator == original.calibrator
+    assert loaded.profiles == original.profiles
+
+
+@pytest.mark.parametrize("classifier", ["mill_wake", "mill_topics"])
+@pytest.mark.parametrize("name", ["head.json", "calibrator.json", "profiles.json"])
+@pytest.mark.parametrize("ending", [b"\n", b"\r\n"], ids=["lf", "crlf"])
+@pytest.mark.parametrize("change", [b" ", b"\r"], ids=["space", "lone-cr"])
+def test_json_digest_refuses_changes_with_any_line_ending(tmp_path, classifier, name, ending, change):
+    root = _copy_models(tmp_path / "m")
+    p = root / classifier / art.VERSIONS[classifier] / name
+    converted = p.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", ending)
+    p.write_bytes(converted + change)
+    with pytest.raises(art.ArtifactUnavailable, match="digest mismatch"):
+        art.load_artifact(classifier, model_dir=root)
+
+
+def test_binary_artifact_digest_requires_exact_bytes(tmp_path):
+    import hashlib
+
+    root = _copy_models(tmp_path / "m")
+    d = root / "mill_wake" / "v0001"
+    p = d / "extra.bin"
+    p.write_bytes(b"\x00a\nb")
+    man = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
+    man["files"][p.name] = hashlib.sha256(p.read_bytes()).hexdigest()
+    (d / "manifest.json").write_text(json.dumps(man), encoding="utf-8")
+    art.load_artifact("mill_wake", model_dir=root)
+    art.clear_cache()
+    p.write_bytes(b"\x00a\r\nb")
+    with pytest.raises(art.ArtifactUnavailable, match="digest mismatch"):
+        art.load_artifact("mill_wake", model_dir=root)
+
+
 def test_missing_head_file_unavailable(tmp_path):
     root = _copy_models(tmp_path / "m")
     (root / "mill_wake" / "v0001" / "head.json").unlink()
