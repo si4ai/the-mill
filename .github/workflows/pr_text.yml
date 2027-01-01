@@ -1,21 +1,15 @@
-# PR and issue text hygiene (#723, F94). GitHub keeps every revision of a PR
-# or issue body in its edit history, so text is scanned when it is posted.
-# The text is untrusted input: the shared check_pr_text.py reads it from the
-# event JSON file or the API. No workflow expression puts event text into a shell
-# line. Same rules as the commit-message scan, read-only token, no secrets,
-# checkout pinned to a full SHA, system Python, nothing installed.
-# No review events (#823, F122): a review by a bot (Copilot's automatic review,
-# even one that fails on quota) starts a run GitHub holds for a maintainer's
-# approval, and a bot review must never hold or delay a merge. The sweep reads
-# every review body and review comment instead.
-# Card 1336: the jobs live in the shared si4ai/.github pr_text workflow,
-# called at a full commit sha; it checks its scripts out at that same sha,
-# so a PR cannot change the checker that scans it.
-# Card 1485: the pull request run is the pr_text job in ci.yml, part of the
-# ci_gate plan. This file keeps the issue, comment and daily sweeps.
+# separate PR text check. Copy to .github/workflows/pr_text.yml and replace
+# 5e6ca1e758c6caf598e508f8ccf95707f35ee77c with the same sha as ci.yml. Title and body edits check only
+# text and never cancel or restart code CI.
+# The merge-queue ci_gate checks the latest text again before merging.
+# Require "pr_text / event" in branch rulesets to block bad text before a PR
+# enters the merge queue. This workflow supports merge_group.
 name: pr_text
 
 on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  merge_group:
   issues:
     types: [opened, edited]
   issue_comment:
@@ -28,8 +22,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: pr-text-${{ github.event_name }}-${{ github.event.issue.number || github.run_id }}
-  cancel-in-progress: true
+  group: pr-text-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.issue.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name != 'merge_group' && github.event_name != 'schedule' }}
 
 jobs:
   pr_text:
@@ -37,4 +31,6 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: si4ai/.github/.github/workflows/pr_text.yml@01a85e5f5415e6682930eecc1485723719c457df
+    uses: si4ai/.github/.github/workflows/pr_text.yml@5e6ca1e758c6caf598e508f8ccf95707f35ee77c
+    with:
+      hygiene_mode: strict

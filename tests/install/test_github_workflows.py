@@ -18,7 +18,7 @@ import yaml
 
 from tests.shared_github import SHARED_PIN, VALIDATOR_PIN
 
-RELEASE_PIN = "346761020eac05711b38354000ab715bdab256a5"
+RELEASE_PIN = "5e6ca1e758c6caf598e508f8ccf95707f35ee77c"
 
 ROOT = Path(__file__).resolve().parents[2]
 WF = ROOT / ".github" / "workflows"
@@ -67,7 +67,7 @@ def _job(text: str, name: str) -> str:
 def test_history_jobs_clone_full_history() -> None:
     """check_pack and both pytest jobs scan commit messages; shallow fails closed."""
     text = (WF / "ci.yml").read_text(encoding="utf-8")
-    for name in ("check_pack", "select", "pytest_no_sql_run", "pytest_sql_run"):
+    for name in ("check_pack", "mill_select", "pytest_no_sql_run", "pytest_sql_run"):
         job = _job(text, name)
         # The si4ai/.github checkout (card 1336) and the rco pin checkout
         # hold a tool tree only, no mill history.
@@ -302,8 +302,10 @@ def test_permissions_are_minimal() -> None:
                      ("release.yml", "ci"): {"contents": "read", "actions": "read", "checks": "read",
                                              "security-events": "write", "issues": "read",
                                              "pull-requests": "read", "statuses": "read"},
-                     ("ci.yml", "reuse"): {"contents": "read", "actions": "read", "checks": "read", "pull-requests": "read"},
-                     ("ci.yml", "ci_gate"): {"contents": "read", "actions": "read", "checks": "read", "pull-requests": "read"},
+                     ("ci.yml", "core"): {"contents": "read", "actions": "read", "checks": "read", "pull-requests": "read",
+                                          "statuses": "read", "security-events": "write"},
+                     ("ci.yml", "ci_gate"): {"contents": "read", "pull-requests": "read"},
+                     ("pytest-os.yml", "pytest_os"): {"contents": "read", "actions": "read", "checks": "read", "pull-requests": "read"},
                      ("release.yml", "pass_gate"): {"contents": "read", "statuses": "read"},
                      ("release.yml", "publish_pypi"): {"id-token": "write"},
                      ("ci.yml", "analyze"): {"contents": "read", "security-events": "write"},
@@ -315,11 +317,11 @@ def test_permissions_are_minimal() -> None:
     for p in _workflows():
         text = _code(p)
         top = _perm_block(text.split("\njobs:\n", 1)[0])
-        # macos-check.yml reads its own earlier runs to skip an unchanged main.
-        if p.name == "macos-check.yml":
-            assert top == {"contents": "read", "actions": "read"}, (p.name, top)
+        # pytest-os.yml reads earlier runs to reuse unchanged OS checks.
+        if p.name == "pytest-os.yml":
+            assert top == {"contents": "read", "actions": "read", "checks": "read", "pull-requests": "read"}, (p.name, top)
         else:
-            assert top == ({} if p.name == "release.yml" else {"contents": "read"}), (p.name, top)
+            assert top == ({} if p.name in ("release.yml", "ci.yml") else {"contents": "read"}), (p.name, top)
         body = text.split("\njobs:\n", 1)[1]
         for job in re.findall(r"^  ([\w-]+):\n", body, re.M):
             jb = _job("\n" + body, job)
@@ -329,6 +331,8 @@ def test_permissions_are_minimal() -> None:
                 assert perms == want, (p.name, job, perms)
             elif perms is not None:
                 assert perms == {"contents": "read"}, (p.name, job, perms)
+            elif p.name == "ci.yml":
+                raise AssertionError(("ci.yml defaults to no permissions", job))
         if p.name != "release.yml":
             assert "id-token" not in text, p.name
     assert _code(WF / "release.yml").count("id-token: write") == 1
@@ -471,9 +475,10 @@ def test_pr_text_scans_every_posted_text_read_only() -> None:
     """F94: PR and issue title, body and comments are scanned when posted and daily."""
     text = (WF / "pr_text.yml").read_text(encoding="utf-8")
     on = _on(text)
-    assert "pull_request" not in on, on
+    assert "types: [opened, synchronize, reopened, edited, ready_for_review]" in on, on
+    assert "merge_group:" in on, on
     ci_on = _on((WF / "ci.yml").read_text(encoding="utf-8"))
-    assert "pull_request:\n    # edited:" in ci_on and "types: [opened, edited, synchronize, reopened]" in ci_on, ci_on
+    assert "types: [opened, synchronize, reopened]" in ci_on and "edited" not in ci_on, ci_on
     for ev in ("issues:", "issue_comment:", "schedule:", "workflow_dispatch:"):
         assert f"\n  {ev}" in "\n" + on, ev
     code = _code(WF / "pr_text.yml")
@@ -482,7 +487,7 @@ def test_pr_text_scans_every_posted_text_read_only() -> None:
     assert re.search(r"github\.event\.[\w.]*(title|body)", code) is None
     # Card 1336: the event and sweep jobs live in si4ai/.github at the pin.
     assert f"uses: si4ai/.github/.github/workflows/pr_text.yml@{SHARED_PIN}" in _job(code, "pr_text")
-    assert f"uses: si4ai/.github/.github/workflows/pr_text.yml@{SHARED_PIN}" in _job(_code(WF / "ci.yml"), "pr_text")
+    assert "pr_text" not in yaml.safe_load((WF / "ci.yml").read_text(encoding="utf-8"))["jobs"]
     assert "pip" not in code
 
 def test_pr_text_never_runs_on_a_review_event() -> None:
@@ -538,7 +543,7 @@ def test_validator_pass_is_planned_only_when_the_base_is_main() -> None:
     pull_request and merge_group, but the plan leaves it out unless the base is
     main, so ci_gate does not fail the release queue."""
     job = _job(_code(WF / "ci.yml"), "validator_pass")
-    assert "contains(fromJSON(needs.select.outputs.plan || '[]'), 'validator_pass')" in job
+    assert "contains(fromJSON(needs.core.outputs.plan || '[]'), 'validator_pass')" in job
     from tests import shared_gate as gp
     pr = {"EVENT_NAME": "pull_request", "PR_BASE_REF": "release/0.8.21", "PR_HEAD_REF": "card/x"}
     assert "validator_pass" not in gp.plan({}, pr)
@@ -686,8 +691,8 @@ def test_pytest_sql_runs_two_xdist_workers() -> None:
 def test_selector_has_no_pack_or_database_dependency() -> None:
     """Card 1127: the select job runs ci/test_select.py with system Python only."""
     text = _code(WF / "ci.yml")
-    job = _job(text, "select")
-    assert "needs:" not in job and "services:" not in job
+    job = _job(text, "mill_select")
+    assert 'needs: ["core"]' in job and "services:" not in job
     for name in ("pytest_no_sql_run", "pytest_sql_run"):
         assert f"{name}: ${{{{ steps.select.outputs.{name} }}}}" in job
     assert "run: python3 ci/test_select.py --github" in job
@@ -699,18 +704,18 @@ def test_pytest_runners_are_conditional_and_gates_keep_required_names() -> None:
     text = _code(WF / "ci.yml")
     for name in ("pytest_sql", "pytest_no_sql"):
         run = _job(text, name + "_run")
-        assert "needs: [select, build_pack, reuse]" in run
-        assert f"if: needs.select.outputs.{name}_run == 'true' && " in run
+        assert 'needs: ["core", "mill_select", "build_pack"]' in run
+        assert f"needs.mill_select.outputs.{name}_run == 'true'" in run
         assert "python ci/run_selected_tests.py --from-env -- -m" in run
         gate = _job(text, name)
-        assert f"needs: [select, reuse, {name}_run]" in gate
-        assert "if: always() && !cancelled()" in gate
-        assert "SELECT_RESULT: ${{ needs.select.result }}" in gate
-        assert f"SELECTED: ${{{{ needs.select.outputs.{name}_run }}}}" in gate
+        assert f'needs: ["core", "mill_select", "{name}_run"]' in gate
+        assert "!cancelled()" in gate and "always()" in gate
+        assert "SELECT_RESULT: ${{ needs.mill_select.result }}" in gate
+        assert f"SELECTED: ${{{{ needs.mill_select.outputs.{name}_run }}}}" in gate
         assert f"RUN_RESULT: ${{{{ needs.{name}_run.result }}}}" in gate
         assert 'test "$SELECT_RESULT" = success' in gate
         assert '[ "$SELECTED" = false ] || [ "$RUN_RESULT" = success ]' in gate
-        assert '[ "$RUN_RESULT" = skipped ] && [ -n "$REUSED" ]' in gate
+        assert "skipped" not in gate and "REUSED" not in gate
         assert "services:" not in gate and "uses:" not in gate
         assert "build_pack" not in gate
     assert "services:" in _job(text, "pytest_sql_run")
@@ -718,11 +723,14 @@ def test_pytest_runners_are_conditional_and_gates_keep_required_names() -> None:
 
 
 def test_prose_inspectors_and_codeql_stay_unconditional() -> None:
-    text = _code(WF / "ci.yml")
+    import tomllib
+    cfg = tomllib.loads((ROOT / "ci" / "gate.toml").read_text(encoding="utf-8"))
+    jobs = yaml.safe_load((WF / "ci.yml").read_text(encoding="utf-8"))["jobs"]
     for name in ("build_pack", "check_pack", "mill_cli_smoke", "precheck"):
-        job = _job(text, name)
-        assert not re.search(r"^    if:", job, re.M), name
-        assert "needs.select" not in job, name
+        assert name in cfg["always"], name
+        job = jobs[name]
+        assert f"contains(fromJSON(needs.core.outputs.plan || '[]'), '{name}')" in job["if"], name
+        assert "github.event_name" not in job["if"], name
     codeql = _code(WF / "codeql.yml")
     assert "needs.select" not in codeql and "test_select" not in codeql
 

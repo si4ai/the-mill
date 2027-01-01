@@ -2,3 +2,43 @@
 # roles are the desk names that may appear in a commit's Role: trailer.
 roles = ["builder", "auditor", "validator", "release", "wall-ui", "gardener", "liaison", "lead", "desk"]
 words_file = "tools/hygiene_words.txt"
+
+# Neutral title-cased words already allowed by tools/check_pack.py, plus caller.
+words = [
+    "add", "address", "admin", "after", "against", "agent", "agents", "all", "also", "america", "and",
+    "angeles", "another", "any", "apache", "api", "apply", "archive", "assert", "async", "auth", "aws",
+    "before", "below", "between", "body", "book", "both", "branch", "bridge", "brief", "briefed",
+    "briefings", "briefs", "build", "builder", "bump", "but", "by", "cache", "call", "caller", "card",
+    "cards", "change", "changelog", "changes", "check", "cherry", "claim", "claims", "class", "clean",
+    "client", "clip", "close", "code", "cold", "column", "columns", "command", "commit", "commits",
+    "compare", "conflict", "conflicts", "connect", "connection", "correct", "count", "counts", "create",
+    "cursor", "cut", "data", "db", "default", "delete", "dependabot", "design", "desk", "desks", "docs",
+    "doctrine", "document", "documentation", "dogfood", "drop", "each", "edge", "else", "email",
+    "empty", "end", "entry", "error", "errors", "every", "evidence", "example", "expect", "fail",
+    "false", "fastapi", "fetch", "few", "file", "files", "find", "first", "fix", "fixtures", "flag",
+    "floor", "focus", "follow", "for", "from", "front", "full", "function", "functions", "garden",
+    "gardener", "get", "git", "gitlab", "given", "glance", "go", "graph", "graphs", "group", "high",
+    "hold", "holds", "home", "host", "hosts", "how", "however", "http", "https", "hygiene", "install",
+    "into", "issue", "issues", "item", "items", "its", "join", "keep", "key", "label", "labels", "lan",
+    "large", "last", "later", "least", "left", "letter", "letters", "like", "link", "linux", "list",
+    "load", "local", "lock", "log", "loop", "loops", "mail", "main", "make", "mark", "measure", "merge",
+    "message", "messages", "mill", "miss", "move", "must", "mysql", "name", "names", "need", "new",
+    "next", "node", "none", "not", "note", "notes", "nothing", "now", "null", "object", "objects",
+    "off", "office", "one", "only", "open", "opened", "option", "options", "ord", "order", "other",
+    "out", "over", "own", "pack", "page", "pane", "panel", "parent", "part", "pass", "path", "paths",
+    "peek", "pending", "per", "performance", "personal", "placeholder", "plan", "plans", "poll",
+    "popen", "port", "power", "print", "private", "project", "projects", "public", "pull", "push",
+    "python", "query", "read", "readme", "ready", "record", "records", "refuse", "regression",
+    "release", "reply", "report", "request", "requests", "require", "reset", "result", "results",
+    "return", "review", "rewrite", "right", "role", "room", "rooms", "root", "row", "rows", "ruleset",
+    "run", "same", "say", "scan", "score", "script", "see", "select", "send", "session", "set",
+    "several", "ship", "shipper", "show", "since", "skip", "small", "some", "speech", "sql", "start",
+    "status", "still", "stop", "string", "stub", "such", "summary", "sync", "table", "tables", "tag",
+    "tags", "take", "task", "test", "tests", "text", "than", "that", "the", "their", "them", "then",
+    "there", "these", "they", "this", "those", "thread", "through", "tip", "title", "todo", "todos",
+    "token", "tokens", "tool", "tools", "top", "trail", "tree", "true", "try", "two", "type", "under",
+    "unit", "unix", "until", "update", "updates", "use", "used", "user", "users", "using", "validator",
+    "value", "values", "verb", "verbs", "version", "via", "view", "wait", "wall", "want", "warm",
+    "when", "where", "which", "while", "who", "why", "will", "windows", "with", "without", "work",
+    "write", "yes", "yet", "you", "your",
+]

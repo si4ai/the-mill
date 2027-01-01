@@ -1,31 +1,21 @@
 # The jobs ci.yml plans for each event; si4ai/.github tools/gate_plan.py
-# (checked out at the workflow pin) reads this. Ported from card 1485's
-# planner rules.
-# always: jobs that scan the whole pack, the commit messages or the diff;
-# pytest_sql and pytest_no_sql keep the required names on main and judge
-# select (and a proven reuse skip) themselves; reuse always runs.
-always = ["reuse", "build_pack", "check_pack", "mill_cli_smoke",
-          "precheck", "pytest_sql", "pytest_no_sql", "actionlint", "role_trailer_report",
-          "protocol_select"]
-# path-selected: planned when ci/test_select.py sets the flag
-flagged = ["pytest_no_sql_run", "pytest_sql_run"]
-# every merge into main: the Validator pass and Windows (a required check
-# on main); a fixed rule, so a wrong select flag turns the gate red.
-# pytest_macos (macOS, no-SQL suite) is dropped from the plan until it can
-# run reliably on hosted macos runners (the job stays in ci.yml, unplanned).
-into_main = ["validator_pass", "pytest_windows"]
-# hidden_code_report: the diff scan runs once per pull request, not again on
-# merge_group, push to main, a tag, or a manual run
-event_jobs.pull_request = ["pr_text", "rco", "analyze", "hidden_code_report"]
+# (checked out at the workflow pin) reads this.
+always = ["reuse", "hygiene", "hidden_code", "actionlint",
+          "mill_select", "build_pack", "check_pack", "mill_cli_smoke",
+          "precheck", "pytest_sql", "pytest_no_sql", "role_trailer_report",
+          "protocol_select", "pytest_no_sql_run", "pytest_sql_run"]
+flagged = ["pytest", "pytest_py311", "pytest_py313", "pack", "codeql_python", "codeql_actions"]
+into_main = ["pytest_windows", "validator", "validator_pass", "mill_windows"]
+into_release = ["pytest_windows"]
+event_jobs.pull_request = ["rco", "analyze"]
 event_jobs.merge_group = ["analyze"]
 event_jobs.push = ["analyze", "rco"]
-event_jobs.workflow_dispatch = ["pytest_full_no_sql", "pytest_full_sql"]
-# a v* tag push (release.yml calls ci.yml): the full suites again and
-# Windows, before publish
-tag = ["pytest_full_no_sql", "pytest_full_sql", "pytest_windows"]
+event_jobs.workflow_dispatch = ["pytest", "pack", "codeql_python", "codeql_actions", "pytest_full_no_sql", "pytest_full_sql"]
+tag = ["pytest", "pytest_windows", "pack", "pytest_full_no_sql", "pytest_full_sql", "mill_windows"]
+# protocol_conformance runs only when protocol_select selects it.
+flag_events.protocol_conformance.only = []
 
-# the release fold into main runs both full suites
 [fold]
-jobs = ["pytest_full_no_sql", "pytest_full_sql"]
+jobs = ["pytest", "pytest_py311", "pytest_py313", "pytest_windows", "pack", "codeql_python", "codeql_actions", "actionlint", "pytest_full_no_sql", "pytest_full_sql", "mill_windows"]
 base = "main"
 head_prefix = "release/"

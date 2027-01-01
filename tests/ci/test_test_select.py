@@ -79,7 +79,7 @@ def test_real_map_names_only_jobs_ci_yml_gates_on_select() -> None:
     """The path map names the path-selected jobs. pytest_windows is planned
     by the shared into_main rule (ci/gate.toml), not by a select output."""
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    gated = set(re.findall(r"^\s+if: needs\.select\.outputs\.(\w+) == 'true'(?: && .*)?$", ci, re.M))
+    gated = set(re.findall(r"needs\.mill_select\.outputs\.(\w+) == 'true'", ci))
     assert gated == set(ts.KNOWN_JOBS)
     used = {job for _, jobs in ts.load_map() for job in jobs}
     assert used == set(ts.KNOWN_JOBS)
@@ -451,13 +451,13 @@ def _ci_job(name: str) -> str:
     return m.group(0)
 
 
-@pytest.mark.parametrize("name", ["select", "pytest_sql", "pytest_no_sql"])
+@pytest.mark.parametrize("name", ["mill_select", "pytest_sql", "pytest_no_sql"])
 def test_queue_gate_jobs_cannot_swallow_a_failure(name: str) -> None:
     """The ancestry check fails the queue only if nothing masks select's exit."""
     job = _ci_job(name)
     assert "continue-on-error" not in job, name
     assert not re.search(r"\|\|\s*(true|:|exit 0)\b", job), name
-    if name == "select":
+    if name == "mill_select":
         assert re.search(r"^        run: python3 ci/test_select.py --github$", job, re.M), job
 
 

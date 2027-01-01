@@ -19,6 +19,9 @@ judge unchanged:
   selected: red.
 - protocol_select not success: red (the shared judge sees it).
 
+ci.yml ci_gate runs `python3 ci/protocol_gate.py --caller`, which also
+applies mill_select and calls the shared `judge --caller`.
+
 Reads NEEDS and PLAN as the shared judge does. Exit 2 when NEEDS is not
 JSON or the shared judge is missing. The pytest jobs move the shared
 tools to .si4ai-tools/, so the tests find the judge there too.
@@ -73,6 +76,54 @@ def plan_with_protocol(raw_plan: str, needs: dict) -> str:
     return json.dumps(planned, separators=(",", ":"))
 
 
+MILL_SELECT_JOB = "mill_select"
+MILL_SUITES = ("pytest_no_sql_run", "pytest_sql_run")
+
+
+def caller_plan(raw_plan: str, needs: dict) -> tuple[str, list[str]]:
+    """Caller plan adjusted by mill_select and protocol_select.
+
+    mill_select preserves the mill's pull-request and merge-queue selection.
+    A suite is removed from the plan only when mill_select succeeded and
+    explicitly reported false. Missing or invalid selection fails closed.
+    """
+    adjusted = plan_with_protocol(raw_plan, needs)
+    try:
+        planned = json.loads(adjusted) if adjusted else None
+    except ValueError:
+        return adjusted, []
+    if not isinstance(planned, list):
+        return adjusted, []
+    problems = []
+    suites = [job for job in MILL_SUITES if job in planned]
+    if suites:
+        info = needs.get(MILL_SELECT_JOB) or {}
+        outputs = info.get("outputs") or {}
+        if info.get("result") != "success":
+            problems.append("mill_select did not succeed")
+        else:
+            for job in suites:
+                value = str(outputs.get(job, "")).strip().lower()
+                if value == "false":
+                    planned = [p for p in planned if p != job]
+                elif value != "true":
+                    problems.append("mill_select gave no valid selection for " + job)
+    return json.dumps(planned, separators=(",", ":")), problems
+
+
+def caller_main(needs: dict, judge: Path) -> int:
+    adjusted, problems = caller_plan(os.environ.get("PLAN") or "", needs)
+    for problem in problems:
+        print("::error::" + problem)
+    env = dict(os.environ)
+    env["PLAN"] = adjusted
+    print("protocol_select run:", "true" if selected(needs) else "false")
+    rc = subprocess.run(
+        [sys.executable, str(judge), "judge", "--caller"], env=env, check=False
+    ).returncode
+    return 1 if problems and rc == 0 else rc
+
+
 def main() -> int:
     raw_needs = os.environ.get("NEEDS") or "{}"
     try:
@@ -88,6 +139,8 @@ def main() -> int:
         where = ", ".join(str(p) for p in SHARED_JUDGES)
         print("protocol_gate: shared judge missing at %s" % where, file=sys.stderr)
         return 2
+    if sys.argv[1:] == ["--caller"]:
+        return caller_main(needs, judge)
     env = dict(os.environ)
     env["PLAN"] = plan_with_protocol(os.environ.get("PLAN") or "", needs)
     print("protocol_select run:", "true" if selected(needs) else "false")
