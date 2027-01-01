@@ -16,6 +16,7 @@ in which the steps of the model can interleave, inside the stated bounds.
 | `score.pml` | 0.8.0 score moves S1-S6, the Wall writer included |
 | `name.pml` | 0.8.0 retire and reclaim N1-N4, the self-retire token check (card 880), join of a retired name |
 | `activity_history.pml` | card 1125 MVP design (targeted at 0.8.14, nothing built): `replace-body` on mail and todo, `body_updated` as the version (compare-and-set under the item lock), full old body in `activity_history`, in-lock claim lines, bare claims, receipts, retire, a clock that may repeat |
+| `sweep.pml` | 0.9.8 stale sweep (card 1616): idle claimed cards and idle holds whose holder is offline, `--dry-run`, two overlapping sweeps against desk commands |
 | `run.sh` | runs every check with fixed flags, compares each result with its expectation, exits nonzero on any difference or tool error (`--strict`: on any violation) |
 | `SKILL.md` | how the next agent tells whether a change touches the modelled code, reruns the checks, and updates the models |
 
@@ -24,7 +25,7 @@ compiler). One check with its trail: `verify/spin/run.sh W07` (or `A01`, `X01`, 
 
 Last full run: 194 checks on release/0.8.16 head 77ed251 plus the card 1267
 `RUNS` block (`OWNER=2` checked against PR #490 head 047b9f5), 2026-11-20
-(Pacific), in 965 s: 192 matched their expectation (78 `pass`, 114 `violated`
+(PT), in 965 s: 192 matched their expectation (78 `pass`, 114 `violated`
 as expected: findings, mutants, reachability goals, the card 1125 design
 expected-violations and mutations, the card 1144 live wake modes V01-V24, and
 the card 1267 rows K01-K31 and M25-M37). W04 and W19 gave no result: `pan`
@@ -569,6 +570,34 @@ between is refused as held); the override's `hold_force` row (written by
 `emit_force` after the commit, card 941); the stale rule's day count; more
 than one resource per run (H01-H13 cover lock order); the collision score
 itself (`contention_view`, a read over the refusal rows).
+
+## 0.9.8 stale sweep (card 1616, PR #832)
+
+`sweep.pml` models the stale sweep added on release/0.9.8 at 6a7aed8: records/stale_sweep.py, called by the score tick (score_tick.py) and by mill sweep-stale [--dry-run]. It clears claimed cards idle for the threshold (default 7 days, no card update and no tw_start by the volunteer in the window) through cmd_unclaim, and holds idle for the threshold whose holder is not seat_connected through mill_hold_release_other. The scan and each write are separate transactions. Two sweep processes stand for the score tick and a CLI run overlapping. One card, one hold, two desks; each desk takes at most 3 steps (K=3). Desk commands run only while that desk is connected. Time is flags: idle, and recent tw on the card. A generation counter tells a later claim or grant by the same desk from the one the sweep scanned.
+
+The wake path code did not change in 0.9.8; wake.pml is unchanged. holds.pml and todo.pml still describe take, drop, reset, retire and the card moves; the sweep is modelled in sweep.pml only.
+
+Full run on 2027-01-01 (PT): 220 checks on release/0.9.8 6a7aed8 plus `sweep.pml`, all matched their expectation (90 `pass`, 130 `violated`: findings, mutations and reachability), 0 mismatches, in 1439 s. The `sweep.pml` checks: 5 `pass`, 10 `violated`.
+
+| Check | Property | Result |
+| :--- | :--- | :--- |
+| S89 | reachability: the sweep unclaims a stale card and frees an idle offline hold | reached (violated as a goal), so the rows below are not vacuous |
+| S90 | a hold whose holder is connected is never freed by the sweep | **violated**: the holder reconnects after the sweep's second seat_connected check (stale_sweep.py:214) and before mill_hold_release_other (stale_sweep.py:218), which checks the holder name only (sp_hold.sql:329) |
+| S91 | only a hold idle past the threshold is freed by the sweep | **violated**: one sweep frees the hold, the same desk takes it again (fresh), the other sweep, which scanned before, frees the fresh hold; mill_hold_release_other does not check the idle age or the grant |
+| S92 | the sweep never frees a grant made after its scan | **violated**: same trail as S91 |
+| S93 | the sweep never frees a hold held by a desk other than the one it scanned | proved: mill_hold_release_other refuses holder changed; fails on M91 |
+| S94 | the sweep never unclaims a card that is active (updated or tw) at that moment | **violated**: the volunteer updates the card after the scan; cmd_unclaim checks status and volunteer only (sp_cmd.sql:177-207) |
+| S95 | the sweep never unclaims a claim made after its scan | **violated**: after the scan the card is taken over and taken over back by the scanned volunteer; cmd_unclaim then unclaims the newer claim |
+| S96 | the sweep never unclaims a card claimed by a desk other than the one it scanned | proved: cmd_unclaim refuses card:who_may_unclaim; fails on M92 |
+| S97 | --dry-run changes no card and no hold | proved: dry_run returns after the two scans (stale_sweep.py:197-198); fails on M93 |
+| S98 | the card stays consistent (open with no volunteer, claimed with one) | proved |
+| S99 | a hold never has two holders | proved |
+
+The claim sweep does not look at whether the volunteer is connected: an idle claim of a connected desk is cleared. Card 1616 asks for claimed cards idle over 7 days, so this is modelled as the code does it and is not counted as a finding here.
+
+Not modelled: the day count itself and --days (a threshold below 1 becomes 1), the choice of the Admin actor (_pick_sweep_actor), the tw_start query's desk match, and watcher hints sent by the release.
+
+Known difference at 6a7aed8 (card 1719): the live sweep calls `with request_tx(cn):` (`stale_sweep.py:203,217`), but `db.py:579` defines `request_tx(cn, run)`, which takes a callback. Each live item therefore raises, goes to `skipped`, and clears nothing, while the sweep still returns `ok: true`. `sweep.pml` models the write path that the sweep calls, one transaction per item through `cmd_unclaim` or `mill_hold_release_other`, so the races in the table apply once that call succeeds. Dry-run is unaffected.
 
 ## Product-edge sync (card 916)
 
