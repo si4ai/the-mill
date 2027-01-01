@@ -189,3 +189,31 @@ def add_inbox_score_parsers(sub) -> None:
         action="store_true",
         help="write ~/.mill/mill-score-register.ps1 (elevated sc create mill-score)",
     )
+
+    swp = sub.add_parser(
+        "sweep-stale",
+        help="clear claimed cards and offline holds idle >= N days (default 7); --dry-run previews",
+        description=(
+            "Deterministically sweep stale claimed todo cards and idle holds whose holding desk "
+            "is offline (default: >= 7 days idle). Pass --dry-run to preview candidates without "
+            "modifying any card or hold."
+        ),
+    )
+    swp.add_argument(
+        "--days",
+        type=int,
+        default=7,
+        help="idle threshold in days (default: 7)",
+    )
+    swp.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=False,
+        dest="dry_run",
+        help="preview stale claims and offline holds without clearing them",
+    )
+    swp.add_argument(
+        "--actor",
+        default="",
+        help="optional Admin desk name recorded on hold_force releases (default: first Admin desk)",
+    )

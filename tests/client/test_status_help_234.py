@@ -17,6 +17,8 @@ _LOCAL = frozenset(
         "init",
         "score-add",
         "score-tick",
+        "sweep-stale",
+        "handoff",
         "wall",
         "update",
         "install",

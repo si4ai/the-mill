@@ -176,6 +176,13 @@ def add_hold_mail_parsers(sub) -> None:
         dest="allow_long",
         help="silence the soft pointer-first size/log hint for legitimate long notes (4096-char hard cap still applies)",
     )
+    m.add_argument(
+        "--handoff",
+        action="store_true",
+        default=False,
+        dest="handoff",
+        help="validate the outgoing body against the structured handoff contract (Outcome + Claims with path:line evidence) before sending",
+    )
     _cli()._label_flags(m, read=False)
 
     rp = sub.add_parser(
@@ -229,6 +236,13 @@ def add_hold_mail_parsers(sub) -> None:
         default=False,
         dest="allow_long",
         help="silence the soft pointer-first size/log hint for legitimate long notes (4096-char hard cap still applies)",
+    )
+    rp.add_argument(
+        "--handoff",
+        action="store_true",
+        default=False,
+        dest="handoff",
+        help="validate the outgoing body against the structured handoff contract (Outcome + Claims with path:line evidence) before sending",
     )
     _cli()._label_flags(rp, read=False)
 
@@ -326,3 +340,49 @@ def add_hold_mail_parsers(sub) -> None:
         help="with --label, keep an item that wears any named label (default: every named label)",
     )
     tr.add_argument("--json", action="store_true", dest="as_json", help="print the JSON result")
+
+    ho = sub.add_parser(
+        "handoff",
+        help="render or validate a structured desk-to-desk handoff letter (Outcome, Claims with path:line, Constraints, Rationale)",
+        description=(
+            "Build, print, or validate a structured handoff letter for desk-to-desk transitions "
+            "(builder -> validator -> release -> gardener). See docs/protocol/handoff.md."
+        ),
+    )
+    ho.add_argument(
+        "--template",
+        action="store_true",
+        default=False,
+        help="print a blank structured handoff template",
+    )
+    ho.add_argument(
+        "--check",
+        default="",
+        metavar="PATH",
+        help="validate a handoff draft file ('-' for stdin); exits 0 when valid, 1 on schema errors",
+    )
+    ho.add_argument("--from-role", default="", dest="from_role", help="sender role (e.g. builder)")
+    ho.add_argument("--to-role", default="", dest="to_role", help="receiving role (e.g. validator)")
+    ho.add_argument("--outcome", default="", help="1-line outcome with commit SHA / PR URL pointer")
+    ho.add_argument(
+        "--claim",
+        action="append",
+        default=None,
+        dest="claims",
+        help="verifiable claim with path:line evidence (repeatable)",
+    )
+    ho.add_argument(
+        "--constraint",
+        action="append",
+        default=None,
+        dest="constraints",
+        help="explicit constraint or non-goal (repeatable)",
+    )
+    ho.add_argument(
+        "--rationale",
+        action="append",
+        default=None,
+        dest="rationale",
+        help="key decision rationale (repeatable)",
+    )
+    ho.add_argument("--next", default="", dest="next_step", help="concrete next action for receiving desk")

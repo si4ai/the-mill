@@ -133,4 +133,61 @@ def run_wall_score(args, p):
         )
         _cli()._print(row)
         return 0 if row.get("ok") else 1
+    if args.cmd == "sweep-stale":
+        from agent_coord.server.records import connect
+        from agent_coord.server.records.stale_sweep import sweep_stale_claims_and_holds
+
+        cn = connect()
+        try:
+            row = sweep_stale_claims_and_holds(
+                cn,
+                idle_days=int(getattr(args, "days", 7) or 7),
+                dry_run=bool(getattr(args, "dry_run", False)),
+                actor=str(getattr(args, "actor", "") or ""),
+            )
+        finally:
+            try:
+                cn.close()
+            except Exception:
+                pass
+        _cli()._print(row)
+        return 0 if row.get("ok") else 1
+    if args.cmd == "handoff":
+        from pathlib import Path as _P
+        from agent_coord.client.handoff import handoff_template, render_handoff, validate_handoff
+
+        check_path = str(getattr(args, "check", "") or "").strip()
+        if check_path:
+            raw_text = sys.stdin.read() if check_path == "-" else _P(check_path).read_text(encoding="utf-8")
+            errs = validate_handoff(raw_text)
+            _cli()._print({"ok": not errs, "errors": errs})
+            return 0 if not errs else 1
+        if bool(getattr(args, "template", False)) or (
+            not str(getattr(args, "outcome", "") or "").strip()
+            and not (getattr(args, "claims", None) or [])
+        ):
+            print(
+                handoff_template(
+                    from_role=str(getattr(args, "from_role", "") or "builder"),
+                    to_role=str(getattr(args, "to_role", "") or "validator"),
+                ),
+                end="",
+                flush=True,
+            )
+            return 0
+        body_text = render_handoff(
+            outcome=str(getattr(args, "outcome", "") or ""),
+            claims=list(getattr(args, "claims", None) or []),
+            constraints=list(getattr(args, "constraints", None) or []),
+            rationale=list(getattr(args, "rationale", None) or []),
+            next_step=str(getattr(args, "next_step", "") or ""),
+            from_role=str(getattr(args, "from_role", "") or ""),
+            to_role=str(getattr(args, "to_role", "") or ""),
+        )
+        errs = validate_handoff(body_text)
+        if errs:
+            _cli()._print_err({"ok": False, "errors": errs})
+            return 1
+        print(body_text, end="", flush=True)
+        return 0
     return None
