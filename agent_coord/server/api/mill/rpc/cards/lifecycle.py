@@ -389,6 +389,12 @@ def _h_open(c: Book, body: dict[str, Any], project: str, owner: str | None) -> A
     except Exception:
         pass
     _rpc._poke(c, "todo", tid, "open", owner=owner)
+    try:
+        from agent_coord.server.hc_shadow import shadow_card_created
+
+        shadow_card_created(c._cn, tid, need, detail)
+    except Exception:
+        pass
     return rec
 
 def _h_unpark(c: Book, body: dict[str, Any], project: str, owner: str | None) -> Any:

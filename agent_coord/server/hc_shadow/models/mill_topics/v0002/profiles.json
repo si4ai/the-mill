@@ -1,0 +1,41 @@
+{
+  "balanced": {
+    "class_bands": {},
+    "default_band": {
+      "high": 0.4,
+      "low": 0.3,
+      "source": "calibrated:val:balanced"
+    },
+    "gray_fallback": "undecided",
+    "name": "balanced",
+    "preferred_error": "equal",
+    "preset": "balanced",
+    "rationale": "Balanced operating point treats false positives and false negatives equally."
+  },
+  "precision": {
+    "class_bands": {},
+    "default_band": {
+      "high": 0.55,
+      "low": 0.35,
+      "source": "calibrated:val:precision"
+    },
+    "gray_fallback": "reject",
+    "name": "precision",
+    "preferred_error": "false_negative",
+    "preset": "precision",
+    "rationale": "Precision operating point drops uncertain hits."
+  },
+  "recall": {
+    "class_bands": {},
+    "default_band": {
+      "high": 0.35,
+      "low": 0.15,
+      "source": "calibrated:val:recall"
+    },
+    "gray_fallback": "accept",
+    "name": "recall",
+    "preferred_error": "false_positive",
+    "preset": "recall",
+    "rationale": "Topic discovery prefers extra candidate tags over missed topics."
+  }
+}

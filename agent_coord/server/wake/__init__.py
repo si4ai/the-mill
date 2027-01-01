@@ -217,7 +217,7 @@ del _part
 
 
 
-def post_desk(
+def _post_desk_live(
     cn,
     desk: str,
     frame: dict[str, Any],
@@ -497,3 +497,42 @@ def post_desk(
             cn=cn, wake_id=wake_id,
         )
     return "error"
+
+
+def post_desk(
+    cn,
+    desk: str,
+    frame: dict[str, Any],
+    *,
+    hint_id: int | None = None,
+    reason: str = ADDRESSED,
+    room: str | None = None,
+    trailing: str = "",
+    ring: str = "",
+    pending_count: int = 0,
+    wake_id: int = 0,
+) -> str:
+    """Wake an armed desk that is not sitting; see _post_desk_live for outcomes.
+
+    Shadow only: after the live outcome is decided, queue a mill_wake shadow
+    row beside it. The shadow call never raises and never changes the outcome.
+    """
+    outcome = _post_desk_live(
+        cn,
+        desk,
+        frame,
+        hint_id=hint_id,
+        reason=reason,
+        room=room,
+        trailing=trailing,
+        ring=ring,
+        pending_count=pending_count,
+        wake_id=wake_id,
+    )
+    try:
+        from agent_coord.server.hc_shadow import shadow_wake_outcome
+
+        shadow_wake_outcome(desk, frame, outcome, reason=reason, hint_id=hint_id)
+    except Exception:
+        pass
+    return outcome
