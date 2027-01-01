@@ -76,6 +76,12 @@ def _short_ts(val: Any) -> str:
     return s
 
 
+def _full_ts(val: Any) -> str:
+    """A hold stamp with its seconds and zone kept (the repo stamp convention)."""
+    s = str(val or "").strip()
+    return s.replace("T", " ", 1) if len(s) >= 19 and s[4:5] == "-" and s[7:8] == "-" else s
+
+
 def _fmt_labels(labels: Any) -> str:
     if not isinstance(labels, list) or not labels:
         return ""
@@ -416,7 +422,7 @@ def _render_glance(result: Any, env: dict[str, Any]) -> list[str]:
 def _hold_row(item: dict[str, Any]) -> str:
     res = item.get("resource") or item.get("name") or "?"
     holder = item.get("holder") or item.get("owner") or "?"
-    since = _short_ts(item.get("since") or item.get("acquired_at"))
+    since = _full_ts(item.get("since") or item.get("acquired_at"))
     since_s = f" (since {since})" if since else ""
     return f"- **{res}** held by `{holder}`{since_s}"
 
@@ -455,7 +461,7 @@ def _render_hold(result: Any, env: dict[str, Any], cmd: str) -> list[str]:
             if result.get("holder"):
                 out.append(f"- holder: `{result['holder']}`")
             if result.get("since"):
-                out.append(f"- since: {_short_ts(result['since'])}")
+                out.append(f"- since: {_full_ts(result['since'])}")
             return out
         # grouped holds dict
         total = sum(len(v) for v in result.values() if isinstance(v, list))

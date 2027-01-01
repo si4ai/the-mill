@@ -93,7 +93,9 @@ def add_hold_mail_parsers(sub) -> None:
             "F144: the office sends one webhook wake at a time. mill wake-done ends this desk's wake lease; "
             "letters that came during the run ring once more, carrying pending_count and the note. "
             "Without it the lease lapses after the office's wake_lease_s (default 900 s). "
-            "It closes no card: that is mill pass ROSTER NEED --done."
+            "It closes no card: that is mill pass ROSTER NEED --done. "
+            "office knob MILL_WAKE_COALESCE_SEC (default 0, disabled): seconds the office holds "
+            "non-urgent webhook wakes so a burst of letters rings once; set it on the office host to enable."
         ),
     )
     dn.add_argument("--note", default="", help="one line for the next wake (last_note): what you did, what is next")
