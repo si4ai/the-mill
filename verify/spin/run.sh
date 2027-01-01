@@ -262,7 +262,23 @@ X12|activity_history|-DCLOSE=1 -DMUT_EDIT_RETIRED|safety|violated|mutation: repl
 X13|activity_history|-DMUT_APPEND_NOBUMP -DUNIQUE=0|safety|violated|mutation: the append leaves body_updated as it was, a replace from before it passes (P3)
 X14|activity_history|-DMUT_APPEND_NOBUMP|safety|violated|same with the UNIQUE key: on a never-edited item old_updated is NULL and NULLs never collide, so the append is still lost (P3)
 X15|activity_history|-DMUT_NOREAD_NULL|safety|violated|mutation: no last read is sent as NULL; on a never-edited item a desk replaces text it never read (P3)
+S89|sweep||ltl:reach_sweep|violated|reachability: the sweep does unclaim a stale card and free an idle offline hold, so the checks above are not vacuous
+S90|sweep||ltl:hold_online_kept|violated|FINDING 0.9.8 (card 1616): the holder reconnects after the second sweep seat_connected check and before mill_hold_release_other, which does not check the seat: a hold whose holder is connected is freed
+S91|sweep||ltl:hold_idle_only|violated|FINDING 0.9.8: mill_hold_release_other checks the holder name, not the idle age or the grant: the first sweep frees the hold, the same desk takes it again, the second sweep frees the fresh hold
+S92|sweep||ltl:hold_same_grant|violated|FINDING 0.9.8: same trail as S91: the sweep frees a grant made after its scan, because the same desk holds it again
+S93|sweep||ltl:hold_expect_holder|pass|mill_hold_release_other refuses when the holder is not the expected holder (holder changed): the sweep never frees a hold of another desk
+S94|sweep||ltl:claim_active_kept|violated|FINDING 0.9.8: cmd_unclaim checks status and volunteer, not todo.updated or recent tw_start: a card updated after the scan is still unclaimed
+S95|sweep||ltl:claim_same_claim|violated|FINDING 0.9.8: after the scan the card is taken over and taken over back by the scanned volunteer: cmd_unclaim unclaims the newer claim
+S96|sweep||ltl:claim_expect_vol|pass|cmd_unclaim refuses a card claimed by another desk (card:who_may_unclaim): the sweep never unclaims a claim of another desk
+S97|sweep|-DDRY=1|ltl:dry_no_change|pass|--dry-run returns after the two scans: no card and no hold changes
+S98|sweep||ltl:card_consistent_p|pass|after the sweep the card is open with no volunteer, or unchanged: never claimed with no volunteer or open with one
+S99|sweep||ltl:hold_one_owner|pass|the sweep frees a hold or leaves it: a hold never has two holders
+M90|sweep|-DMUT_SCAN_CONNECTED|ltl:hold_online_kept|violated|mutation: the hold scan keeps holds whose holder is connected (keeps the offline filter of the scan visible)
+M91|sweep|-DMUT_HOLD_NO_EXPECT|ltl:hold_expect_holder|violated|mutation: release_other frees the hold whoever holds it now (keeps S93 from being vacuous)
+M92|sweep|-DMUT_CLAIM_ANY_VOL|ltl:claim_expect_vol|violated|mutation: cmd_unclaim skips who-may-unclaim (keeps S96 from being vacuous)
+M93|sweep|-DDRY=1 -DMUT_DRY_WRITES|ltl:dry_no_change|violated|mutation: dry_run does not return before the writes (keeps S97 from being vacuous)
 '
+
 
 fail=0; n=0; t0=$(date +%s)
 printf '%-4s %-9s %-9s %-6s %12s %7s %6s  %s\n' id expect got mode states depth secs what
