@@ -117,6 +117,11 @@ def command_rollup(cn, desk_id: int | None = None, card: int | None = None, days
 
     desk_id keeps one desk; card keeps the runs started with that card. Read-only.
     """
+    from . import daily_buckets
+
+    if desk_id is not None and card is None and 1 <= int(days) <= daily_buckets.MAX_BUCKET_DAYS:
+        return daily_buckets.read_command_rollup(cn, int(desk_id), days=int(days), limit=int(limit))
+
     from agent_coord.server.records.doing_errors import CMD_SQL
 
     where = ["s.activity_type = 'doing'", "s.to_state = 'active'", "s.reason = 'tw_start'",
@@ -322,6 +327,10 @@ def run_rollup(cn, by: str, days: int = 30, limit: int = 20) -> list[dict[str, A
     """Per card or per PR over the last DAYS days: runs, bytes_in, bytes_out, run_min; most bytes first."""
     if by not in _doing.RUN_ROLLUP_KEYS:
         raise ValueError(f"run_rollup: by must be one of {_doing.RUN_ROLLUP_KEYS}")
+    from . import daily_buckets
+
+    if 1 <= int(days) <= daily_buckets.MAX_BUCKET_DAYS:
+        return daily_buckets.read_run_rollup(cn, by, days=int(days), limit=int(limit))
     path = "$." + by
     cur = cn.cursor(dictionary=True)
     try:
@@ -364,6 +373,10 @@ def token_rollup(cn, desk_id: int, days: int = TOKEN_DAYS) -> dict[str, int]:
     tokens sums the reported counts only. A run with tokens_na counts in na; a run with neither
     counts in missing. Missing and N/A runs are never added as zero.
     """
+    from . import daily_buckets
+
+    if 1 <= int(days) <= daily_buckets.MAX_BUCKET_DAYS:
+        return daily_buckets.read_token_rollup(cn, int(desk_id), days=int(days))
     cur = cn.cursor(dictionary=True)
     try:
         cur.execute(

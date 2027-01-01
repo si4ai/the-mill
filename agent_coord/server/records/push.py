@@ -236,6 +236,32 @@ def take(cn, desk: str) -> list[dict]:
         edge_refused(cn, "mill_push_take")
         raise
     edge_refused(cn, "mill_push_take")
+    if rows:
+        try:
+            from datetime import datetime
+            from agent_coord.server.records.doing import daily_buckets
+
+            cur = cn.cursor(dictionary=True)
+            try:
+                cur.execute(
+                    "SELECT id, UTC_TIMESTAMP(6) AS now_utc FROM name"
+                    " WHERE type = 'desk' AND name = %s AND deleted IS NULL LIMIT 1",
+                    (bare(desk, CONST_DESK),),
+                )
+                drow = cur.fetchone()
+            finally:
+                cur.close()
+            if drow:
+                now_utc = drow["now_utc"]
+                samples = [
+                    int(round(max(0.0, (now_utc - r["created"]).total_seconds() * 1000)))
+                    for r in rows
+                    if isinstance(r.get("created"), datetime)
+                ]
+                if samples:
+                    daily_buckets.record_wake_taken(cn, int(drow["id"]), samples)
+        except Exception:
+            pass
     return _items(rows)
 
 

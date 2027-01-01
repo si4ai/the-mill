@@ -39,6 +39,9 @@ CREATE PROCEDURE mill_floor_part(
   IN p_part VARCHAR(16)
 )
 BEGIN
+  DECLARE v_now DATETIME(6);
+  -- Read the clock once: MILL_NOW() inside WHERE is NOT DETERMINISTIC and stops a range read.
+  SET v_now = MILL_NOW();
   CREATE TEMPORARY TABLE IF NOT EXISTS mill_floor_desk (
     desk_id BIGINT UNSIGNED NOT NULL PRIMARY KEY
   );
@@ -49,7 +52,9 @@ BEGIN
     SELECT
       IFNULL(dsk.name, '') AS owner, IFNULL(dsk.type, '') AS owner_type,
       -- Card 1207: how many doings (live tw runs) the desk is running; no focus text, no waiting_on.
-      (SELECT COUNT(*) FROM doing g WHERE g.desk_id = h.desk_id AND MILL_DOING_LIVE(g.id)) AS doing_n,
+      (SELECT COUNT(*) FROM doing g WHERE g.desk_id = h.desk_id AND (SELECT COUNT(*) FROM transition e
+                     WHERE e.activity_type = 'doing' AND e.activity_id = g.id
+                       AND e.to_state IN ('finished', 'failed', 'stale', 'cleared')) = 0) AS doing_n,
       IF(h.time_connect IS NOT NULL AND (h.time_disconnect IS NULL OR h.time_connect >= h.time_disconnect), 1, 0) AS alive,
       IFNULL(h.lan_ip, '') AS lan_ip,
       '' AS roster_id,
@@ -64,7 +69,7 @@ BEGIN
         (p_kind = 'lan' AND h.lan_ip = p_id AND (
             (h.time_connect IS NOT NULL AND (h.time_disconnect IS NULL OR h.time_connect >= h.time_disconnect))
             OR (h.time_disconnect IS NOT NULL
-                AND h.time_disconnect >= MILL_NOW() - INTERVAL 1 DAY
+                AND h.time_disconnect >= v_now - INTERVAL 1 DAY
                 AND (h.time_connect IS NULL OR h.time_disconnect > h.time_connect))
         ))
         OR (p_kind = 'role' AND fd.desk_id IS NOT NULL)
@@ -206,7 +211,10 @@ CREATE PROCEDURE mill_floor_fp(
 )
 BEGIN
   DECLARE v_proj BIGINT UNSIGNED DEFAULT NULL;
+  DECLARE v_now DATETIME(6);
 
+  -- Read the clock once: MILL_NOW() inside WHERE is NOT DETERMINISTIC and stops a range read.
+  SET v_now = MILL_NOW();
   IF p_kind <> 'project' THEN
     CREATE TEMPORARY TABLE IF NOT EXISTS mill_floor_desk (
       desk_id BIGINT UNSIGNED NOT NULL PRIMARY KEY
@@ -311,7 +319,7 @@ BEGIN
         (p_kind = 'lan' AND h.lan_ip = p_id AND (
             (h.time_connect IS NOT NULL AND (h.time_disconnect IS NULL OR h.time_connect >= h.time_disconnect))
             OR (h.time_disconnect IS NOT NULL
-                AND h.time_disconnect >= MILL_NOW() - INTERVAL 1 DAY
+                AND h.time_disconnect >= v_now - INTERVAL 1 DAY
                 AND (h.time_connect IS NULL OR h.time_disconnect > h.time_connect))
         ))
         OR (p_kind = 'role' AND h.desk_id IN (SELECT desk_id FROM mill_floor_desk))

@@ -66,6 +66,10 @@ def _minus(spans: list[tuple[float, float]], cut: list[tuple[float, float]]) -> 
 
 
 def time_shares(cn, desk_id: int, days: int = DAYS) -> dict[str, int] | None:
+    from . import daily_buckets
+
+    if 1 <= int(days) <= daily_buckets.MAX_BUCKET_DAYS:
+        return daily_buckets.read_time_shares(cn, int(desk_id), days=int(days))
     rows = _rows(
         cn,
         "SELECT activity_id, at, from_state, to_state, reason FROM transition"
@@ -110,6 +114,10 @@ def time_shares(cn, desk_id: int, days: int = DAYS) -> dict[str, int] | None:
 
 
 def wake_round_trip(cn, desk_id: int, days: int = DAYS) -> dict[str, int]:
+    from . import daily_buckets
+
+    if 1 <= int(days) <= daily_buckets.MAX_BUCKET_DAYS:
+        return daily_buckets.read_wake_round_trip(cn, int(desk_id), days=int(days))
     out: dict[str, int] = {}
     rings = _rows(
         cn,
