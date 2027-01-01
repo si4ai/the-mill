@@ -18,7 +18,7 @@ import yaml
 
 from tests.shared_github import SHARED_PIN, VALIDATOR_PIN
 
-RELEASE_PIN = "72e9d4239b8b4adafe795cb5182b66870732ff04"
+RELEASE_PIN = "643eeed1fd8ee8593d07a564b040f711a1dd3c93"
 
 ROOT = Path(__file__).resolve().parents[2]
 WF = ROOT / ".github" / "workflows"
