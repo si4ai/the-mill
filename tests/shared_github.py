@@ -24,15 +24,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Must equal every `uses: si4ai/.github/...@<sha>` pin and the CI checkout ref
 # (tests/install/test_github_workflows.py checks this).
-SHARED_PIN = "01a85e5f5415e6682930eecc1485723719c457df"
-# The validator_pass call alone may sit ahead of SHARED_PIN: a4ed2749 carries
-# the check_validator_pass.py fix for a trailing (#N) that is a card number.
-VALIDATOR_PIN = "a4ed2749d9cdb417497e06c2482d99e0ad79146f"
+SHARED_PIN = "72e9d4239b8b4adafe795cb5182b66870732ff04"
+VALIDATOR_PIN = "72e9d4239b8b4adafe795cb5182b66870732ff04"
 
 
 def shared_tools() -> Path:
     """The tools/ folder of si4ai/.github at SHARED_PIN."""
     tools = ROOT / ".si4ai-tools"
+    # ci-core.yml leaves the pinned shared checkout in .si4ai-github/.
+    core = ROOT / ".si4ai-github" / "tools"
+    if not (tools / "check_pr_text.py").is_file() and (core / "check_pr_text.py").is_file():
+        tools = core
     if not (tools / "check_pr_text.py").is_file():
         if os.environ.get("CI"):
             raise RuntimeError("shared si4ai/.github tools missing at .si4ai-tools/ (failing closed in CI)")

@@ -1,9 +1,12 @@
-"""Card 1520: ci.yml only calls the shared skip logic in si4ai/.github; it keeps no copy."""
+"""Card 1520: ci.yml delegates reuse to the shared si4ai/.github ci-core.yml; it keeps no copy."""
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,52 +23,58 @@ def test_no_local_copy_of_the_skip_logic():
     assert not (ROOT / "ci" / "reuse_pass.py").exists()
 
 
-def test_reuse_job_calls_the_shared_action_at_the_pin_read_only():
-    job = JOBS["reuse"]
-    assert job["permissions"] == {"contents": "read", "actions": "read", "checks": "read", "pull-requests": "read"}
-    (step,) = job["steps"]
-    assert step["uses"] == f"si4ai/.github/.github/actions/reuse-pass@{SHARED_PIN}"
-    assert step["with"]["jobs"].split() == list(SELECTED)
-    assert "never-base" not in step["with"], "the default never-base (main) must stand"
+def test_core_owns_reuse_at_the_pin_read_only():
+    import tomllib
+
+    assert "reuse" not in JOBS
+    core = JOBS["core"]
+    assert core["uses"] == f"si4ai/.github/.github/workflows/ci-core.yml@{SHARED_PIN}"
+    for permission in ("contents", "actions", "checks", "pull-requests"):
+        assert core["permissions"][permission] == "read"
+    cfg = tomllib.loads((ROOT / "ci" / "gate.toml").read_text(encoding="utf-8"))
+    assert "reuse" in cfg["always"]
 
 
-def test_only_the_selected_linux_jobs_can_skip_and_they_record_their_key():
+def test_selected_linux_jobs_run_whenever_mill_select_selects_them():
+    # The caller gate has no reuse exception: a selected mill suite must succeed.
     for name in SELECTED:
         job = JOBS[name]
-        assert "reuse" in job["needs"]
-        assert job["if"] == f"needs.select.outputs.{name} == 'true' && fromJSON(needs.reuse.outputs.passed).{name} == ''"
-        keys = [s for s in job["steps"] if str(s.get("uses", "")).startswith("si4ai/.github/.github/actions/reuse-key@")]
-        assert len(keys) == 1 and keys[0]["with"] == {"job": name}
-        assert keys[0]["uses"].endswith(SHARED_PIN)
-        names = [s.get("name") for s in job["steps"]]
-        assert "${{ steps.%s.outputs.key }}" % keys[0]["id"] in names
-    for name in ("pytest_windows", "pytest_full_no_sql", "pytest_full_sql", "precheck"):
+        assert job["needs"] == ["core", "mill_select", "build_pack"]
+        assert f"needs.mill_select.outputs.{name} == 'true'" in job["if"]
+        assert "reuse" not in job["if"]
+    for name in ("mill_windows", "pytest_full_no_sql", "pytest_full_sql", "precheck"):
         assert "reuse" not in str(JOBS[name].get("needs")) + str(JOBS[name].get("if")), name
 
 
-def test_the_required_wrappers_accept_skipped_only_with_a_link():
-    for wrapper, run in (("pytest_sql", "pytest_sql_run"), ("pytest_no_sql", "pytest_no_sql_run")):
-        job = JOBS[wrapper]
-        assert "reuse" in job["needs"]
-        env = job["steps"][0]["env"]
-        assert env["REUSED"].endswith(f"fromJSON(needs.reuse.outputs.passed).{run} || '' }}}}")
-        script = job["steps"][0]["run"]
-        assert '[ "$RUN_RESULT" = skipped ] && [ -n "$REUSED" ]' in script
+@pytest.mark.skipif(sys.platform == "win32", reason="workflow wrapper runs in bash")
+@pytest.mark.parametrize("wrapper", ["pytest_sql", "pytest_no_sql"])
+@pytest.mark.parametrize(
+    ("select", "selected", "run", "green"),
+    [
+        ("success", "true", "success", True),
+        ("success", "false", "skipped", True),
+        ("success", "true", "skipped", False),
+        ("success", "true", "failure", False),
+        ("failure", "", "skipped", False),
+        ("skipped", "false", "skipped", False),
+    ],
+)
+def test_the_required_wrappers_fail_closed(wrapper, select, selected, run, green):
+    job = JOBS[wrapper]
+    assert job["needs"] == ["core", "mill_select", wrapper + "_run"]
+    step = job["steps"][0]
+    env = dict(os.environ, SELECT_RESULT=select, SELECTED=selected, RUN_RESULT=run)
+    proc = subprocess.run(["bash", "-e", "-c", step["run"]], env=env, capture_output=True, text=True)
+    assert (proc.returncode == 0) is green, proc.stderr
 
 
-def test_ci_gate_judges_with_the_shared_tools_and_the_reuse_evidence():
-    """The one gate job checks out si4ai/.github at SHARED_PIN and passes the
-    reuse outputs to the shared judge, which proves a reused skip again."""
-    job = yaml.safe_load((WF / "ci.yml").read_text(encoding="utf-8"))["jobs"]["ci_gate"]
-    assert "reuse" in job["needs"]
+def test_ci_gate_judges_with_the_shared_tools_and_the_core_result():
+    job = JOBS["ci_gate"]
+    assert "core" in job["needs"]
     co = [s for s in job["steps"] if s.get("with", {}).get("repository") == "si4ai/.github"]
     assert len(co) == 1 and co[0]["with"]["ref"] == SHARED_PIN
-    judge = job["steps"][-1]
-    # card 1632: ci_gate judges through ci/protocol_gate.py, which adds
-    # protocol_conformance to the plan when protocol_select selected it
-    # and then calls the shared judge unchanged.
-    assert judge["run"] == "python3 ci/protocol_gate.py"
-    wrapper = (WF.parents[1] / "ci" / "protocol_gate.py").read_text(encoding="utf-8")
-    assert "gate_plan.py" in wrapper and '"judge"' in wrapper
-    assert judge["env"]["REUSED"] == "${{ needs.reuse.outputs.passed }}"
-    assert judge["env"]["REUSE_KEYS"] == "${{ needs.reuse.outputs.keys }}"
+    judge = next(s for s in job["steps"] if s.get("name") == "judge caller gate")
+    assert judge["run"] == "python3 ci/protocol_gate.py --caller"
+    wrapper = (ROOT / "ci" / "protocol_gate.py").read_text(encoding="utf-8")
+    assert "gate_plan.py" in wrapper and '"judge", "--caller"' in wrapper
+    assert judge["env"]["CORE_OK"] == "$" + "{{ needs.core.outputs.core_ok }}"

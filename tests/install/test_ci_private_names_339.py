@@ -21,6 +21,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 WF = ROOT / ".github" / "workflows"
@@ -126,7 +127,7 @@ def test_workflows_hand_the_secret_to_every_check_pack_run() -> None:
     ci = (WF / "ci.yml").read_text(encoding="utf-8")
     rel = (WF / "release.yml").read_text(encoding="utf-8")
     secret = "${{ secrets.MILL_PRIVATE_NAMES }}"
-    assert "workflow_call:\n    secrets:\n      MILL_PRIVATE_NAMES:\n        required: true" in ci
+    assert yaml.safe_load(ci)["jobs"]["core"]["secrets"] == {"PRIVATE_NAMES": secret}, "shared core pack"
     step = _job(ci, "check_pack").split("python tools/check_pack.py dist", 1)[0].rsplit("\n      - ", 1)[1]
     assert f"MILL_PRIVATE_NAMES: {secret}" in step, "ci check_pack"
     # the shared release build maps its PRIVATE_NAMES secret to MILL_PRIVATE_NAMES

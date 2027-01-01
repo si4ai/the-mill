@@ -56,7 +56,9 @@ def _selected(paths: list[str]) -> bool:
 
 def test_protocol_select_always_runs_and_reports_run():
     job = JOBS["protocol_select"]
-    assert "if" not in job and "needs" not in job
+    assert job["needs"] == ["core"]
+    assert "needs.core.outputs.pre_ci_ok == 'true'" in job["if"]
+    assert "contains(fromJSON(needs.core.outputs.plan || '[]'), 'protocol_select')" in job["if"]
     assert job["outputs"]["selected"] == "${{ steps.filter.outputs.selected }}"
 
 
@@ -106,7 +108,8 @@ def test_every_spin_token_test_is_a_protocol_path_and_runs_in_the_job():
 
 def test_protocol_conformance_runs_only_when_selected_and_checks_spin():
     job = JOBS["protocol_conformance"]
-    assert job["if"] == "needs.protocol_select.outputs.selected == 'true'"
+    assert job["if"].endswith("needs.protocol_select.outputs.selected == 'true'")
+    assert "needs.core.outputs.pre_ci_ok == 'true'" in job["if"]
     assert "protocol_select" in job["needs"]
     runs = [str(s.get("run", "")) for s in job["steps"]]
     assert sum("verify/spin/run.sh" in r for r in runs) == 1
@@ -117,8 +120,8 @@ def test_protocol_conformance_runs_only_when_selected_and_checks_spin():
 def test_ci_gate_needs_both_protocol_jobs_and_uses_the_protocol_gate():
     gate = JOBS["ci_gate"]
     assert "protocol_select" in gate["needs"] and "protocol_conformance" in gate["needs"]
-    judge = [s for s in gate["steps"] if s.get("name") == "Judge the plan"]
-    assert len(judge) == 1 and judge[0]["run"] == "python3 ci/protocol_gate.py"
+    judge = [s for s in gate["steps"] if s.get("name") == "judge caller gate"]
+    assert len(judge) == 1 and judge[0]["run"] == "python3 ci/protocol_gate.py --caller"
     import tomllib
     cfg = tomllib.loads((ROOT / "ci" / "gate.toml").read_text(encoding="utf-8"))
     assert "protocol_select" in cfg["always"]
@@ -221,3 +224,42 @@ def test_failed_protocol_select_is_red(select):
 
 def test_missing_plan_is_red():
     assert _gate(_needs("false", "skipped"), None) == 1
+
+
+def _caller_gate(selected: str = "true", suite: str = "success", core_ok: str = "true",
+                 selector: str = "success", protocol: str = "false", conformance: str = "skipped") -> int:
+    shared_tools()
+    needs = {
+        "core": {"result": "success"},
+        "mill_select": {"result": selector, "outputs": {"pytest_sql_run": selected, "pytest_no_sql_run": selected}},
+        "pytest_sql_run": {"result": suite},
+        "pytest_no_sql_run": {"result": suite},
+        "protocol_select": {"result": "success", "outputs": {"selected": protocol}},
+        "protocol_conformance": {"result": conformance},
+    }
+    plan = ["mill_select", "pytest_sql_run", "pytest_no_sql_run", "protocol_select"]
+    env = dict(os.environ, NEEDS=json.dumps(needs), PLAN=json.dumps(plan), CORE_OK=core_ok)
+    proc = subprocess.run([sys.executable, "ci/protocol_gate.py", "--caller"], cwd=ROOT, env=env,
+                          capture_output=True, text=True)
+    return proc.returncode
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "expected"),
+    [
+        ({}, 0),
+        ({"selected": "false", "suite": "skipped"}, 0),
+        ({"suite": "skipped"}, 1),
+        ({"suite": "failure"}, 1),
+        ({"suite": "cancelled"}, 1),
+        ({"selected": "false", "suite": "success"}, 1),
+        ({"selected": "", "suite": "skipped"}, 1),
+        ({"selector": "failure", "selected": "false", "suite": "skipped"}, 1),
+        ({"core_ok": "false"}, 1),
+        ({"protocol": "true", "conformance": "success"}, 0),
+        ({"protocol": "true", "conformance": "skipped"}, 1),
+        ({"protocol": "false", "conformance": "success"}, 1),
+    ],
+)
+def test_caller_gate_follows_mill_and_protocol_selection(kwargs, expected):
+    assert _caller_gate(**kwargs) == expected

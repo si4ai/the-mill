@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 WF = ROOT / ".github" / "workflows"
@@ -109,7 +110,7 @@ def test_report_runs_on_pull_request_and_push_to_main_only() -> None:
     pull_request and on every push, never on merge_group or workflow_dispatch."""
     from tests import shared_gate as gate_plan
 
-    assert "contains(fromJSON(needs.select.outputs.plan || '[]'), 'rco')" in _rco_job()
+    assert "contains(fromJSON(needs.core.outputs.plan || '[]'), 'rco')" in _rco_job()
     assert "rco" in gate_plan.plan({}, {"EVENT_NAME": "pull_request", "PR_BASE_REF": "main"})
     assert "rco" in gate_plan.plan({}, {"EVENT_NAME": "push", "PUSH_REF": "refs/heads/main"})
     for env in ({"EVENT_NAME": "merge_group", "MQ_BASE_REF": "refs/heads/main"},
@@ -147,8 +148,7 @@ def test_rco_is_the_exact_release_from_the_hash_lock() -> None:
 
 def test_permissions_are_read_only() -> None:
     code = _rco_job()
-    top = _code(CI).split("\njobs:\n", 1)[0]
-    assert "permissions:\n  contents: read\n" in top
+    assert yaml.safe_load(_code(CI))["permissions"] == {}
     rco_job = code
     assert "    permissions:\n      contents: read\n      pull-requests: read\n" in rco_job
     assert "write" not in rco_job and "secrets." not in code
