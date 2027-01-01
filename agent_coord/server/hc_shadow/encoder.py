@@ -54,7 +54,7 @@ def _load(model_name: str) -> Any:
     if not package_present():
         raise EncoderUnavailable("encoder_package_missing")
     try:
-        from sentence_transformers import SentenceTransformer  # type: ignore[import-not-found]
+        from sentence_transformers import SentenceTransformer  # type: ignore[import-not-found]  # optional encoder, absent unless installed
 
         return SentenceTransformer(model_name, device="cpu", local_files_only=True)
     except Exception as exc:
