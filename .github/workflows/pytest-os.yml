@@ -7,7 +7,7 @@
 # macOS-only macos-check.yml; delete that file when migrating to avoid duplicates.
 # Passing runs record a v2 reuse-key fingerprint so
 # follow-up PR, merge_group, fold, and push runs can skip unchanged OS tests.
-# Replace 72e9d4239b8b4adafe795cb5182b66870732ff04 with the same sha as ci.yml and pr_text.yml.
+# Replace 643eeed1fd8ee8593d07a564b040f711a1dd3c93 with the same sha as ci.yml and pr_text.yml.
 name: pytest-os
 
 on:
@@ -58,7 +58,7 @@ jobs:
       actions: read
       checks: read
       pull-requests: read
-    uses: si4ai/.github/.github/workflows/pytest_os.yml@72e9d4239b8b4adafe795cb5182b66870732ff04
+    uses: si4ai/.github/.github/workflows/pytest_os.yml@643eeed1fd8ee8593d07a564b040f711a1dd3c93
     with:
       python_versions: ${{ inputs.python_versions || '["3.10", "3.13"]' }}
       daily_os_check: true
