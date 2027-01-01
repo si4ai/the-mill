@@ -243,8 +243,9 @@ def sweep(cn) -> list[dict[str, Any]]:
     try:
         cur.execute(
             "SELECT t.id, t.desk_id, n.name FROM mail_to t JOIN name n ON n.id = t.desk_id"
+            " JOIN (SELECT MILL_NOW() AS n) clk"
             " WHERE t.type = 'mail' AND t.turn_until IS NOT NULL AND t.turn_end IS NULL"
-            " AND t.turn_until <= MILL_NOW() ORDER BY t.turn_until, t.id LIMIT 200"
+            " AND t.turn_until <= clk.n ORDER BY t.turn_until, t.id LIMIT 200"
         )
         due = [(int(a), int(b), str(c)) for a, b, c in cur.fetchall() or []]
     finally:
@@ -256,9 +257,10 @@ def sweep(cn) -> list[dict[str, Any]]:
         cur = cn.cursor()
         try:
             cur.execute(
-                "UPDATE mail_to SET turn_end = %s, asked = IF(%s, asked, 0)"
+                "UPDATE mail_to JOIN (SELECT MILL_NOW() AS n) clk"
+                " SET turn_end = %s, asked = IF(%s, asked, 0)"
                 " WHERE type = 'mail' AND id = %s AND desk_id = %s"
-                " AND turn_until IS NOT NULL AND turn_end IS NULL AND turn_until <= MILL_NOW()",
+                " AND turn_until IS NOT NULL AND turn_end IS NULL AND turn_until <= clk.n",
                 ("closed" if closed else "expired", 1 if closed else 0, mid, did),
             )
             won = int(cur.rowcount or 0) == 1

@@ -295,7 +295,14 @@ BEGIN
       -- Card 1207: the minutes of the live doings (tw runs) for this card (tw_start meta.card), not focus rows.
       SELECT IFNULL(SUM(TIMESTAMPDIFF(MINUTE, g.created, v_now)), 0) INTO v_doing
         FROM doing g
-       WHERE MILL_DOING_CARD(g.id) = p_card AND MILL_DOING_LIVE(g.id);
+       WHERE (SELECT CAST(JSON_UNQUOTE(JSON_EXTRACT(s.meta, '$.card')) AS UNSIGNED)
+                FROM transition s FORCE INDEX (idx_type_id_at)
+               WHERE s.activity_type = 'doing' AND s.activity_id = g.id AND s.reason = 'tw_start'
+                 AND JSON_EXTRACT(s.meta, '$.card') IS NOT NULL
+               ORDER BY s.id LIMIT 1) = p_card
+         AND NOT EXISTS (SELECT 1 FROM transition e
+                          WHERE e.activity_type = 'doing' AND e.activity_id = g.id
+                            AND e.to_state IN ('finished', 'failed', 'stale', 'cleared'));
       IF IFNULL(v_doing, 0) = 0 THEN SET v_doing = NULL; END IF;
     ELSEIF p_step = 'done' THEN
       SET v_kind = 'shipped';
