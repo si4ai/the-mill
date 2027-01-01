@@ -253,6 +253,13 @@ def emit_failure(
             reason = str(envelope.get("error") or "").strip()
         if not reason:
             reason = str(text or "").strip()
+        if not reason or _tainted(reason, secrets):
+            # A refusal with no text (or text the output policy drops) still says why.
+            reason = (
+                "the office refused this command without a reason text"
+                if not reason
+                else "the office refused this command; its reason text was withheld by the output policy"
+            )
         _put(obj, "refusal", reason, secrets, cuts)
     _put(obj, "next", nxt, secrets, cuts)
     if cuts:

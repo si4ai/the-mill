@@ -5,7 +5,7 @@ backend-path = ["build_backend"]
 
 [project]
 name = "the-mill"
-version = "0.9.6rc1"
+version = "0.9.6"
 description = "Office for AI desks: mill-wall HTTPS, mill connect, MAIL/TODO/HOLD. Agent skills (and mill to back them) so coordination is glanceable."
 readme = "README.md"
 license = "Apache-2.0"
@@ -76,6 +76,7 @@ agent_coord = [
   "docs/protocol/usecases.md",
   "docs/protocol/commands.md",
   "docs/protocol/cli-desk.md",
+  "docs/protocol/mail-budget.md",
   "docs/protocol/cli-install.md",
   "docs/protocol/cli-admin.md",
   "docs/protocol/skill.md",

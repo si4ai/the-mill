@@ -18,6 +18,8 @@ import yaml
 
 from tests.shared_github import SHARED_PIN, VALIDATOR_PIN
 
+RELEASE_PIN = "346761020eac05711b38354000ab715bdab256a5"
+
 ROOT = Path(__file__).resolve().parents[2]
 WF = ROOT / ".github" / "workflows"
 USES_RE = re.compile(r"^\s*-?\s*uses:\s*(\S+)", re.M)
@@ -100,7 +102,11 @@ def test_publish_jobs_are_gated_by_environment_and_event() -> None:
     assert "name: pypi" in pypi and "startsWith(github.ref, 'refs/tags/v')" in pypi
     assert "testpypi" not in text.casefold() and "test.pypi.org" not in text
     jobs = set(re.findall(r"^  (\w+):\n    ", text.split("\njobs:\n", 1)[1], re.M))
-    assert jobs == {"ci", "verify", "pass_gate", "publish_pypi"}, jobs
+    assert jobs == {"build", "pass_gate", "publish_pypi"}, jobs
+    # no ci.yml call reruns the suites at the tag: the shared build proves
+    # ci_gate already passed on this tree (ci_check: passed, the default).
+    assert "uses: ./.github/workflows/ci.yml" not in text
+    assert "ci_check: rerun" not in text
 
 def test_publish_waits_for_the_validator_pass_gate() -> None:
     """no pypi publish without a validator pass at the tagged code (shared gate, on tag pushes only)."""
@@ -108,12 +114,13 @@ def test_publish_waits_for_the_validator_pass_gate() -> None:
     gate = _job(text, "pass_gate")
     assert re.search(r"uses: si4ai/\.github/\.github/workflows/release_pass_gate\.yml@[0-9a-f]{40}", gate), gate
     assert "startsWith(github.ref, 'refs/tags/v')" in gate and "github.event_name == 'push'" in gate
-    assert "needs: [verify, pass_gate]" in _job(text, "publish_pypi")
+    assert "needs: [build, pass_gate]" in _job(text, "publish_pypi")
 
 def test_publish_job_is_oidc_in_pypi_env_with_pinned_action() -> None:
     pypi = _job(_code(WF / "release.yml"), "publish_pypi")
     assert "id-token: write" in pypi and "name: pypi" in pypi
-    assert re.search(r"uses: pypa/gh-action-pypi-publish@[0-9a-f]{40}", pypi), pypi
+    # the shared composite publish action runs the pinned pypa publish action
+    assert "uses: si4ai/.github/actions/publish-pypi@" + RELEASE_PIN in pypi, pypi
     assert "password" not in pypi and "secrets." not in pypi and "repository-url" not in pypi
 
 def test_ci_and_codeql_never_publish() -> None:
@@ -125,8 +132,8 @@ def test_ci_and_codeql_never_publish() -> None:
 def test_tree_hygiene_runs_wherever_check_pack_runs() -> None:
     """S-11: whole-tree hygiene drift fails CI, not only the local hook."""
     ci = _job((WF / "ci.yml").read_text(encoding="utf-8"), "check_pack")
-    verify = _job((WF / "release.yml").read_text(encoding="utf-8"), "verify")
-    for name, job in (("ci check_pack", ci), ("release verify", verify)):
+    verify = _job((WF / "release.yml").read_text(encoding="utf-8"), "build")
+    for name, job in (("ci check_pack", ci), ("release build", verify)):
         assert "python tools/check_pack.py dist" in job, name
         assert "python tools/precommit_hygiene.py tree" in job, name
 
@@ -291,7 +298,8 @@ def _perm_block(text: str) -> dict[str, str]:
 
 def test_permissions_are_minimal() -> None:
     """Top level read-only (release: none); id-token: write only in publish_pypi."""
-    allowed_write = {("release.yml", "ci"): {"contents": "read", "actions": "read", "checks": "read",
+    allowed_write = {("release.yml", "build"): {"contents": "read", "actions": "read", "checks": "read"},
+                     ("release.yml", "ci"): {"contents": "read", "actions": "read", "checks": "read",
                                              "security-events": "write", "issues": "read",
                                              "pull-requests": "read", "statuses": "read"},
                      ("ci.yml", "reuse"): {"contents": "read", "actions": "read", "checks": "read", "pull-requests": "read"},
@@ -433,8 +441,9 @@ def test_pack_rebuilds_byte_identical_in_ci_and_release() -> None:
     ci = _job((WF / "ci.yml").read_text(encoding="utf-8"), "build_pack")
     assert ci.index("python -m build --no-isolation") < ci.index("python tools/check_repro.py dist"), ci
     assert ci.index("python tools/check_repro.py dist") < ci.index("actions/upload-artifact@"), ci
-    verify = _job((WF / "release.yml").read_text(encoding="utf-8"), "verify")
-    for name, job in (("ci build_pack", ci), ("release verify", verify)):
+    verify = _job((WF / "release.yml").read_text(encoding="utf-8"), "build")
+    assert 'SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" python -m build --no-isolation' in verify, verify
+    for name, job in (("ci build_pack", ci), ("release build", verify)):
         assert "python tools/check_repro.py dist" in job, name
     # verify rebuilds in the ci.txt env, so it must pin the build tools build.txt pins.
     build = {e.split(" ")[0] for e in _lock_reqs(LOCK / "build.txt")}
@@ -551,22 +560,13 @@ def test_precheck_diff_base_is_the_pr_or_queue_target() -> None:
 
 def test_release_verify_requires_tag_on_main() -> None:
     """#762: a v* tag whose commit is not an ancestor of origin/main must fail
-    verify before publish. fetch-depth 0 is already set; verify fetches main and
-    refuses unless the tagged SHA is an ancestor of origin/main."""
+    before publish. The shared release_build.yml checks the tagged commit out
+    with full history, fetches origin/main and refuses unless the tagged SHA
+    is an ancestor of it; this caller hands that check to release_build."""
     text = (WF / "release.yml").read_text(encoding="utf-8")
-    verify = _job(text, "verify")
-    assert "fetch-depth: 0" in verify, verify
-    # Step is gated to tag pushes (same as the dist-name check); sha via env (F94).
-    assert "if: startsWith(github.ref, 'refs/tags/v')" in verify
-    assert "TAG_SHA: ${{ github.sha }}" in verify
-    assert "git fetch --no-tags origin main" in verify
-    assert 'git merge-base --is-ancestor "$TAG_SHA" origin/main' in verify
-    # The ancestor check sits under the tagged-commit step, before publish.
-    i_step = verify.index("Tagged commit is on main")
-    i_fetch = verify.index("git fetch --no-tags origin main")
-    i_anc = verify.index('git merge-base --is-ancestor "$TAG_SHA" origin/main')
-    i_dist = verify.index("Tag matches the built version")
-    assert i_step < i_fetch < i_anc < i_dist, (i_step, i_fetch, i_anc, i_dist)
+    build = _job(text, "build")
+    assert "uses: si4ai/.github/.github/workflows/release_build.yml@" + RELEASE_PIN in build, build
+    assert "needs: [build, pass_gate]" in _job(text, "publish_pypi")
 
 
 def _tag_rule_script() -> str:
@@ -603,56 +603,16 @@ def _rule_bash(which=shutil.which, windows: bool = os.name == "nt") -> str:
     raise AssertionError("no Git Bash found (bash on PATH: %r, git: %r)" % (found, git))
 
 
-def test_release_verify_lets_a_prerelease_tag_publish_from_its_release_branch(tmp_path: Path) -> None:
+def test_release_verify_lets_a_prerelease_tag_publish_from_its_release_branch() -> None:
     """A vX.Y.ZrcN tag may publish from a commit on release/X.Y.Z before the
-    fold; a final tag still needs main, and an rc tag off its release branch
-    or any other tag shape is refused."""
-    remote = tmp_path / "remote.git"
-    _git(tmp_path, "init", "-q", "--bare", str(remote))
-    work = tmp_path / "work"
-    _git(tmp_path, "init", "-q", "-b", "main", str(work))
-    (work / "f").write_text("1\n")
-    _git(work, "add", "f")
-    _git(work, "commit", "-q", "-m", "base")
-    _git(work, "checkout", "-q", "-b", "release/0.8.22")
-    (work / "f").write_text("2\n")
-    _git(work, "commit", "-q", "-am", "release work")
-    on_release = _git(work, "rev-parse", "HEAD")
-    _git(work, "checkout", "-q", "-b", "card/x")
-    (work / "f").write_text("3\n")
-    _git(work, "commit", "-q", "-am", "card work")
-    on_card = _git(work, "rev-parse", "HEAD")
-    _git(work, "checkout", "-q", "main")
-    on_main = _git(work, "rev-parse", "HEAD")
-    _git(work, "push", "-q", str(remote), "main", "release/0.8.22", "card/x")
-    clone = tmp_path / "clone"
-    _git(tmp_path, "clone", "-q", str(remote), str(clone))
-    script = tmp_path / "rule.sh"
-    # Bytes with LF endings: write_text turns \n into CRLF on Windows, and bash fails on the CR.
-    script.write_bytes(_tag_rule_script().encode("utf-8"))
+    fold; a final tag still needs main. The shared release_build.yml applies
+    that rule only when the caller sets allow_prerelease_tags, and its own
+    tests run the rule."""
+    build = _job((WF / "release.yml").read_text(encoding="utf-8"), "build")
+    assert "uses: si4ai/.github/.github/workflows/release_build.yml@" + RELEASE_PIN in build, build
+    assert "allow_prerelease_tags: true" in build, build
 
-    bash = _rule_bash()
 
-    def run(tag: str, sha: str) -> tuple[int, str]:
-        done = subprocess.run([bash, script.as_posix()], cwd=clone, capture_output=True, text=True,
-                              env={**os.environ, "REF_NAME": tag, "TAG_SHA": sha})
-        # bash output rides in the assertion message, so a failure shows its cause.
-        return done.returncode, "%s at %s via %s: rc %d\nstdout:\n%s\nstderr:\n%s" % (
-            tag, sha[:12], bash, done.returncode, done.stdout, done.stderr)
-
-    def code(tag: str, sha: str) -> int:
-        rc, why = run(tag, sha)
-        seen.append(why)
-        return rc
-
-    seen: list[str] = []
-    assert code("v0.8.21", on_main) == 0, seen[-1]
-    assert code("v0.8.22", on_release) != 0, seen[-1]
-    assert code("v0.8.22rc1", on_release) == 0, seen[-1]
-    assert code("v0.8.22rc2", on_card) != 0, seen[-1]
-    assert code("v0.8.23rc1", on_release) != 0, seen[-1]
-    assert code("v0.8.22.dev1", on_release) != 0, seen[-1]
-    assert code("vrc", on_main) != 0, seen[-1]
 def test_ci_service_images_are_digest_pinned() -> None:
     """#763: every `services:` image in a workflow carries @sha256:<64 hex>."""
     pin = re.compile(r"^[^\s@]+@sha256:[0-9a-f]{64}$")
@@ -694,24 +654,13 @@ def test_ci_mysql_service_matches_dependabot_docker_pin() -> None:
     assert "package-ecosystem: docker" in dep
     assert "directory: /.github/docker/mysql" in dep
 def test_publish_action_image_digest_is_pinned() -> None:
-    """#761: the composite publish action pulls ghcr.io/pypa/gh-action-pypi-publish
-    tagged with the action SHA (a mutable registry tag). publish_pypi must resolve
-    that tag and fail unless its digest equals a pin kept next to the action SHA."""
-    text = (WF / "release.yml").read_text(encoding="utf-8")
-    pypi = _job(text, "publish_pypi")
-    m = re.search(r"uses: pypa/gh-action-pypi-publish@([0-9a-f]{40})", pypi)
-    assert m, pypi
-    sha = m.group(1)
-    assert f'ACTION_SHA: "{sha}"' in pypi, pypi
-    dig = re.search(r'WANT_DIGEST: "(sha256:[0-9a-f]{64})"', pypi)
-    assert dig, pypi
-    # Pin kept next to the action SHA (comment on the uses: line).
-    uses_line = next(ln for ln in text.splitlines() if "gh-action-pypi-publish@" in ln)
-    assert dig.group(1) in uses_line, uses_line
-    assert "ghcr.io/v2/pypa/gh-action-pypi-publish/manifests/" in pypi, pypi
-    assert "docker-content-digest" in pypi, pypi
-    assert 'test "$got" = "$WANT_DIGEST"' in pypi, pypi
-
+    """#761: the publish action pulls ghcr.io/pypa/gh-action-pypi-publish tagged
+    with the action SHA (a mutable registry tag). publish_pypi calls the shared
+    composite publish-pypi action at RELEASE_PIN, which resolves that tag and
+    fails unless its digest equals the pin kept next to the action SHA."""
+    pypi = _job((WF / "release.yml").read_text(encoding="utf-8"), "publish_pypi")
+    assert "uses: si4ai/.github/actions/publish-pypi@" + RELEASE_PIN in pypi, pypi
+    assert "password" not in pypi and "secrets." not in pypi
 
 def test_pytest_sql_runs_two_xdist_workers() -> None:
     """Card 944 (F-pytest-sql-xdist-2): pytest_sql runs the SQL suite with two xdist workers.
@@ -805,15 +754,25 @@ def test_shared_org_workflows_use_one_pin() -> None:
     tests/shared_github.py SHARED_PIN, so the tests check the code CI runs."""
     pins = []
     validator_pins = []
+    release_pins = []
     for p in _workflows():
         code = _code(p)
         for name, pin in re.findall(r"uses: si4ai/\.github/\.github/workflows/([\w.-]+)@([0-9a-f]{40})", code):
+            if name == "release_build.yml":
+                release_pins.append(pin)
+                continue
+            if p.name == "release.yml" and name == "release_pass_gate.yml":
+                assert pin == RELEASE_PIN, pin
+                continue
             (validator_pins if name == "validator.yml" else pins).append(pin)
         pins += re.findall(r"repository: si4ai/\.github\n\s+ref: ([0-9a-f]{40})", code)
     assert len(pins) >= 5, pins
     assert set(pins) == {SHARED_PIN}, pins
     # validator_pass may use VALIDATOR_PIN; every validator.yml call uses that one pin.
     assert validator_pins and set(validator_pins) == {VALIDATOR_PIN}, validator_pins
+    # the shared release build sits at the si4ai/.github main that checks the
+    # ci_gate fingerprint instead of rerunning tests at the tag
+    assert release_pins == [RELEASE_PIN], release_pins
     for name in ("check_pr_text.py", "check_validator_pass.py"):
         assert not (ROOT / "tools" / name).exists(), name
 
