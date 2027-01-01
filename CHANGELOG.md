@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.9.8rc1 - 2027-01-01
+
+### added
+
+- bump ci pin, add stale sweep, handoff contract, query plan fix, and agent-first readme
+
+### changed
+
+- handle transactional FOR UPDATE locks in stale sweep harness
+- fix stale sweep SPIN races (S90-S95), align docs/CI, bump pin
+- move shared tool import above local setup
+- update changelog checks for shared release format
+- bump shared si4ai ci stack to 643eeed1
+
+### fixed
+
+- clear stale claims and holds through transaction callbacks
+- accept line-ending changes in shadow artifact digests
+
+### security & provenance
+
+- **rco security scan:** version `0.4.8`; outcome `not recorded` (findings: not recorded)
+- **scan classifiers:** none
+- **hc / hc-runtime:** version `hc 0.2.4`; verification `not recorded`
+- **shipped classifier bundles:** `mill_topics` (id=`v0001`, manifest_sha256=`db804b9b3ef0c302d7d92d8e7865d0b4d69addfc2d5e7be67a6c25e58b97ce48`, mode=`not recorded`); `mill_wake` (id=`v0001`, manifest_sha256=`a24ddf0c471ea296ba26e213159c7a25177b0bf5eb1320381649950c2b07333c`, mode=`not recorded`)
+
 ## 0.9.7 - 2027-01-01
 
 ### added
