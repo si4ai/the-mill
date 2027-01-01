@@ -148,6 +148,14 @@ def record_end(
         join_key=join_key(token),
         meta=body,
     )
+    if end == "done":
+        try:
+            from agent_coord.server.records.doing import daily_buckets
+
+            wasted = str(body.get("wasted")) in ("1", "True", "true")
+            daily_buckets.record_wake_done(cn, int(row["desk_id"]), wasted)
+        except Exception:
+            pass
     return True
 
 

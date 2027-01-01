@@ -71,6 +71,9 @@ def test_time_shares_and_wake_round_trip_are_written_per_desk(cn, monkeypatch):
     cur.execute("UPDATE transition SET at = %s - INTERVAL 104 SECOND"
                 " WHERE activity_type = 'wake' AND to_state = 'lease_live' AND desk_id = %s", (base, desk_id))
     cur.close()
+    from agent_coord.server.records.doing import daily_buckets
+
+    daily_buckets.invalidate_rollups(cn, desk_id)
     cn.commit()
 
     shares = time_scores.time_shares(cn, desk_id)

@@ -122,7 +122,7 @@ def _attach_start(cn, doing_id: int, meta: dict[str, Any]) -> None:
     cur = cn.cursor(dictionary=True)
     try:
         cur.execute(
-            "SELECT id, meta FROM transition"
+            "SELECT id, at, desk_id, meta FROM transition"
             " WHERE activity_type='doing' AND activity_id=%s AND reason='tw_start'"
             " ORDER BY id LIMIT 1 FOR UPDATE",
             (int(doing_id),),
@@ -141,6 +141,20 @@ def _attach_start(cn, doing_id: int, meta: dict[str, Any]) -> None:
         )
     finally:
         cur.close()
+    from . import daily_buckets
+
+    if "card" in missing or "pr" in missing:
+        try:
+            daily_buckets.record_run_start(
+                cn, start["at"], card=missing.get("card"), pr=missing.get("pr"),
+            )
+        except Exception:
+            pass
+    if isinstance(missing.get("lease"), str) and missing["lease"]:
+        try:
+            daily_buckets.record_wake_start(cn, int(start["desk_id"]), start["at"], missing["lease"])
+        except Exception:
+            pass
 
 def _stored_parent(meta: dict[str, Any], wid: str) -> str | None:
     raw = meta.get("parent_watch_id")

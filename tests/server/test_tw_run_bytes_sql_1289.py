@@ -84,6 +84,7 @@ def test_rollup_sums_finished_failed_crash_and_open_runs(cn, desk):
                 " WHERE e.activity_type = 'doing' AND e.join_key = %s AND e.reason = 'tw_finished'",
                 (f"task:{desk}:a{card}",))
     cur.close()
+    doing.daily_buckets.invalidate_rollups(cn)
     by_card = _one(doing.run_rollup(cn, "card", limit=1000), "card", card)
     assert (by_card["runs"], by_card["bytes_in"], by_card["bytes_out"]) == (5, 60, 600)
     assert 1.5 <= by_card["run_min"] < 1.6
@@ -108,6 +109,7 @@ def test_rollup_skips_old_runs_and_refuses_unknown_keys(cn, desk):
     cur.execute("UPDATE transition SET at = at - INTERVAL 40 DAY WHERE activity_type = 'doing' AND join_key = %s",
                 (f"task:{desk}:old{card}",))
     cur.close()
+    doing.daily_buckets.invalidate_rollups(cn)
     assert [r for r in doing.run_rollup(cn, "card", limit=1000) if r["card"] == card] == []
     assert _one(doing.run_rollup(cn, "card", days=60, limit=1000), "card", card)["runs"] == 1
     with pytest.raises(ValueError):
