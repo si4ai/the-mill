@@ -3,7 +3,7 @@
 Finds and clears:
 1. Claimed todo cards idle for >= idle_days (default 7 days) with no card update
    and no tw_start activity on that card within the window. Cleared via existing
-   cmd_unclaim(volunteer_id, card_id) -> T4 (todo: claimed -> open / unclaim).
+   cmd_unclaim(volunteer_id, card_id) -> T7 (todo: claimed -> open / unclaim).
 2. Held locks idle for >= idle_days (default 7 days) whose holding desk is
    offline (not seat_connected). Cleared via existing mill_hold_release_other ->
    H5 (hold: held -> free / hold_force).
@@ -17,6 +17,20 @@ from datetime import datetime, timezone
 from typing import Any
 
 STALE_IDLE_DAYS = 7
+STALE_MAX_DAYS = 36500
+DAYS_ERROR = f"--days must be an integer from 1 to {STALE_MAX_DAYS} (default: {STALE_IDLE_DAYS})"
+
+
+def validate_days(value: Any) -> int:
+    try:
+        days = int(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(DAYS_ERROR) from None
+    if isinstance(value, bool) or (not isinstance(value, str) and days != value):
+        raise ValueError(DAYS_ERROR)
+    if not 1 <= days <= STALE_MAX_DAYS:
+        raise ValueError(DAYS_ERROR)
+    return days
 
 
 def _utc_iso(raw: Any) -> str | None:
@@ -57,7 +71,7 @@ def _utcnow(cn) -> datetime:
 
 def find_stale_claims(cn, *, idle_days: int = STALE_IDLE_DAYS, now: datetime | None = None) -> list[dict[str, Any]]:
     """Return claimed cards idle >= idle_days (no card update or tw_start in window), oldest first."""
-    days = max(1, int(idle_days))
+    days = validate_days(idle_days)
     ref_now = now or _utcnow(cn)
     cur = cn.cursor(dictionary=True)
     try:
@@ -103,7 +117,7 @@ def find_stale_holds(cn, *, idle_days: int = STALE_IDLE_DAYS, now: datetime | No
     """Return held locks idle >= idle_days whose holding desk is offline, oldest first."""
     from agent_coord.server.records.hold import seat_connected
 
-    days = max(1, int(idle_days))
+    days = validate_days(idle_days)
     ref_now = now or _utcnow(cn)
     cur = cn.cursor(dictionary=True)
     try:
@@ -173,14 +187,14 @@ def sweep_stale_claims_and_holds(
     """sweep stale claimed cards and idle offline holds.
 
     When dry_run=True, returns the preview lists without mutating any rows.
-    When dry_run=False, unclaims each stale card via cmd_unclaim (T4) and
+    When dry_run=False, unclaims each stale card via cmd_unclaim (T7) and
     releases each stale offline hold via mill_hold_release_other (H5), one
     transaction per item so a concurrent state change skips cleanly.
     """
     from agent_coord.server.records.db import call, request_tx
     from agent_coord.server.records.hold import delete_other, seat_connected
 
-    days = max(1, int(idle_days))
+    days = validate_days(idle_days)
     now = _utcnow(cn)
     claims = find_stale_claims(cn, idle_days=days, now=now)
     holds = find_stale_holds(cn, idle_days=days, now=now)
@@ -197,32 +211,63 @@ def sweep_stale_claims_and_holds(
     if dry_run:
         return result
 
+    failed: list[str] = []
+
+    def fail(kind: str, item: dict[str, Any], reason: str) -> None:
+        item_id = int(item["id"])
+        result["skipped"].append({"kind": kind, "id": item_id, "reason": reason[:160]})
+        failed.append(f"{kind} {item_id}: {reason[:160]}")
+
     cn.commit()  # end read snapshot before per-item write transactions
     for item in claims:
         try:
-            with request_tx(cn):
-                call(cn, "cmd_unclaim", [int(item["volunteer_id"]), int(item["id"])])
+            volunteer_id, card_id = int(item["volunteer_id"]), int(item["id"])
+
+            def unclaim(volunteer_id=volunteer_id, card_id=card_id):
+                return call(cn, "cmd_unclaim", [volunteer_id, card_id])
+
+            request_tx(cn, unclaim)
             result["cleared_claims"] += 1
         except Exception as exc:
-            result["skipped"].append({"kind": "claim", "id": int(item["id"]), "reason": str(exc)[:160]})
+            fail("claim", item, str(exc) or type(exc).__name__)
 
     if holds:
-        by_actor = _pick_sweep_actor(cn, actor)
-        for item in holds:
-            holder = str(item["holder"])
-            try:
-                if seat_connected(cn, holder):
-                    result["skipped"].append({"kind": "hold", "id": int(item["id"]), "reason": "holder connected"})
-                    continue
-                with request_tx(cn):
-                    rows = delete_other(cn, int(item["id"]), by_actor, expect=holder)
-                ok = bool(rows and int(rows[0].get("ok", 0)) == 1)
-                if ok:
-                    result["cleared_holds"] += 1
-                else:
-                    why = str(rows[0].get("reason") or "skipped") if rows else "skipped"
-                    result["skipped"].append({"kind": "hold", "id": int(item["id"]), "reason": why})
-            except Exception as exc:
-                result["skipped"].append({"kind": "hold", "id": int(item["id"]), "reason": str(exc)[:160]})
+        try:
+            by_actor = _pick_sweep_actor(cn, actor)
+        except Exception as exc:
+            for item in holds:
+                fail("hold", item, str(exc) or type(exc).__name__)
+        else:
+            for item in holds:
+                holder = str(item["holder"])
+                try:
+                    if seat_connected(cn, holder):
+                        result["skipped"].append({"kind": "hold", "id": int(item["id"]), "reason": "holder connected"})
+                        continue
+                    hold_id = int(item["id"])
 
+                    def release(hold_id=hold_id, holder=holder):
+                        return delete_other(cn, hold_id, by_actor, expect=holder)
+
+                    rows = request_tx(cn, release)
+                    ok = bool(rows and int(rows[0].get("ok", 0)) == 1)
+                    if ok:
+                        result["cleared_holds"] += 1
+                    else:
+                        why = str(rows[0].get("reason") or "skipped") if rows else "skipped"
+                        if why in ("already free", "holder changed"):
+                            result["skipped"].append({"kind": "hold", "id": int(item["id"]), "reason": why})
+                        else:
+                            fail("hold", item, f"hold was not released: {why}")
+                except Exception as exc:
+                    fail("hold", item, str(exc) or type(exc).__name__)
+
+    if failed:
+        result["ok"] = False
+        result["failed"] = len(failed)
+        result["error"] = f"sweep-stale: {len(failed)} item(s) failed: " + "; ".join(failed)
+        result["next"] = (
+            "Run mill sweep-stale --dry-run to preview remaining items, then retry; "
+            "clear individual items with mill unclaim ROSTER NEED or mill drop NAME."
+        )
     return result

@@ -21,7 +21,7 @@ def test_render_and_validate_valid_handoff() -> None:
             "added cli tests (tests/server/test_stale_sweep.py:1-90)",
         ],
         constraints=["no schema or index changes"],
-        rationale=["reused existing cmd_unclaim (T4) and mill_hold_release_other (H5)"],
+        rationale=["reused existing cmd_unclaim (T7) and mill_hold_release_other (H5)"],
         next_step="run validator pass on PR #101",
     )
     assert "handoff: builder -> validator" in body
