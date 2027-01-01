@@ -1,0 +1,83 @@
+{
+  "allow_judge": false,
+  "calibration": "temperature",
+  "calibration_fit_split": "mix_val",
+  "classifier": "mill_topics",
+  "data_mix": "mix_1x",
+  "encoder_dims": 384,
+  "encoder_model": "BAAI/bge-small-en-v1.5",
+  "encoder_type": "sentence_transformer",
+  "files": {
+    "calibrator.json": "21deb2e49628fe3eb9b12020be4c21b1aefd298e01afae8bb88ec17e62f1086a",
+    "head.json": "4df80c4e29e43e32f78541555e77f3aeb379e7873a0ca752a9e02ee622ad02f0",
+    "profiles.json": "045b782a096dd27c6549f36f9aeea2eb9a8a1be1222cbb0b60e49ada7330b2ec"
+  },
+  "head_type": "linear_logistic",
+  "hyperparams": {
+    "epochs": 80,
+    "l2": 0.005,
+    "learning_rate": 0.05
+  },
+  "labels": [
+    "engineering",
+    "finance",
+    "legal",
+    "marketing",
+    "mill-meta",
+    "ops",
+    "people",
+    "qa",
+    "research",
+    "sales",
+    "support"
+  ],
+  "locked_eval": {
+    "bench_holdout_56": {
+      "cards_micro_f1": null,
+      "eng_fp": 0,
+      "fn": 33,
+      "fp": 26,
+      "gray_items": 15,
+      "gray_pct": 0.2679,
+      "letters_micro_f1": null,
+      "macro_f1": 0.5071,
+      "micro_f1": 0.5203,
+      "n": 56,
+      "precision": 0.5517,
+      "recall": 0.4923,
+      "tp": 32,
+      "zero_llm_pct": 0.7321
+    },
+    "heldout_gold_150": {
+      "cards_micro_f1": 0.7207,
+      "eng_fp": 24,
+      "fn": 63,
+      "fp": 66,
+      "gray_items": 28,
+      "gray_pct": 0.1867,
+      "letters_micro_f1": 0.7022,
+      "macro_f1": 0.5977,
+      "micro_f1": 0.7114,
+      "n": 150,
+      "precision": 0.7067,
+      "recall": 0.7162,
+      "tp": 159,
+      "zero_llm_pct": 0.8133
+    }
+  },
+  "manifest_sha256": "db804b9b3ef0c302d7d92d8e7865d0b4d69addfc2d5e7be67a6c25e58b97ce48",
+  "profiles": [
+    "balanced",
+    "precision",
+    "recall"
+  ],
+  "shadow_only": true,
+  "source": "Cycle 9 val-selected winner (bge_small + mix_1x + temperature)",
+  "status": "promoted-candidate",
+  "val_metrics": {
+    "bench_val_f1": 0.6,
+    "combined_val_f1": 0.6774,
+    "mill_val_f1": 0.7547
+  },
+  "version": "v0001"
+}

@@ -57,6 +57,12 @@ def add_install_connect_parsers(sub) -> None:
     wall.add_argument("--port", type=int, default=None)
     wall.add_argument("--roots", default="", help="name=path;name=path (or AGENT_COORD_ROOTS)")
     wall.add_argument("--api-only", action="store_true")
+    wall.add_argument(
+        "--classifier-mode",
+        choices=("shadow", "off"),
+        default="shadow",
+        help="shadow (default) logs mill_topics and mill_wake beside the live decision; off disables shadow logging",
+    )
 
     upd = sub.add_parser(
         "update",

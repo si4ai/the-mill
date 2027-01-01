@@ -150,10 +150,15 @@ def seen(cn, project: str, desk_ids: list[int]) -> dict[int, object]:
         sql = (
             "SELECT h.desk_id, h.updated, h.created FROM seat h"
             " JOIN member m ON m.desk_id = h.desk_id"
-            " AND m.name_id = IFNULL((SELECT MILL_NAME_GET('roster', %s)), 0)"
+            " AND m.name_id = %s"
             " WHERE h.desk_id IN (" + marks + ")" + live
         )
-        args: tuple = (proj, *ids)
+        # Resolve the roster once: MILL_NAME_GET in the ON clause runs per joined
+        # row. IFNULL(..., 0) kept: a name the book does not hold matches no member.
+        from .db import scalar
+
+        rid = scalar(cn, "SELECT MILL_NAME_GET('roster', %s)", (proj,))
+        args: tuple = (0 if rid is None else int(rid), *ids)
     else:
         sql = (
             "SELECT h.desk_id, h.updated, h.created FROM seat h"

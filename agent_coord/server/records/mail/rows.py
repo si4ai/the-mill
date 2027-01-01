@@ -104,7 +104,7 @@ def inbox(
         " affn.name AS roster, affn.type AS roster_type,"
         " affn.name AS sender_roster, affn.type AS sender_roster_type"
         " FROM (SELECT mt.id, mt.desk_id, mt.receipt, mt.opened FROM mail_to mt"
-        "  WHERE mt.type = 'mail' AND mt.desk_id = MILL_NAME_GET('desk', %s)"
+        "  WHERE mt.type = 'mail' AND mt.desk_id = %s"
         + ("" if all_mail else " AND mt.opened IS NULL")
         + " AND " + clause +
         "  ORDER BY mt.id DESC LIMIT %s) t"
@@ -115,7 +115,15 @@ def inbox(
         " LEFT JOIN name bun ON bun.id = m.body_updater_id"
         " ORDER BY t.id DESC"
     )
-    return rows_done(cn, sql, (who, *args, lim))
+    # Resolve the desk once: MILL_NAME_GET inside WHERE runs per row and keeps
+    # MySQL off the mail_to desk index. A name the book does not hold is NULL,
+    # and desk_id = NULL matches no row.
+    from ..db import scalar
+
+    desk_id = scalar(cn, "SELECT MILL_NAME_GET('desk', %s)", (who,))
+    if desk_id is None:
+        return []
+    return rows_done(cn, sql, (int(desk_id), *args, lim))
 
 
 def list_project(cn, project: str) -> list[dict]:

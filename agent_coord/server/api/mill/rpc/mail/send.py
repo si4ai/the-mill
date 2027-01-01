@@ -341,6 +341,12 @@ def _h_send(
         ma.emit_send(c._cn, mail_id=int(mid), sender_desk_id=int(sid), recipient_desk_ids=rids)
     except Exception:
         pass
+    try:
+        from agent_coord.server.hc_shadow import shadow_letter_sent
+
+        shadow_letter_sent(c._cn, mid, raw, reply=room_only is not None)
+    except Exception:
+        pass
     return rec
 
 def _turn_plan(
