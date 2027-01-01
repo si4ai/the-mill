@@ -203,6 +203,9 @@ def run_setup_commands(args, p):
         s = settings()
         host = args.bind or s["dashboard_bind"]
         port = int(s["dashboard_port"] if args.port is None else args.port)
+        from agent_coord.server.hc_shadow.config import apply_classifier_mode
+
+        apply_classifier_mode(getattr(args, "classifier_mode", "shadow"))
         run_uvicorn(
             host,
             port,

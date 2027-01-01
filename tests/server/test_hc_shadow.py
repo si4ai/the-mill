@@ -838,3 +838,27 @@ def test_real_embedder_scores_when_available(tmp_path):
         pytest.skip(f"bge-small-en-v1.5 not usable here: {exc.reason}")
     res = dispatch.score_text(art.load_artifact("mill_topics"), "Invoice overdue: finance needs the budget.")
     assert set(res["scores"]) == set(art.load_artifact("mill_topics").labels)
+
+
+def test_classifier_mode_default_keeps_shadow_on(monkeypatch):
+    monkeypatch.delenv(cfg.ENV_ENABLED, raising=False)
+    cfg.apply_classifier_mode("shadow")
+    assert cfg.load_shadow_config().enabled is True
+    cfg.apply_classifier_mode(None)
+    assert cfg.load_shadow_config().enabled is True
+
+
+def test_classifier_mode_off_disables_shadow(monkeypatch):
+    monkeypatch.delenv(cfg.ENV_ENABLED, raising=False)
+    cfg.apply_classifier_mode("off")
+    assert cfg.load_shadow_config().enabled is False
+
+
+def test_wall_classifier_mode_flag_defaults_to_shadow():
+    from agent_coord.__main__ import _build_parser
+
+    parser = _build_parser()
+    args = parser.parse_args(["wall"])
+    assert args.classifier_mode == "shadow"
+    args = parser.parse_args(["wall", "--classifier-mode", "off"])
+    assert args.classifier_mode == "off"

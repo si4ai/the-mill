@@ -85,6 +85,21 @@ def _path_or_none(raw: object, base: Path | None) -> Path | None:
     return p
 
 
+def apply_classifier_mode(mode: str | None) -> None:
+    """Apply mill wall --classifier-mode to this server process.
+
+    shadow (the default) leaves the existing switch alone, so shadow stays on
+    unless AGENT_COORD_HC_SHADOW or config.toml turns it off. off disables
+    shadow logging for this process. A bad value is ignored. Never raises.
+    """
+    try:
+        value = str(mode or "shadow").strip().lower()
+        if value == "off":
+            os.environ[ENV_ENABLED] = "off"
+    except Exception:
+        return
+
+
 def load_shadow_config() -> ShadowConfig:
     """read the switch, model dir and log path; never raises."""
     try:
