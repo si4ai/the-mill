@@ -72,7 +72,7 @@
     "recall"
   ],
   "shadow_only": true,
-  "source": "Cycle 9 Omen RTX 3070 val-selected winner (bge_small + mix_1x + temperature)",
+  "source": "Cycle 9 val-selected winner (bge_small + mix_1x + temperature)",
   "status": "promoted-candidate",
   "val_metrics": {
     "bench_val_f1": 0.6,

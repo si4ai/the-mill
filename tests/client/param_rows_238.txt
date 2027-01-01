@@ -203,6 +203,7 @@ wall bind
 wall port
 wall roots
 wall api_only
+wall classifier_mode
 wall office
 wall yes
 wall output_format
