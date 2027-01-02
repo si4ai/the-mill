@@ -139,6 +139,25 @@ def _run(box, watch_id: str) -> dict:
     return reply["result"]["runs"][0]
 
 
+def _wait_finished(box, log: Path, watch_id: str, undelivered: bool = False, seconds: float = 20) -> dict:
+    # tw prints its record before its cleanup stores the final run row.
+    _wait_text(log, "tw-record", seconds)
+    path = box["home"] / "session" / (DESK + ".tw.runs.json")
+    deadline = time.monotonic() + seconds
+    row: dict = {}
+    while True:
+        try:
+            runs = json.loads(path.read_text(encoding="utf-8"))
+            row = runs.get(watch_id, {})
+        except (FileNotFoundError, PermissionError, json.JSONDecodeError):
+            row = {}
+        if row.get("state") == "finished" and (not undelivered or "undelivered_exit" in row):
+            return row
+        if time.monotonic() >= deadline:
+            raise AssertionError("run %s did not store its finished state: %r" % (watch_id, row))
+        time.sleep(0.05)
+
+
 # A connect that sits for a while, portable (Windows has no sleep command).
 SIT = [sys.executable, "-c", "import time; time.sleep(60)"]
 
@@ -150,15 +169,16 @@ GATE_CMD = (
 
 def test_early_tw_run_is_not_closed_by_reconcile(office, tmp_path) -> None:
     log = tmp_path / "early.log"
-    _connect(office, [*office["tw"], sys.executable, "-c", "import time; time.sleep(6)"], log)
+    connect = _connect(office, [*office["tw"], sys.executable, "-c", "import time; time.sleep(6)"], log)
     watch_id = _watch(log)
     time.sleep(3)
     # The run is still going: it must still be live on the office.
     live = _mill(office, ["connected"])
     rows = [r for r in live["result"] if r.get("owner") == DESK]
     assert rows and rows[0]["n"] >= 1, live
-    _wait_text(log, "tw-record", 20)
-    time.sleep(1)
+    _wait_finished(office, log, watch_id)
+    # The next connect can only sit after the first connect releases its seat.
+    assert connect.wait(timeout=20) == 0, log.read_text(encoding="utf-8", errors="replace")
     _connect(office, SIT, tmp_path / "early-re.log")
     _wait_text(tmp_path / "early-re.log", '"ready": true', 20)
     row = _run(office, watch_id)
@@ -181,10 +201,8 @@ def test_exit_after_connect_sigkill_is_recorded_on_reconnect(office, tmp_path) -
     connect.wait(5)
     time.sleep(0.5)
     gate.write_text("go")
-    _wait_text(log, "tw-record", 20)
-    runs = json.loads((office["home"] / "session" / (DESK + ".tw.runs.json")).read_text())
-    assert "undelivered_exit" in runs[watch_id], runs[watch_id]
-    time.sleep(1)
+    finished = _wait_finished(office, log, watch_id, undelivered=True)
+    assert "undelivered_exit" in finished, finished
     _connect(office, SIT, tmp_path / "re.log")
     _wait_text(tmp_path / "re.log", '"ready": true', 20)
     deadline = time.time() + 15

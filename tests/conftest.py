@@ -8,6 +8,14 @@ from pathlib import Path
 
 import pytest
 
+# keep CLI tests and their subprocesses from writing to real user state.
+os.environ["AED_TELEMETRY_PATH"] = "off"
+
+
+@pytest.fixture(autouse=True)
+def _isolate_cli_telemetry(monkeypatch):
+    monkeypatch.setenv("AED_TELEMETRY_PATH", "off")
+
 
 def _git_bash_dir() -> str | None:
     """Git for Windows' bin dir (bash.exe, sh.exe), found from git on PATH."""

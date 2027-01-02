@@ -189,3 +189,43 @@ def add_inbox_score_parsers(sub) -> None:
         action="store_true",
         help="write ~/.mill/mill-score-register.ps1 (elevated sc create mill-score)",
     )
+
+    swp = sub.add_parser(
+        "sweep-stale",
+        help="clear claimed cards and offline holds idle >= N days (default 7); --dry-run previews",
+        description=(
+            "sweep stale claimed todo cards and idle holds whose holding desk "
+            "is offline (default: >= 7 days idle). Run on the office host: this uses its local database "
+            "and does not support --office. Without --dry-run, it immediately clears every stale claim "
+            "and offline hold without a confirmation prompt. Pass --dry-run to preview candidates without "
+            "modifying any card or hold."
+        ),
+    )
+
+    def _sweep_days(value: str) -> int:
+        from agent_coord.server.records.stale_sweep import DAYS_ERROR, validate_days
+
+        try:
+            return validate_days(int(value))
+        except ValueError:
+            raise argparse.ArgumentTypeError(DAYS_ERROR) from None
+
+    swp.add_argument(
+        "--days",
+        type=_sweep_days,
+        default=7,
+        metavar="N",
+        help="idle threshold in days, integer from 1 to 36500 (default: 7)",
+    )
+    swp.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=False,
+        dest="dry_run",
+        help="preview stale claims and offline holds without clearing them",
+    )
+    swp.add_argument(
+        "--actor",
+        default="",
+        help="optional Admin desk name recorded on hold_force releases (default: first Admin desk)",
+    )
