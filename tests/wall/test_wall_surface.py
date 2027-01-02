@@ -45,7 +45,7 @@ MAIL_PAINT = ROOT / "default" / "mail" / "mail-paint.js"
 
 # Immutable for a year once the browser has them. Change a file, change its pin here.
 HTML_PINS = {
-    "boot.js": "wow384",
+    "boot.js": "wow385",
     "tabs.js": "wow346",
     "board.css": "wow362",
     "lazy.js": "wow384",

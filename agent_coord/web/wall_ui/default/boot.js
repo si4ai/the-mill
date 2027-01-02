@@ -4188,16 +4188,15 @@
       const pick = T.todoListChoices(all);
       const desk = String(opt.desk || ""), state = String(opt.state || "");
       /* A saved pick with no card today stays in its menu, so the filter is never hidden. */
-      if (desk && pick.desks.indexOf(desk) < 0) pick.desks.push(desk);
       if (state && pick.states.indexOf(state) < 0) pick.states.push(state);
-      const rows = T.todoListView(all, { col: col, dir: dir, desk: desk, state: state });
+      const rows = T.todoListView(all, { col: col, dir: dir, desk: "", state: state });
       const sel = (key, label, none, list, cur) =>
         `<label class="todo-jira-filter"><span>${label}</span><select data-todo-filter="${key}">` +
         `<option value="">${none}</option>` +
         list.map(v => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(v)}</option>`).join("") +
         `</select></label>`;
       const count = rows.length === all.length ? `${all.length} cards` : `${rows.length} of ${all.length} cards`;
-      const bar = `<div class="todo-jira-bar">` + sel("desk", "Desk", "All desks", pick.desks, desk) +
+      const bar = `<div class="todo-jira-bar">` +
         sel("state", "State", "All states", pick.states, state) +
         `<button type="button" class="todo-jira-reset" data-todo-reset="1" title="Default column order, text fit (Wrap), sort and filters">Reset columns</button>` +
         `<span class="todo-jira-n" aria-live="polite">${count}</span></div>`;

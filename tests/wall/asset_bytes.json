@@ -1,14 +1,14 @@
 {
   "note": "Wall asset bytes (LF). Card 871; wall-contract rule-asset-bytes (874). Raise a line only with a reason in the PR text.",
-  "total": 1572726,
+  "total": 1572590,
   "bytes": {
     "components/gutter.css": 773,
     "components/gutter.js": 4582,
     "default/admin/invite.js": 23036,
     "default/admin/mint-paint.js": 6273,
     "default/board.css": 113050,
-    "default/board.html": 57203,
-    "default/boot.js": 392172,
+    "default/board.html": 57193,
+    "default/boot.js": 392046,
     "default/doing/doing-paint.js": 29986,
     "default/doing/doing.css": 4787,
     "default/favicon.svg": 395,
