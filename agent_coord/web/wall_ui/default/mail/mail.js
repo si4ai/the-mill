@@ -260,6 +260,10 @@
     /* 0.7.0: one roster kind. A roster is the picked roster or any row in the rail Roster list. */
     var proj = String(projectId || "").trim();
     if (proj && (key === proj || raw === proj)) return "roster";
+    var opts = (typeof document !== "undefined") ? document.querySelectorAll("#rail-roster option") : [];
+    for (var j = 0; j < opts.length; j++) {
+      if (String(opts[j].value || "").trim() === key) return "roster";
+    }
     var rows = (typeof document !== "undefined") ? document.querySelectorAll("#rail-roster .rail-row") : [];
     for (var i = 0; i < rows.length; i++) {
       if (String(rows[i].getAttribute("data-id") || "").trim() === key) return "roster";

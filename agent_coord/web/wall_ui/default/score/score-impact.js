@@ -473,7 +473,7 @@
       }).catch(function () { return null; });
     }
     function rest(acc, cursor, pages) {
-      if (!cursor || pages >= 20) return acc;
+      if (!cursor || pages >= 20 || !scoreImpactTabOn()) return acc;
       return one(cursor).then(function (b) {
         var more = routeRows(b);
         if (!more) return acc;
@@ -496,8 +496,20 @@
     } catch (eTr) { return null; }
   }
   var _liveCtx = null, _liveAt = 0, _liveBusy = false;
+  function scoreImpactTabOn() {
+    var hash = String((global.location && global.location.hash) || "").replace(/^#/, "").split(/[?&]/)[0].toLowerCase();
+    var body = global.document && global.document.body;
+    /* The redesigned shell draws SCORE itself and leaves the old pane's class alone. */
+    if (body && body.classList && body.classList.contains("rd-on") && !body.classList.contains("rd-legacy")) {
+      return hash === "score" || hash === "scorecards";
+    }
+    if (hash === "score" || hash === "scorecards") return true;
+    var pane = global.document && global.document.getElementById("pane-score");
+    return !!(pane && pane.classList && pane.classList.contains("on"));
+  }
   function scoreImpactLoadCtx(force) {
     if (!global.fetch || _liveBusy) return;
+    if (!scoreImpactTabOn()) return;
     if (!force && _liveCtx && Date.now() - _liveAt < 60000) return;
     _liveBusy = true;
     _liveAt = Date.now();

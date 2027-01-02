@@ -65,7 +65,7 @@
   var DOMAINS = {
     mail: {
       js: "/mail/mail.js?v=wow285",
-      css: "/mail/mail.css?v=wow376",
+      css: "/mail/mail.css?v=wow384",
       marker: "WALL_UI_DEFAULT_MAIL",
       modules: ["mailPaint"]
     },
@@ -111,7 +111,7 @@
       marker: "WALL_UI_DEFAULT_ADMIN_INVITE"
     },
     mailPaint: {
-      js: "/mail/mail-paint.js?v=wow383",
+      js: "/mail/mail-paint.js?v=wow384",
       marker: "WALL_UI_DEFAULT_MAIL_PAINT",
       domain: "mail"
     },
@@ -123,7 +123,7 @@
     },
     /* Score tab redesign: impact-ordered Scores + tw-time Spend. Loads with scorePaint. */
     scoreImpact: {
-      js: "/score/score-impact.js?v=wow342",
+      js: "/score/score-impact.js?v=wow384",
       marker: "WALL_UI_DEFAULT_SCORE_IMPACT"
     },
     floorPaint: {
@@ -132,7 +132,7 @@
       with: ["floorMap"]
     },
     todoPaint: {
-      js: "/todo/todo-paint.js?v=wow383",
+      js: "/todo/todo-paint.js?v=wow384",
       marker: "WALL_UI_DEFAULT_TODO_PAINT",
       domain: "todo"
     },
@@ -161,7 +161,7 @@
     },
     /* Card 1153: PRIORITIES tab, each desk's ranked list. Loads on first open. */
     prioritiesPaint: {
-      js: "/priorities/priorities-paint.js?v=wow383",
+      js: "/priorities/priorities-paint.js?v=wow384",
       css: "/priorities/priorities.css?v=wow344",
       marker: "WALL_UI_DEFAULT_PRIORITIES_PAINT"
     }

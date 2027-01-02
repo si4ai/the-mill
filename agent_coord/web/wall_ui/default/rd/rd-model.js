@@ -878,7 +878,19 @@
     if (sc.only) return !!sc.only[desk];
     var rosters = sc.rosters || [];
     if (!rosters.length || (rosters.length === 1 && rosters[0] === "Office")) return true;
-    return rosters.indexOf(roster) >= 0;
+    if (rosters.indexOf(roster) >= 0) return true;
+    /* Score rows can carry a score family as roster (for example ship-desks). Match the
+       desk against the picked roster's members instead of that tag. */
+    if (typeof b.member === "function" && b.member(desk)) return true;
+    var list = b.data && Array.isArray(b.data.rosterList) ? b.data.rosterList : [];
+    var want = str(desk).toLowerCase();
+    for (var i = 0; i < list.length; i++) {
+      var row = list[i];
+      if (!row || rosters.indexOf(str(row.name)) < 0) continue;
+      var members = Array.isArray(row.members) ? row.members : [];
+      if (members.some(function (m) { return str(m).toLowerCase() === want; })) return true;
+    }
+    return false;
   }
   /* The older stored scores (GET /api/v1/scores): still served. The Older subtab lists every
    * row, valued or not, so the owner can judge which are worth keeping. The meaning is the
