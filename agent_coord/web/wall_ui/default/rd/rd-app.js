@@ -410,7 +410,7 @@
     pane.hidden = false;
     syncLegacy();
     if (t === "desks" && deskView() === "report") {
-      var w = state.drWin, only = state.pick ? b.byName : null, cards = {};
+      var w = state.drWin, only = b.scope.only || (state.pick ? b.byName : null), cards = {};
       Object.keys(state.drOpen).forEach(function (d) { cards[d] = drCards["dr|" + w + "|" + d + "|" + (state.drLimit[d] || 50)]; });
       html = V.paneHead("desks", b, V.viewSwitch(DESK_VIEWS, "report") + V.drWin(w), true) +
         '<div class="rd-pane-body rd-dr-body">' + V.deskReport(R.deskReport(drData["dr|" + w], cards, { win: w, open: state.drOpen, only: only })) + "</div>";
