@@ -113,7 +113,7 @@
     var p = state.pick, sc = { rosters: ["Office"], label: "Office", range: rangeOf(state.tab) };
     if (p && p.kind === "project") { sc.rosters = [p.id]; sc.label = p.id; }
     else if (p && p.kind === "desk") {
-      sc.rosters = [p.roster || "Office"];
+      sc.rosters = (Array.isArray(p.rosters) && p.rosters.length) ? p.rosters.slice() : [p.roster || "Office"];
       sc.label = p.id;
       sc.only = [p.id];
     }
@@ -1686,7 +1686,11 @@
     /* boot.js: the roster or desk picked on the left rail changed. */
     railPick: function (pick) {
       var next = pick && pick.kind && pick.id
-        ? Object.assign({ kind: String(pick.kind), id: String(pick.id) }, pick.roster ? { roster: String(pick.roster) } : {})
+        ? Object.assign(
+            { kind: String(pick.kind), id: String(pick.id) },
+            pick.roster ? { roster: String(pick.roster) } : {},
+            Array.isArray(pick.rosters) && pick.rosters.length ? { rosters: pick.rosters.map(String) } : {}
+          )
         : null;
       if (JSON.stringify(next) === JSON.stringify(state.pick)) return;
       state.pick = next;

@@ -251,10 +251,27 @@
         } catch (e) {}
       }
       const forests = [];
+      const pickedDesk = (typeof window.wallPickedDesk === "function") ? String(window.wallPickedDesk() || "") : "";
       trees.forEach((t, ti) => {
         const nodes = (t && Array.isArray(t.nodes) ? t.nodes.slice() : []).sort((a, b) =>
           (Number(a && a.lft) || 0) - (Number(b && b.lft) || 0));
-        const todos = millTodoNodesOf(nodes);
+        let todos = millTodoNodesOf(nodes);
+        if (pickedDesk && typeof wallDeskInvolves === "function") {
+          const hit = todos.filter(n => {
+            if (wallDeskInvolves(n, pickedDesk)) return true;
+            const card = (typeof millTodoCardLookup === "function") ? millTodoCardLookup(d, n && n.id) : null;
+            return !!(card && wallDeskInvolves(card, pickedDesk));
+          });
+          if (!hit.length) return;
+          const keep = new Set(hit);
+          hit.forEach(n => {
+            const lft = Number(n && n.lft), rgt = Number(n && n.rgt);
+            todos.forEach(a => {
+              if (Number(a && a.lft) < lft && Number(a && a.rgt) > rgt) keep.add(a);
+            });
+          });
+          todos = todos.filter(n => keep.has(n));
+        }
         if (!todos.length) return;
         if (q && !todos.some(n => todoTreeMatch(d, n, q))) return;
         const planId = String((t && (t.name || t.id)) || ("t" + ti));

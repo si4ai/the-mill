@@ -409,3 +409,18 @@
       }
       #mail-browser[data-mail-view="rooms"]:not(.src-open) > #mail-src-col { display: none; }
     }
+
+/* MAIL perspective: a desk picked in the left rail. Letters it sent sit right, others left. */
+.mail-letter.mail-from-picked,
+.mail-rooms-nest .mail-room-msg.mail-from-picked {
+  margin-left: 16%;
+  margin-right: 0;
+  border-left-color: transparent;
+  border-right: 3px solid var(--cyan);
+  background: color-mix(in srgb, var(--cyan) 10%, var(--shop));
+  text-align: right;
+}
+.mail-letter.mail-to-picked,
+.mail-rooms-nest .mail-room-msg.mail-to-picked {
+  margin-right: 16%;
+}

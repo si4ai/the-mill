@@ -6503,6 +6503,14 @@
     function rowInDeskSet(row, desks) {
       if (!desks || !desks.size) return false;
       const names = rowOwners(row);
+      if (row && row.from) names.push(String(typeof row.from === "object" ? (row.from.deskId || row.from.desk || "") : row.from).toLowerCase());
+      if (row && row.to) {
+        const tos = Array.isArray(row.to) ? row.to : [row.to];
+        tos.forEach(t => {
+          const id = t && typeof t === "object" ? (t.deskId || t.desk) : t;
+          if (id) names.push(String(id).toLowerCase());
+        });
+      }
       if (row && row.desk) names.push(String(row.desk).toLowerCase());
       if (row && Array.isArray(row.desks)) {
         row.desks.forEach(d => {
@@ -6528,7 +6536,9 @@
       });
       const out = Object.assign({}, d);
       out.events = keep(d.events);
-      out.mailbox = keep(d.mailbox);
+      /* A desk pick keeps every letter: MAIL filters letters itself, and a room thread
+         still shows the other desks' letters so the picked desk's side can align right. */
+      out.mailbox = railPick.kind === "desk" ? (d.mailbox || []) : keep(d.mailbox);
       out.locks = keep(d.locks);
       out.agents = keep(d.agents);
       out.kpis = keep(d.kpis);
@@ -6550,6 +6560,35 @@
       }
       return out;
     }
+    /* The desk picked in #rail-desks, or "" on All desks. Hosted panes read this. */
+    window.wallPickedDesk = function () {
+      return (railPick && railPick.kind === "desk" && railPick.id) ? String(railPick.id) : "";
+    };
+    function wallDeskInvolves(row, desk) {
+      const want = String(desk || "").trim().toLowerCase();
+      if (!row || !want) return false;
+      return rowInDeskSet(row, new Set([want]));
+    }
+    /* Rosters a desk pick reads. A chosen roster is that roster; All rosters is every
+       roster whose members list names the desk, else Office. */
+    function wallDeskRosters(id) {
+      if (railRoster) return [railRoster];
+      const want = String(id || "").trim().toLowerCase();
+      const out = [];
+      (window.__railRosterRows || []).forEach(r => {
+        const members = Array.isArray(r && r.members) ? r.members : [];
+        if (!members.some(m => String(m || "").trim().toLowerCase() === want)) return;
+        const name = String((r && r.name) || "").trim();
+        if (name && out.indexOf(name) < 0) out.push(name);
+      });
+      return out.length ? out : ["Office"];
+    }
+    function wallRepaintHostedForRail() {
+      if (window._floorRaw) {
+        try { paintLoadedFloor(); } catch (ePaint) {}
+      }
+      try { if (typeof paintPriorities === "function" && window.WALL_UI_DEFAULT_PRIORITIES_PAINT) paintPriorities(); } catch (ePrio) {}
+    }
     const WALL_RAIL_ROSTER_KEY = "mill-rail-roster";
     let railRoster = "";
     try { railRoster = String(sessionStorage.getItem(WALL_RAIL_ROSTER_KEY) || "").trim(); } catch (e) { railRoster = ""; }
@@ -6563,7 +6602,11 @@
       /* The redesigned tabs scope to the roster or desk picked here. */
       try {
         const pick = railPick
-          ? Object.assign({ kind: railPick.kind, id: railPick.id }, railPick.roster ? { roster: railPick.roster } : {})
+          ? Object.assign(
+              { kind: railPick.kind, id: railPick.id },
+              railPick.roster ? { roster: railPick.roster } : {},
+              Array.isArray(railPick.rosters) && railPick.rosters.length ? { rosters: railPick.rosters.slice() } : {}
+            )
           : null;
         window.WallLegacy = Object.assign(window.WallLegacy || {}, { pick: pick });
         if (window.WallRdApp && window.WallRdApp.railPick) window.WallRdApp.railPick(pick);
@@ -6631,13 +6674,14 @@
       } else {
         _roleScopeHold = null;
       }
-      const deskRoster = kind === "desk" ? String((opts && opts.roster) || railRoster || "Office") : "";
+      const deskRosters = kind === "desk" ? wallDeskRosters(id) : [];
+      const deskRoster = deskRosters.join(",");
       railPick = kind === "desk"
-        ? { kind: "desk", id: id, roster: deskRoster, desks: new Set([String(id || "").toLowerCase()]) }
+        ? { kind: "desk", id: id, roster: deskRosters[0] || "Office", rosters: deskRosters, desks: new Set([String(id || "").toLowerCase()]) }
         : { kind: kind, id: id, desks: kind === "project" ? null : (roleDeskCache[id] || null) };
       try {
         sessionStorage.setItem("mill-rail-pick", JSON.stringify(
-          kind === "desk" ? { kind: "desk", id: id, roster: deskRoster } : { kind: kind, id: id }
+          kind === "desk" ? { kind: "desk", id: id, roster: railRoster || deskRoster } : { kind: kind, id: id }
         ));
       } catch (e) {}
       markRailPick();
@@ -6645,14 +6689,14 @@
       if (kind === "desk") {
         try {
           const u = new URL(applyRailNestUrl("project", deskRoster), location.origin);
+          if (deskRosters.length > 1) u.searchParams.set("projects", deskRoster);
           u.searchParams.set("desk", id);
           history.pushState({}, "", u.pathname + u.search + u.hash);
         } catch (eDeskUrl) {}
-        const nextQ = "project=" + encodeURIComponent(deskRoster);
-        if (bookIsProject(nextQ) && window._floorRaw) {
-          paintLoadedFloor();
-          return;
-        }
+        const nextQ = "project=" + deskRosters.map(encodeURIComponent).join(",");
+        /* Repaint the hosted tab now, even when the book is not this project yet. */
+        wallRepaintHostedForRail();
+        if (bookIsProject(nextQ) && window._floorRaw) return;
         try { floorFpForgetScope(floorScope().key); } catch (eFpDesk) {}
         tick(true);
         return;
@@ -6671,6 +6715,7 @@
             else history.pushState({}, "", url);
           } catch (ePath) {}
           paintLoadedFloor();
+          try { if (typeof paintPriorities === "function" && window.WALL_UI_DEFAULT_PRIORITIES_PAINT) paintPriorities(); } catch (ePrioAll) {}
           return;
         }
         if (!sameUrl) goFilter(Object.assign({}, blank, { projects: [id] }), true);

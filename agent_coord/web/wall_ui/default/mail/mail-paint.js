@@ -672,6 +672,11 @@
         const unread = !!(p && p.unread) || (m && typeof mailWallUnread === "function" && mailWallUnread(m));
         const hr = m && typeof mailMsgHumanRequiredOpen === "function" && mailMsgHumanRequiredOpen(m);
         const cls = ["mail-room-msg"];
+        const pickedMsgDesk = (typeof window.wallPickedDesk === "function") ? String(window.wallPickedDesk() || "") : "";
+        if (pickedMsgDesk) {
+          const sentBy = String(whoDesk || "").trim().toLowerCase() === pickedMsgDesk.toLowerCase();
+          cls.push(sentBy ? "mail-from-picked" : "mail-to-picked");
+        }
         if (unread) cls.push("is-unread");
         if (visible[i] === 2) cls.push("is-hit");
         if (visible[i] === 1) cls.push("is-spine");
@@ -753,6 +758,16 @@
         };
       });
       rooms = rooms.filter(function (r) { return (r.n | 0) > 1; });
+      const pickedRoomDesk = (typeof window.wallPickedDesk === "function") ? String(window.wallPickedDesk() || "") : "";
+      if (pickedRoomDesk && typeof wallDeskInvolves === "function") {
+        const rawMail = (window._floorRaw && Array.isArray(window._floorRaw.mailbox)) ? window._floorRaw.mailbox : ((d && d.mailbox) || []);
+        rooms = rooms.filter(function (r) {
+          return mailRoomMailNodes(r.tree).some(function (n) {
+            const m = rawMail.find(function (x) { return String(x.id) === String(n && n.id); }) || n;
+            return wallDeskInvolves(m, pickedRoomDesk) || wallDeskInvolves(n, pickedRoomDesk);
+          });
+        });
+      }
       if (q) rooms = rooms.filter(function (r) { return mailRoomMatchesQ(d, r.tree, q); });
       /* Left pane most-recent-first. latestAt = mailbox created/at else max id;
        * tie-break higher maxMailId before label (hex rooms without mb still rise). */
@@ -962,6 +977,10 @@
       const now = Date.now();
       const windowMs = span[2];
       let rows = (d.mailbox || []).filter(function (m) { return m && m.id != null && m.id !== ""; });
+      const pickedLetterDesk = (typeof window.wallPickedDesk === "function") ? String(window.wallPickedDesk() || "") : "";
+      if (pickedLetterDesk && typeof wallDeskInvolves === "function") {
+        rows = rows.filter(function (m) { return wallDeskInvolves(m, pickedLetterDesk); });
+      }
       rows = rows.filter(function (m) {
         if (windowMs == null) return true;
         const t = mailLetterMs(m);
@@ -994,7 +1013,11 @@
           return nmDel(mailMarks(m), id, esc((typeof millName === "function" && millName("desk", id)) || id));
         }).filter(Boolean).join(", ");
         const body = String(m.body || m.subject || "").replace(/\s+/g, " ").trim().slice(0, 96);
-        return `<div class="mail-letter"><span class="ln"><span class="meta">${esc(clock)}</span><span class="meta">${srcName}${toNames ? " \u2192 " + toNames : ""}</span><span class="meta">${esc(mailPartyFraction(m))}</span></span><span class="ln">${esc(body)}</span></div>`;
+        let side = "";
+        if (pickedLetterDesk) {
+          side = String(src || "").trim().toLowerCase() === pickedLetterDesk.toLowerCase() ? " mail-from-picked" : " mail-to-picked";
+        }
+        return `<div class="mail-letter${side}"><span class="ln"><span class="meta">${esc(clock)}</span><span class="meta">${srcName}${toNames ? " \u2192 " + toNames : ""}</span><span class="meta">${esc(mailPartyFraction(m))}</span></span><span class="ln">${esc(body)}</span></div>`;
       }).join("");
       el.innerHTML = picks + (lines || `<div class="col-empty">${esc(span[3])}</div>`);
       el.querySelectorAll("[data-mail-letter-span]").forEach(function (btn) {
