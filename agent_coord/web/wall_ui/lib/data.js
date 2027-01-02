@@ -341,17 +341,88 @@
     });
   }
 
-  /* The rail's one order switch for STATIONS and ROSTER: "recent" (stations: live, then latest
-   * connection; rosters: by name, as before), "size" (most desks first, ties by name), "az". */
-  var RAIL_SORTS = ["recent", "size", "az"];
+  /* Flat deduplicated desks for the left rail, with real live status (working, waiting, idle,
+   * wake, disconnected) from GET /api/pov?part=desks + optional doingByOwner (GET /api/v1/doing). */
+  var DESK_STATE_RANK = { working: 0, waiting: 1, idle: 2, wake: 3, disconnected: 4 };
+  function wallRailDesks(rows, nowMs, rosterMembers, doingByOwner) {
+    var now = typeof nowMs === "number" ? nowMs : Date.now();
+    var byKey = {};
+    var order = [];
+    var doing = doingByOwner && typeof doingByOwner === "object" ? doingByOwner : null;
+    function ingest(name, row) {
+      var nm = String(name || "").trim();
+      if (!nm) return;
+      var k = nm.toLowerCase();
+      var g = byKey[k];
+      if (!g) {
+        g = byKey[k] = { name: nm, live: false, n: 0, waiting: false, wake: false, last: null };
+        order.push(g);
+      }
+      if (!row) return;
+      var view = doing ? (doing[nm] || doing[k] || null) : null;
+      var stale = !!(view && (view.alive === false || view.stale === true));
+      var conn = !!row.connected && !stale;
+      if (conn) g.live = true;
+      var runs = (!stale && view && Array.isArray(view.doings) && view.doings.length)
+        ? view.doings
+        : (Array.isArray(row.doings) ? row.doings : []);
+      var rn = !stale ? Math.max(Number((view && view.n) || 0), Number(row.n || 0), runs.length) : 0;
+      if (conn && rn > g.n) g.n = rn;
+      if (conn && runs.some(function (x) { return x && String(x.state || "") === "waiting"; })) g.waiting = true;
+      if (!conn && ((view && view.reach === "wake") || row.reach === "wake")) g.wake = true;
+      var t = wallIsoMs(row.last_connected);
+      if (t == null && row.recent_activity && row.recent_activity.at) t = wallIsoMs(row.recent_activity.at);
+      if (t != null && (g.last == null || t > g.last)) g.last = t;
+    }
+    var allowed = null;
+    if (Array.isArray(rosterMembers)) {
+      allowed = {};
+      rosterMembers.forEach(function (m) {
+        var nm = String(m || "").trim();
+        if (nm) allowed[nm.toLowerCase()] = nm;
+      });
+    }
+    (rows || []).forEach(function (row) {
+      if (!row) return;
+      var nm = String(row.name || "").trim();
+      if (!nm) return;
+      if (allowed && !allowed[nm.toLowerCase()]) return;
+      ingest(nm, row);
+    });
+    if (allowed) {
+      Object.keys(allowed).forEach(function (k) {
+        if (!byKey[k]) ingest(allowed[k], null);
+      });
+    }
+    return order.map(function (g) {
+      var state = g.live
+        ? (g.n > 0 ? (g.waiting ? "waiting" : "working") : "idle")
+        : (g.wake ? "wake" : "disconnected");
+      var ago = g.live ? "live" : (g.last == null ? "never" : wallAgoShort(now - g.last));
+      return { name: g.name, live: g.live, state: state, n: g.live ? g.n : 0, last: g.last, ago: ago };
+    }).sort(function (a, b) {
+      var ra = DESK_STATE_RANK[a.state];
+      var rb = DESK_STATE_RANK[b.state];
+      if (ra !== rb) return ra - rb;
+      var al = a.last == null ? -Infinity : a.last;
+      var bl = b.last == null ? -Infinity : b.last;
+      if (al !== bl) return bl - al;
+      return a.name.localeCompare(b.name, undefined, { numeric: true });
+    });
+  }
+
+  /* Left-rail sort: "recent" (live/active first, then latest connection), "az" (by name).
+   * "size" stays supported for legacy callers. */
+  var RAIL_SORTS = ["recent", "az"];
   function wallRailOrder(list, mode, kind) {
     var out = (list || []).slice();
     var station = kind === "station";
+    var desk = kind === "desk";
     var nameOf = function (x) { return String((station ? x.ip : x.name) || ""); };
-    var sizeOf = function (x) { return Number(station ? x.n : x.desks) || 0; };
+    var sizeOf = function (x) { return Number((station || desk) ? x.n : x.desks) || 0; };
     var byName = function (a, b) { return nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true }); };
     if (mode === "size") return out.sort(function (a, b) { return (sizeOf(b) - sizeOf(a)) || byName(a, b); });
-    if (mode === "az" || !station) return out.sort(byName);
+    if (mode === "az" || (!station && !desk)) return out.sort(byName);
     return out;
   }
 
@@ -365,6 +436,7 @@
     return wallDelIs(rows, name) ? '<s class="nm-del" title="deleted">' + html + '</s> <span class="nm-del-tag">deleted</span>' : html;
   }
 
+  global.wallRailDesks = wallRailDesks;
   global.wallRailOrder = wallRailOrder;
   global.wallDelIs = wallDelIs;
   global.wallDelName = wallDelName;

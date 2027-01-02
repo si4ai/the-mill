@@ -1772,7 +1772,7 @@
     }
     function wallMarkShellLoading() {
       try {
-        ["rail-desks", "rail-roster"].forEach(function (id) {
+        ["rail-desks"].forEach(function (id) {
           const el = document.getElementById(id);
           if (el && !wallHasRealContent(el)) wallShowLoading(el, "Loading\u2026");
         });
@@ -2510,7 +2510,12 @@
       } catch (eCompat) { return false; }
     }
     function nestPickFromPath() {
+      const qDesk = typeof location !== "undefined" ? String(new URLSearchParams(location.search).get("desk") || "").trim() : "";
       const cur = parseNestPath(typeof location !== "undefined" ? location.pathname : "");
+      if (qDesk) {
+        const roster = (cur && cur.family === "project" && cur.slug) ? (nestProjectsFromSlug(cur.slug)[0] || "Office") : "Office";
+        return { kind: "desk", id: qDesk, roster: roster };
+      }
       if (!cur || !cur.slug) return null;
       if (cur.family === "station") return { kind: "lan", id: cur.slug };
       if (cur.family === "role") return { kind: "role", id: cur.slug };
@@ -6545,14 +6550,21 @@
       }
       return out;
     }
+    const WALL_RAIL_ROSTER_KEY = "mill-rail-roster";
+    let railRoster = "";
+    try { railRoster = String(sessionStorage.getItem(WALL_RAIL_ROSTER_KEY) || "").trim(); } catch (e) { railRoster = ""; }
     function markRailPick() {
       document.querySelectorAll("#rail-book .rail-row").forEach(el => {
         const on = !!(railPick && el.getAttribute("data-kind") === railPick.kind && el.getAttribute("data-id") === railPick.id);
         el.classList.toggle("on", on);
+        if (on) el.setAttribute("aria-current", "true");
+        else el.removeAttribute("aria-current");
       });
-      /* The redesigned tabs scope to the station or roster picked here. */
+      /* The redesigned tabs scope to the roster or desk picked here. */
       try {
-        const pick = railPick ? { kind: railPick.kind, id: railPick.id } : null;
+        const pick = railPick
+          ? Object.assign({ kind: railPick.kind, id: railPick.id }, railPick.roster ? { roster: railPick.roster } : {})
+          : null;
         window.WallLegacy = Object.assign(window.WallLegacy || {}, { pick: pick });
         if (window.WallRdApp && window.WallRdApp.railPick) window.WallRdApp.railPick(pick);
       } catch (eRd) {}
@@ -6610,7 +6622,7 @@
       enhanceTables(document);
       markOverflow();
     }
-    async function selectRail(kind, id) {
+    async function selectRail(kind, id, opts) {
       if (kind === "role") {
         try {
           const held = floorScope();
@@ -6619,18 +6631,42 @@
       } else {
         _roleScopeHold = null;
       }
-      railPick = { kind: kind, id: id, desks: kind === "project" ? null : (roleDeskCache[id] || null) };
-      try { sessionStorage.setItem("mill-rail-pick", JSON.stringify({ kind: kind, id: id })); } catch (e) {}
+      const deskRoster = kind === "desk" ? String((opts && opts.roster) || railRoster || "Office") : "";
+      railPick = kind === "desk"
+        ? { kind: "desk", id: id, roster: deskRoster, desks: new Set([String(id || "").toLowerCase()]) }
+        : { kind: kind, id: id, desks: kind === "project" ? null : (roleDeskCache[id] || null) };
+      try {
+        sessionStorage.setItem("mill-rail-pick", JSON.stringify(
+          kind === "desk" ? { kind: "desk", id: id, roster: deskRoster } : { kind: kind, id: id }
+        ));
+      } catch (e) {}
       markRailPick();
       const blank = { projects: [], owner: "", kind: "", status: "", from: "", to: "" };
+      if (kind === "desk") {
+        try {
+          const u = new URL(applyRailNestUrl("project", deskRoster), location.origin);
+          u.searchParams.set("desk", id);
+          history.pushState({}, "", u.pathname + u.search + u.hash);
+        } catch (eDeskUrl) {}
+        const nextQ = "project=" + encodeURIComponent(deskRoster);
+        if (bookIsProject(nextQ) && window._floorRaw) {
+          paintLoadedFloor();
+          return;
+        }
+        try { floorFpForgetScope(floorScope().key); } catch (eFpDesk) {}
+        tick(true);
+        return;
+      }
       if (kind === "project") {
         const cur = currentFilter().projects || [];
         const sameUrl = cur.length === 1 && cur[0] === id;
         const nextQ = "project=" + encodeURIComponent(id);
-        /* Role and station hops leave this project's book loaded. Paint it. Do not refetch an empty fp hit. */
+        /* Roster and desk hops leave this project's book loaded. Paint it. Do not refetch an empty fp hit. */
         if (bookIsProject(nextQ)) {
           try {
-            const url = applyRailNestUrl("project", id);
+            const u = new URL(applyRailNestUrl("project", id), location.origin);
+            u.searchParams.delete("desk");
+            const url = u.pathname + (u.searchParams.toString() ? "?" + u.searchParams.toString() : "") + u.hash;
             if (sameUrl) history.replaceState({}, "", url);
             else history.pushState({}, "", url);
           } catch (ePath) {}
@@ -6639,7 +6675,11 @@
         }
         if (!sameUrl) goFilter(Object.assign({}, blank, { projects: [id] }), true);
         else {
-          try { history.replaceState({}, "", applyRailNestUrl("project", id)); } catch (ePath) {}
+          try {
+            const u = new URL(applyRailNestUrl("project", id), location.origin);
+            u.searchParams.delete("desk");
+            history.replaceState({}, "", u.pathname + (u.searchParams.toString() ? "?" + u.searchParams.toString() : "") + u.hash);
+          } catch (ePath) {}
           try { floorFpForgetScope(floorScope().key); } catch (eFpSame) {}
           tick(true);
         }
@@ -6706,12 +6746,10 @@
       if (!root || root.dataset.busy === "1") return;
       root.dataset.busy = "1";
       _railBookAt = Date.now();
-      /* spinner until each POV part lands; fetch desks/projects/roles in parallel. */
+      /* spinner until desks land; fetch desks and rosters in parallel. */
       try {
-        ["rail-desks", "rail-roster"].forEach(function (id) {
-          const el = document.getElementById(id);
-          if (el && !wallHasRealContent(el)) wallShowLoading(el, "Loading\u2026");
-        });
+        const el = document.getElementById("rail-desks");
+        if (el && !wallHasRealContent(el)) wallShowLoading(el, "Loading\u2026");
       } catch (eSpin) {}
       async function part(name) {
         try {
@@ -6720,43 +6758,90 @@
           return await r.json();
         } catch (e) { return null; }
       }
-      const nameRows = (data, empty, hostId) => {
-        const rows = (data && data.rows) || [];
-        if (hostId === "rail-roster") {
-          const sorted = wallRailOrder(rows, wallRailSort(), "roster");
-          rows.length = 0;
-          sorted.forEach(r => rows.push(r));
+      function rosterMembersFor(rosterName) {
+        if (!rosterName) return null;
+        const list = window.__railRosterRows || [];
+        for (let i = 0; i < list.length; i++) {
+          if (String((list[i] && list[i].name) || "") === rosterName) {
+            return Array.isArray(list[i].members) ? list[i].members : [];
+          }
         }
-        if (!rows.length) return `<div class="rail-empty">${empty}</div>`;
-        return rows.map(row => {
+        return null;
+      }
+      function paintRosterSelect(rosters) {
+        const rows = (rosters && rosters.rows) || [];
+        window.__railRosterRows = rows;
+        window.__railRosterNames = rows.map(r => String((r && r.name) || "").trim()).filter(Boolean);
+        const sel = document.getElementById("rail-roster");
+        if (!sel) return;
+        const total = Array.isArray(window.__railDeskRows) ? wallRailDesks(window.__railDeskRows, Date.now()).length : 0;
+        const allLbl = total ? "All rosters (" + total + ")" : "All rosters";
+        const html = `<option value="">${esc(allLbl)}</option>` + rows.map(row => {
           const name = String(row.name || "");
           const n = row.desks;
-          const count = n != null ? `<span class="n">${esc(String(n))}</span>` : "";
-          /* One Roster list (0.7.0). The floor scope token stays "project" (rows tagged with that roster). */
-          const kind = "project";
-          const ico = "project";
-          return `<button type="button" class="rail-row" data-kind="${kind}" data-ico="${ico}" data-id="${esc(name)}" title="${esc(name)}"><span class="nm">${esc(name)}</span>${count}</button>`;
+          const lbl = n != null ? name + " (" + n + ")" : name;
+          return `<option value="${esc(name)}">${esc(lbl)}</option>`;
         }).join("");
-      };
+        paintRailBook(sel, html);
+        if (railRoster && rows.some(r => String((r && r.name) || "") === railRoster)) {
+          sel.value = railRoster;
+        } else {
+          railRoster = "";
+          sel.value = "";
+        }
+      }
+      function deskStatusInfo(d) {
+        const st = String((d && d.state) || "disconnected");
+        const ago = String((d && d.ago) || "");
+        if (st === "working") {
+          const detail = d.n > 1 ? "working (mill connect \u00b7 " + d.n + " active)" : "working (mill connect)";
+          return { badge: d.n > 1 ? d.n + " live" : "working", tip: d.name + " \u00b7 " + detail, cls: "rail-st st-working" };
+        }
+        if (st === "waiting") {
+          return { badge: "waiting", tip: d.name + " \u00b7 waiting (mill connect)", cls: "rail-st st-waiting" };
+        }
+        if (st === "idle") {
+          return { badge: "live", tip: d.name + " \u00b7 connected (mill connect)", cls: "rail-st st-idle" };
+        }
+        if (st === "wake") {
+          const seen = ago && ago !== "never" ? " \u00b7 last seen " + ago : "";
+          return { badge: "wake", tip: d.name + " \u00b7 webhook armed" + seen, cls: "rail-st st-wake" };
+        }
+        const seen = ago && ago !== "never" ? " \u00b7 last seen " + ago : " \u00b7 never connected";
+        return { badge: ago && ago !== "never" ? ago : "offline", tip: d.name + " \u00b7 offline" + seen, cls: "ago" };
+      }
       function paintDesks(desks) {
         const mine = String((desks && desks.mine) || "").trim();
         const rows = (desks && desks.rows) || [];
         window.__railDeskRows = rows;
-        /* Card 1191: the rail shows stations live or seen in the last 7 days, each with how
-         * long since its last connection; Admin lists every station. */
         const now = Date.now();
-        const groups = wallRailOrder(wallRailStations(rows, now), typeof wallRailSort === "function" ? wallRailSort() : "recent", "station");
-        paintRailBook(document.getElementById("rail-desks"), groups.length
-          ? groups.map(g => {
-              const mark = g.live ? `<span class="live" title="connected"></span>` : `<span class="off" title="away"></span>`;
-              const my = g.ip && g.ip === mine ? `<span class="my" title="This screen"></span>` : "";
-              const when = g.live ? "connected now" : "last connected " + g.ago;
-              return `<button type="button" class="rail-row" data-kind="lan" data-ico="station" data-id="${esc(g.ip)}" title="${esc((g.ip || "station") + " \u00b7 " + when)}">${mark}<span class="nm">${esc(g.ip || "-")}</span>${my}<span class="ago">${esc(g.ago)}</span><span class="n">${g.n}</span></button>`;
+        const activeRoster = railRoster || "Office";
+        const rosterLbl = railRoster || "all rosters";
+        const members = rosterMembersFor(railRoster);
+        const doingByOwner = (window.WALL_DOING && window.WALL_DOING.byOwner) || null;
+        const items = wallRailOrder(
+          wallRailDesks(rows, now, members, doingByOwner),
+          typeof wallRailSort === "function" ? wallRailSort() : "recent",
+          "desk"
+        );
+        const allRow = `<button type="button" class="rail-row rail-all" data-kind="project" data-ico="project" data-id="${esc(activeRoster)}" title="${esc("All desks (" + rosterLbl + ")")}"><span class="nm">All desks</span><span class="n">${items.length}</span></button>`;
+        const deskRows = items.length
+          ? items.map(d => {
+              const info = deskStatusInfo(d);
+              const dot = `<span class="rail-dot st-${esc(d.state)}" data-status="${esc(d.state)}" aria-hidden="true"></span>`;
+              return `<button type="button" class="rail-row" data-kind="desk" data-ico="role" data-status="${esc(d.state)}" data-id="${esc(d.name)}" title="${esc(info.tip)}" aria-label="${esc(info.tip)}">${dot}<span class="nm">${esc(d.name)}</span><span class="${info.cls}">${esc(info.badge)}</span></button>`;
             }).join("")
-          : `<div class="rail-empty">none in ${WALL_STATION_RAIL_DAYS} days</div>`);
+          : `<div class="rail-empty">no desks</div>`;
+        paintRailBook(document.getElementById("rail-desks"), allRow + deskRows);
         paintAdminStations(rows, now, mine);
         if (typeof wallPerfFirst === "function") wallPerfFirst("rail_desks");
       }
+      window.wallRepaintRailDesks = function () {
+        if (Array.isArray(window.__railDeskRows)) {
+          paintDesks({ mine: "", rows: window.__railDeskRows });
+          markRailPick();
+        }
+      };
       const desksP = part("desks").then(function (desks) {
         try { paintDesks(desks); } catch (eD) {}
         /* DESKS lists the away desks from this read (card 1191). */
@@ -6765,12 +6850,11 @@
       });
       const rostersP = part("rosters").then(function (rosters) {
         try {
-          paintRailBook(document.getElementById("rail-roster"), nameRows(rosters, "none", "rail-roster"));
+          paintRosterSelect(rosters);
           if (typeof wallPerfFirst === "function") wallPerfFirst("rail_roster");
         } catch (eP) {}
         return rosters;
       });
-      /* Desks can paint first. A project or role in the URL waits for its button, or the first station steals the path. */
       function railSavedPick() {
         let saved = null;
         try { saved = JSON.parse(sessionStorage.getItem("mill-rail-pick") || "null"); } catch (e) { saved = null; }
@@ -6781,23 +6865,31 @@
         return saved;
       }
       function restoreRailPick(saved) {
+        if (saved && saved.kind === "project" && saved.id && (window.__railRosterNames || []).indexOf(saved.id) >= 0) {
+          railRoster = saved.id === "Office" && !railRoster ? "" : saved.id;
+          const sel = document.getElementById("rail-roster");
+          if (sel) sel.value = railRoster;
+          if (Array.isArray(window.__railDeskRows)) paintDesks({ mine: "", rows: window.__railDeskRows });
+        } else if (saved && saved.kind === "desk" && saved.roster && (window.__railRosterNames || []).indexOf(saved.roster) >= 0) {
+          railRoster = saved.roster === "Office" && !railRoster ? "" : saved.roster;
+          const sel = document.getElementById("rail-roster");
+          if (sel) sel.value = railRoster;
+          if (Array.isArray(window.__railDeskRows)) paintDesks({ mine: "", rows: window.__railDeskRows });
+        }
         const rows = Array.from(document.querySelectorAll("#rail-book .rail-row"));
         let match = null;
         if (saved && saved.kind && saved.id) {
           match = rows.find(el => el.getAttribute("data-kind") === saved.kind && el.getAttribute("data-id") === String(saved.id));
         }
         if (!match) match = document.querySelector("#rail-desks .rail-row");
-        if (match) selectRail(match.getAttribute("data-kind") || "", match.getAttribute("data-id") || "");
+        if (match) selectRail(match.getAttribute("data-kind") || "", match.getAttribute("data-id") || "", { roster: railRoster || "Office" });
         else markRailPick();
       }
-      await desksP;
-      const savedEarly = railSavedPick();
-      const deferNest = !!(savedEarly && (savedEarly.kind === "project" || savedEarly.kind === "role"));
-      if (!_railRestored && !deferNest) {
-        _railRestored = true;
-        restoreRailPick(savedEarly);
+      const desksRes = await desksP;
+      const [rostersRes] = await Promise.all([rostersP]);
+      if (desksRes && rostersRes) {
+        try { paintRosterSelect(rostersRes); paintDesks(desksRes); } catch (eSync) {}
       }
-      await Promise.all([rostersP]);
       if (!_railRestored) {
         _railRestored = true;
         restoreRailPick(railSavedPick());
@@ -6818,13 +6910,32 @@
         loadRailBook();
       });
     }
+    const railRosterSel = document.getElementById("rail-roster");
+    if (railRosterSel && !railRosterSel.dataset.wired) {
+      railRosterSel.dataset.wired = "1";
+      railRosterSel.addEventListener("change", () => {
+        railRoster = String(railRosterSel.value || "").trim();
+        try { sessionStorage.setItem(WALL_RAIL_ROSTER_KEY, railRoster); } catch (e) {}
+        if (typeof window.wallRepaintRailDesks === "function") window.wallRepaintRailDesks();
+        const nextRoster = railRoster || "Office";
+        if (railPick && railPick.kind === "desk") {
+          const stillIn = Array.from(document.querySelectorAll("#rail-desks .rail-row[data-kind='desk']"))
+            .some(el => el.getAttribute("data-id") === railPick.id);
+          if (stillIn) {
+            selectRail("desk", railPick.id, { roster: nextRoster });
+            return;
+          }
+        }
+        selectRail("project", nextRoster);
+      });
+    }
     const railBook = document.getElementById("rail-book");
     if (railBook && !railBook.dataset.wired) {
       railBook.dataset.wired = "1";
       railBook.addEventListener("click", ev => {
         const row = ev.target.closest(".rail-row");
         if (!row) return;
-        selectRail(row.getAttribute("data-kind") || "", row.getAttribute("data-id") || "");
+        selectRail(row.getAttribute("data-kind") || "", row.getAttribute("data-id") || "", { roster: railRoster || "Office" });
       });
     }
     /* Wave 2 poll hygiene: pause when hidden; multi-tab single-flight leader. */

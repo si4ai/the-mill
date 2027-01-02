@@ -108,10 +108,15 @@
     }
     return R.RANGES.indexOf(r) >= 0 ? r : "7d";
   }
-  /* Roster pick: that roster. Station pick: the desks seen at that station, on the Office roster. */
+  /* Roster pick: that roster. Desk pick: that single desk on the selected roster. */
   function scope() {
     var p = state.pick, sc = { rosters: ["Office"], label: "Office", range: rangeOf(state.tab) };
     if (p && p.kind === "project") { sc.rosters = [p.id]; sc.label = p.id; }
+    else if (p && p.kind === "desk") {
+      sc.rosters = [p.roster || "Office"];
+      sc.label = p.id;
+      sc.only = [p.id];
+    }
     else if (p && p.kind === "lan") {
       sc.label = "station " + p.id;
       sc.only = (data.stations || []).filter(function (r) { return String(r.lan_ip || "").trim() === p.id; })
@@ -1678,9 +1683,11 @@
     repaint: function () { last = {}; todoMode = ""; paint(); },
     /* boot.js: the old pane to open at start, so a hosted tab is live on first paint. */
     legacyTab: legacyTab,
-    /* boot.js: the station or roster picked on the left rail changed. */
+    /* boot.js: the roster or desk picked on the left rail changed. */
     railPick: function (pick) {
-      var next = pick && pick.kind && pick.id ? { kind: String(pick.kind), id: String(pick.id) } : null;
+      var next = pick && pick.kind && pick.id
+        ? Object.assign({ kind: String(pick.kind), id: String(pick.id) }, pick.roster ? { roster: String(pick.roster) } : {})
+        : null;
       if (JSON.stringify(next) === JSON.stringify(state.pick)) return;
       state.pick = next;
       state.sel = {};

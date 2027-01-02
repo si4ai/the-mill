@@ -1178,6 +1178,10 @@
       return String(fromFloor || "").trim();
     }
     function wallRoleNames() {
+      const opts = Array.from(document.querySelectorAll("#rail-roster option"))
+        .map(el => String(el.value || "").trim())
+        .filter(Boolean);
+      if (opts.length) return opts;
       return Array.from(document.querySelectorAll("#rail-roster .rail-row"))
         .map(el => String(el.getAttribute("data-id") || "").trim())
         .filter(Boolean);
