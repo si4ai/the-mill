@@ -256,7 +256,7 @@ def recorded(fn: Callable[..., int]) -> Callable[..., int]:
                 if sys.stdout is not None:
                     counter = _Counter(sys.stdout)
                     invocation.counter = counter
-                    sys.stdout = counter  # type: ignore[assignment]
+                    sys.stdout = counter
         except Exception:
             try:
                 if counter is not None and sys.stdout is counter:

@@ -82,6 +82,6 @@ def main(argv: list[str] | None = None) -> int:
 try:
     from agent_coord.cli.telemetry import recorded as _recorded
 
-    main = _recorded(main)  # type: ignore[assignment]
+    main = _recorded(main)
 except Exception:
     pass
