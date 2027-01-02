@@ -52,6 +52,58 @@ class _BinaryCounter:
         return getattr(self._counter.stream.buffer, name)
 
 
+_UNKNOWN_NEWLINE = object()
+
+
+def _configured_newline(stream: Any) -> Any:
+    """Read the newline setting of a text stream, which has no public accessor.
+
+    The surrounding object references identify the field across supported
+    interpreter versions. If the layout is unknown, keep the platform default.
+    """
+    if sys.implementation.name != "cpython" or not isinstance(stream, io.TextIOWrapper):
+        return _UNKNOWN_NEWLINE
+    try:
+        import ctypes
+        import gc
+
+        refs = {id(ref): ref for ref in gc.get_referents(stream)}
+        buffer = stream.buffer
+        size = ctypes.sizeof(ctypes.c_void_p)
+        # These fields are near the beginning of the stream object.
+        words = [
+            ctypes.c_void_p.from_address(id(stream) + offset).value
+            for offset in range(0, 16 * size, size)
+        ]
+        for i in range(len(words) - 5):
+            if words[i] != id(buffer):
+                continue
+            encoding = refs.get(words[i + 1] or 0)
+            encoder = refs.get(words[i + 2] or 0)
+            decoder_ptr = words[i + 3]
+            errors = refs.get(words[i + 5] or 0)
+            if (
+                not isinstance(encoding, str)
+                or encoding != stream.encoding
+                or encoder is None
+                or isinstance(encoder, (str, bytes))
+                or (decoder_ptr and decoder_ptr not in refs)
+                or not isinstance(errors, str)
+                or errors != stream.errors
+            ):
+                continue
+            newline_ptr = words[i + 4]
+            if not newline_ptr:
+                return None
+            newline = refs.get(newline_ptr)
+            if isinstance(newline, str) and newline in ("", "\n", "\r", "\r\n"):
+                return newline
+            return _UNKNOWN_NEWLINE
+    except Exception:
+        pass
+    return _UNKNOWN_NEWLINE
+
+
 class _Counter:
     """forward stdout unchanged while counting emitted bytes."""
 
@@ -59,10 +111,12 @@ class _Counter:
         self.stream = stream
         self.shown = 0
         self._newline: str | None = None
+        self._newline_known = False
         self._text = isinstance(stream, io.TextIOWrapper)
         if isinstance(stream, _Counter):
             self._text = stream._text
             self._newline = stream._newline
+            self._newline_known = stream._newline_known
 
     @property
     def buffer(self) -> _BinaryCounter:
@@ -75,6 +129,7 @@ class _Counter:
         try:
             if "newline" in kwargs:
                 self._newline = kwargs["newline"]
+                self._newline_known = True
         except Exception:
             pass
         return result
@@ -92,6 +147,11 @@ class _Counter:
             if self._text:
                 encoding = self.stream.encoding or "utf-8"
                 errors = self.stream.errors or "strict"
+                if not self._newline_known and "\n" in part:
+                    detected = _configured_newline(self.stream)
+                    if detected is not _UNKNOWN_NEWLINE:
+                        self._newline = detected
+                    self._newline_known = True
                 if self._newline is None:
                     if os.name == "nt":
                         part = part.replace("\n", os.linesep)
