@@ -407,9 +407,13 @@ def run_argv(
                     _proc._release_log_line(sink, held, key)
             sink.close()
         if finished is not None:
-            _proc._store_finished(who, watch_id, finished)
+            # Write the finished row and any undelivered end together so readers
+            # never observe a finished run that has lost its pending exit.
             if undelivered_end is not None:
-                _proc.mark_finished(who, watch_id, undelivered_end)
+                from .exit_spool import UNDELIVERED, _hop
+
+                finished[UNDELIVERED] = _hop(undelivered_end)
+            _proc._store_finished(who, watch_id, finished)
         elif started:
             _proc._drop(who, watch_id)
         if gate is not None:
