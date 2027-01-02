@@ -6,6 +6,7 @@ import io
 import json
 import os
 import socket
+import stat
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -166,6 +167,24 @@ def test_custom_path_override_creates_parent_and_appends(tmp_path, env):
         assert run(env, "--version", AED_TELEMETRY_PATH=custom).returncode == 0
     assert len(events(custom)) == 2
     assert not default(tmp_path).parent.exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="file mode bits differ on this platform")
+@pytest.mark.parametrize("custom", [False, True])
+def test_new_telemetry_file_has_private_permissions(tmp_path, env, custom):
+    path = tmp_path / "nested" / "events.jsonl" if custom else default(tmp_path)
+    assert not path.exists()
+    previous = os.umask(0)
+    try:
+        if custom:
+            result = run(env, "--version", AED_TELEMETRY_PATH=path)
+        else:
+            result = run(env, "--version")
+    finally:
+        os.umask(previous)
+    assert result.returncode == 0, result.stderr
+    assert len(events(path)) == 1
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
 def test_override_uses_first_nonempty_entry_and_expands_home(tmp_path, env):
