@@ -253,7 +253,7 @@ Counts (0.8.6 target, per task): **7 task states, 8 transitions** (+ 4 seat tran
 
 ## 5. Hold -> child **981**
 
-States: **no_row | free | held** (desk_id null vs set). No TTL in code (`holds.pml`, activity-states).
+States: **no_row | free | held** (desk_id null vs set). No per-row TTL in `sp_hold.sql` (a hold outlives one connect), but the automatic stale sweep (`stale_sweep.py`, run by `score_tick.py` and `mill sweep-stale [--days N] [--dry-run]`) frees offline holds idle >= `--days` (default 7 days; `--dry-run` previews without mutating).
 
 ### Transitions
 
@@ -333,7 +333,7 @@ Desk-side publish paths to revisit for score-read-only are listed for the build 
 | Card | Finding | Transition gap |
 |------|---------|----------------|
 | 1005 | unread-only failed wake not retried | W5/W18 |
-| 1013 | holds never expire | H9 |
+| 1013 | holds had no expiry before stale sweep (0.9.8 adds automatic sweep for offline holds idle >= 7 days, H5) | H9 |
 | 1017 | invisible wait-cycle | D12 current / Tsk8 per task (0.8.6) |
 | 1018 | stale doing after crash | D13 current / Tsk6 per task (0.8.6) |
 | 1019 | empty score as zero | score publish |

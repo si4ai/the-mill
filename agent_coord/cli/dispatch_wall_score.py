@@ -133,4 +133,126 @@ def run_wall_score(args, p):
         )
         _cli()._print(row)
         return 0 if row.get("ok") else 1
+    if args.cmd == "sweep-stale":
+        from agent_coord.client.offices import cli_office
+        from agent_coord.server.records import connect
+        from agent_coord.server.records.stale_sweep import (
+            STALE_IDLE_DAYS,
+            sweep_stale_claims_and_holds,
+            validate_days,
+        )
+
+        try:
+            days = validate_days(getattr(args, "days", STALE_IDLE_DAYS))
+        except ValueError as exc:
+            _cli()._print_err({"ok": False, "error": f"sweep-stale: {exc}"})
+            return 1
+        if cli_office() or str(getattr(args, "office", "") or "").strip():
+            _cli()._print_err({
+                "ok": False,
+                "error": (
+                    "sweep-stale: --office is not supported; this command uses the host's local database. "
+                    "Run it on the office host without --office, using --dry-run to preview first."
+                ),
+            })
+            return 1
+        cn = None
+        try:
+            cn = connect()
+            row = sweep_stale_claims_and_holds(
+                cn,
+                idle_days=days,
+                dry_run=bool(getattr(args, "dry_run", False)),
+                actor=str(getattr(args, "actor", "") or ""),
+            )
+        except Exception as exc:
+            detail = str(exc) or type(exc).__name__
+            _cli()._print_err({
+                "ok": False,
+                "error": (
+                    f"sweep-stale: use the office host and check its MySQL config.toml ({detail[:100]})"
+                ),
+            })
+            return 1
+        finally:
+            if cn is not None:
+                try:
+                    cn.close()
+                except Exception:
+                    pass
+        _cli()._print(row)
+        return 0 if row.get("ok") else 1
+    if args.cmd == "handoff":
+        from pathlib import Path as _P
+        from agent_coord.client.handoff import handoff_template, render_handoff, validate_handoff
+
+        check_path = str(getattr(args, "check", "") or "").strip()
+        if check_path:
+            try:
+                raw_text = sys.stdin.read() if check_path == "-" else _P(check_path).read_text(encoding="utf-8")
+            except (OSError, UnicodeError) as exc:
+                detail = (exc.strerror if isinstance(exc, OSError) else None) or str(exc) or type(exc).__name__
+                _cli()._print_err({
+                    "ok": False,
+                    "error": (
+                        f"handoff: cannot read handoff ({detail[:60]}); use a UTF-8 file, --check - for stdin, "
+                        "or mill handoff --template > handoff.md"
+                    ),
+                })
+                return 1
+            errs = validate_handoff(raw_text)
+            result: dict = {"ok": not errs, "errors": errs}
+            if errs:
+                result["error"] = "handoff: " + "; ".join(errs)
+                if not raw_text.strip():
+                    result["error"] += "; create a draft with mill handoff --template > handoff.md"
+            _cli()._print(result)
+            return 0 if not errs else 1
+        if bool(getattr(args, "template", False)) or (
+            not str(getattr(args, "outcome", "") or "").strip()
+            and not (getattr(args, "claims", None) or [])
+        ):
+            print(
+                handoff_template(
+                    from_role=str(getattr(args, "from_role", "") or "builder"),
+                    to_role=str(getattr(args, "to_role", "") or "validator"),
+                ),
+                end="",
+                flush=True,
+            )
+            return 0
+        outcome = str(getattr(args, "outcome", "") or "")
+        claims = list(getattr(args, "claims", None) or [])
+        body_text = render_handoff(
+            outcome=outcome,
+            claims=claims,
+            constraints=list(getattr(args, "constraints", None) or []),
+            rationale=list(getattr(args, "rationale", None) or []),
+            next_step=str(getattr(args, "next_step", "") or ""),
+            from_role=str(getattr(args, "from_role", "") or ""),
+            to_role=str(getattr(args, "to_role", "") or ""),
+        )
+        errs = validate_handoff(body_text)
+        if errs:
+            messages = list(errs)
+            if not outcome.strip():
+                messages = [
+                    "missing --outcome TEXT (status + commit/PR pointer)"
+                    if e.startswith("missing required 'outcome:'") else e
+                    for e in messages
+                ]
+            if not any(str(c or "").strip() for c in claims):
+                messages = [
+                    "missing --claim TEXT (claim with file evidence, e.g. file.py:10-20)"
+                    if e.startswith("missing required 'claims:'") else e
+                    for e in messages
+                ]
+            _cli()._print_err({
+                "ok": False,
+                "error": "handoff: " + "; ".join(messages),
+                "errors": errs,
+            })
+            return 1
+        print(body_text, end="", flush=True)
+        return 0
     return None

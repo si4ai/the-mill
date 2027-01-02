@@ -47,9 +47,25 @@ _RUNS_SQL = (
     " JSON_EXTRACT(e.meta, '$.exit_code') AS ec, JSON_UNQUOTE(JSON_EXTRACT(e.meta, '$.cause')) AS cause,"
     " " + CMD_SQL + " AS cmd, JSON_EXTRACT(s.meta, '$.card') AS card"
     " FROM transition s"
-    " LEFT JOIN transition e ON e.activity_type = 'doing' AND e.activity_id = s.activity_id"
+    " LEFT JOIN transition e USE INDEX (idx_type_id_at)"
+    "  ON e.activity_type = 'doing' AND e.activity_id = s.activity_id"
     "  AND e.reason IN ('tw_finished', 'tw_failed', 'tw_stale')"
     " WHERE s.desk_id = %s AND s.activity_type = 'doing' AND s.to_state = 'active' AND s.reason = 'tw_start'"
+)
+
+_LAST_N_SQL = (
+    "SELECT s.activity_id AS id, s.at AS start_at, e.at AS end_at, e.reason AS end_reason,"
+    " JSON_EXTRACT(e.meta, '$.exit_code') AS ec, JSON_UNQUOTE(JSON_EXTRACT(e.meta, '$.cause')) AS cause,"
+    " " + CMD_SQL + " AS cmd, JSON_EXTRACT(s.meta, '$.card') AS card"
+    " FROM ("
+    "  SELECT activity_id, at, id, meta FROM transition USE INDEX (idx_desk_type_at)"
+    "  WHERE desk_id = %s AND activity_type = 'doing' AND to_state = 'active' AND reason = 'tw_start'"
+    "  ORDER BY at DESC, id DESC LIMIT %s"
+    " ) s"
+    " LEFT JOIN transition e USE INDEX (idx_type_id_at)"
+    "  ON e.activity_type = 'doing' AND e.activity_id = s.activity_id"
+    "  AND e.reason IN ('tw_finished', 'tw_failed', 'tw_stale')"
+    " ORDER BY s.at DESC, s.id DESC"
 )
 
 
@@ -100,8 +116,13 @@ def _iso(at: Any) -> str | None:
 def _runs(cn, desk_id: int, since: datetime) -> list[dict]:
     """The desk's runs since SINCE plus its last LAST_N runs, oldest first, each with kind and rerun."""
     recent = _rows(cn, _RUNS_SQL + " AND s.at >= %s", (desk_id, since))
-    last = _rows(cn, _RUNS_SQL + " ORDER BY s.at DESC, s.id DESC LIMIT %s", (desk_id, LAST_N))
-    by_id = {int(r["id"]): r for r in (*recent, *last)}
+    if len(recent) >= LAST_N:
+        # 30-day window already covers the desk's last LAST_N runs; skip the unbounded reverse scan.
+        last = sorted(recent, key=lambda r: (r["start_at"], int(r["id"])), reverse=True)[:LAST_N]
+        by_id = {int(r["id"]): r for r in recent}
+    else:
+        last = _rows(cn, _LAST_N_SQL, (desk_id, LAST_N))
+        by_id = {int(r["id"]): r for r in (*recent, *last)}
     runs = sorted(by_id.values(), key=lambda r: (r["start_at"], int(r["id"])))
     for i, r in enumerate(runs):
         cmd = r.get("cmd")
@@ -207,7 +228,7 @@ def exit_count(cn, desk_id: int, doing_id: int) -> dict[str, Any] | None:
     runs that is. None for a clean run, and for a run with no card: nothing meaningful to count it against.
     It rides the exit or crash hop reply as "errors" (grok-tui 6946); tw prints it when count > 1."""
     now = _utcnow(cn)
-    last = _rows(cn, _RUNS_SQL + " ORDER BY s.at DESC, s.id DESC LIMIT %s", (desk_id, LAST_N))
+    last = _rows(cn, _LAST_N_SQL, (desk_id, LAST_N))
     this = next((r for r in last if int(r["id"]) == int(doing_id)), None)
     if this is None:
         return None

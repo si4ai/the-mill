@@ -128,3 +128,48 @@ def test_cap_keeps_the_newest_finish(tmp_path, monkeypatch) -> None:
     assert "tw-new" in kept
     assert "tw-old-00" not in kept
     assert len(kept) == 20
+
+def test_every_finished_write_keeps_undelivered_exit(tmp_path, monkeypatch) -> None:
+    import copy
+
+    import agent_coord.client.tw.proc as proc
+
+    _home(monkeypatch, tmp_path)
+    desk = "tw-pending"
+    watch_id = "tw-0123456789abcdef"
+
+    class Link:
+        relay = True
+
+        def request(self, body):
+            if body.get("kind") in ("exit", "crash"):
+                raise OSError("link lost")
+            return {"ok": True}
+
+        def close(self):
+            pass
+
+    saved = []
+    original = proc._save
+
+    def save(who, runs):
+        original(who, runs)
+        row = proc._load(who).get(watch_id)
+        if isinstance(row, dict) and row.get("state") == "finished":
+            saved.append(copy.deepcopy(row))
+
+    monkeypatch.setattr(proc, "_save", save)
+    code = run_argv(
+        desk,
+        [sys.executable, "-c", "pass"],
+        linked=Link(),
+        watch_id=watch_id,
+    )
+    assert code == 0
+    assert saved
+    for row in saved:
+        assert row["undelivered_exit"]["watch_id"] == watch_id
+        assert row["undelivered_exit"]["kind"] == "exit"
+        assert row["undelivered_exit"]["exit_code"] == 0
+        assert "type" not in row["undelivered_exit"]
+    assert len(saved) == 1

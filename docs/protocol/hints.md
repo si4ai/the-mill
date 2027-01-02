@@ -90,4 +90,4 @@ The cold-desk commands are in [hint-handler/COLD.md](hint-handler/COLD.md). Copy
 
 ## Reset and retire free holds with a hint (card 881)
 
-When `mill reset` or `mill retire` of a desk frees that desk's holds (`mill_hold_release_desk`), each freed hold gets the same `HOLD` watcher hint a `mill drop` sends. A desk waiting on `watch hold NAME` wakes; holds do not expire and desks must not spin on a refusal (H04-H06).
+When `mill reset` or `mill retire` of a desk frees that desk's holds (`mill_hold_release_desk`), each freed hold gets the same `HOLD` watcher hint a `mill drop` sends. A desk waiting on `watch hold NAME` wakes; holds outlive one connect (freed only by drop, Admin reset/retire, or the automatic stale sweep for offline holds idle >= 7 days) and desks must not spin on a refusal (H04-H06).

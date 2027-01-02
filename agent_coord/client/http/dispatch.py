@@ -90,6 +90,17 @@ def mill_http_from_args(args: Any) -> int:
     from agent_coord.client import body_read
 
     body_read.prepare_replace(body)
+    if (
+        str(body.get("verb") or "") in ("send", "reply")
+        and bool(getattr(args, "handoff", False))
+        and isinstance(body.get("body"), str)
+    ):
+        from agent_coord.client.handoff import validate_handoff
+        from agent_coord.helpers.errors import CoordError
+
+        handoff_errs = validate_handoff(body["body"])
+        if handoff_errs:
+            raise CoordError("handoff contract invalid: " + "; ".join(handoff_errs))
     mine = todo_rows.mine_applies(args)
     row = _http._todo_call(args, body)
     from agent_coord.helpers.activity_label import absorb_rows, emit_warnings
