@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.9.8rc1 - 2027-01-01
+## 0.9.8 - 2027-01-01
 
 ### added
 
+- Added default-on local JSONL telemetry for mill CLI invocations, with environment-based opt-out and destination override.
 - bump ci pin, add stale sweep, handoff contract, query plan fix, and agent-first readme
 
 ### changed
@@ -16,6 +17,7 @@
 
 ### fixed
 
+- remove unnecessary type suppressions from CLI telemetry
 - clear stale claims and holds through transaction callbacks
 - accept line-ending changes in shadow artifact digests
 
