@@ -55,7 +55,7 @@ def test_rail_and_session_seeded_loading_chrome():
 def test_domain_tab_panels_seeded_loading_chrome():
     """SESSION/FLOOR/TODO/SCORE/MAIL content boxes show hourglass on first paint."""
     html = BOARD.read_text(encoding="utf-8")
-    assert html.count("data-wall-loading") >= 13
+    assert html.count("data-wall-loading") >= 12
     assert "Loading..." in html or "Loading\u2026" in html
     assert "Loading scores" in html or "Loading scores\u2026" in html
     assert "Loading rooms" in html or "Loading rooms\u2026" in html

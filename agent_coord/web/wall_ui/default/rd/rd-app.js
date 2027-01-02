@@ -108,10 +108,15 @@
     }
     return R.RANGES.indexOf(r) >= 0 ? r : "7d";
   }
-  /* Roster pick: that roster. Station pick: the desks seen at that station, on the Office roster. */
+  /* Roster pick: that roster. Desk pick: that single desk on the selected roster. */
   function scope() {
     var p = state.pick, sc = { rosters: ["Office"], label: "Office", range: rangeOf(state.tab) };
     if (p && p.kind === "project") { sc.rosters = [p.id]; sc.label = p.id; }
+    else if (p && p.kind === "desk") {
+      sc.rosters = (Array.isArray(p.rosters) && p.rosters.length) ? p.rosters.slice() : [p.roster || "Office"];
+      sc.label = p.id;
+      sc.only = [p.id];
+    }
     else if (p && p.kind === "lan") {
       sc.label = "station " + p.id;
       sc.only = (data.stations || []).filter(function (r) { return String(r.lan_ip || "").trim() === p.id; })
@@ -405,7 +410,7 @@
     pane.hidden = false;
     syncLegacy();
     if (t === "desks" && deskView() === "report") {
-      var w = state.drWin, only = state.pick ? b.byName : null, cards = {};
+      var w = state.drWin, only = b.scope.only || (state.pick ? b.byName : null), cards = {};
       Object.keys(state.drOpen).forEach(function (d) { cards[d] = drCards["dr|" + w + "|" + d + "|" + (state.drLimit[d] || 50)]; });
       html = V.paneHead("desks", b, V.viewSwitch(DESK_VIEWS, "report") + V.drWin(w), true) +
         '<div class="rd-pane-body rd-dr-body">' + V.deskReport(R.deskReport(drData["dr|" + w], cards, { win: w, open: state.drOpen, only: only })) + "</div>";
@@ -1678,9 +1683,15 @@
     repaint: function () { last = {}; todoMode = ""; paint(); },
     /* boot.js: the old pane to open at start, so a hosted tab is live on first paint. */
     legacyTab: legacyTab,
-    /* boot.js: the station or roster picked on the left rail changed. */
+    /* boot.js: the roster or desk picked on the left rail changed. */
     railPick: function (pick) {
-      var next = pick && pick.kind && pick.id ? { kind: String(pick.kind), id: String(pick.id) } : null;
+      var next = pick && pick.kind && pick.id
+        ? Object.assign(
+            { kind: String(pick.kind), id: String(pick.id) },
+            pick.roster ? { roster: String(pick.roster) } : {},
+            Array.isArray(pick.rosters) && pick.rosters.length ? { rosters: pick.rosters.map(String) } : {}
+          )
+        : null;
       if (JSON.stringify(next) === JSON.stringify(state.pick)) return;
       state.pick = next;
       state.sel = {};

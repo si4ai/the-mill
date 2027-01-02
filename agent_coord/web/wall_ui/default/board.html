@@ -12,12 +12,12 @@
   <script src="/shell-early.js?v=wow377" data-wall-early="all"></script>
   <link rel="stylesheet" href="/lib/theme.css?v=wow377">
   <!-- Instant shell: critical chrome only; full board.css loads async (Wave 1 / #40). -->
-  <link rel="stylesheet" href="/shell.css?v=wow362">
+  <link rel="stylesheet" href="/shell.css?v=wow389">
   <link rel="stylesheet" href="/welcome.css?v=wow282">
-  <link rel="stylesheet" href="/rd/rd.css?v=wow386">
-  <link id="board-css" rel="stylesheet" href="/board.css?v=wow362" media="print">
+  <link rel="stylesheet" href="/rd/rd.css?v=wow388">
+  <link id="board-css" rel="stylesheet" href="/board.css?v=wow389" media="print">
   <script src="/lib/board-css.js?v=wow281"></script>
-  <noscript><link rel="stylesheet" href="/board.css?v=wow362"></noscript>
+  <noscript><link rel="stylesheet" href="/board.css?v=wow389"></noscript>
 </head>
 <body>
   <div id="wall-refresh-banner" role="status" aria-live="polite">
@@ -96,12 +96,12 @@
     </form>
   </aside>
   <div id="shell">
-  <aside id="rail" aria-label="Office, rosters, views">
-    <button type="button" id="rail-toggle" title="Narrow or expand the rail" aria-expanded="true">"</button>
-    <span id="rail-sort" class="rail-sort" role="group" aria-label="Order stations and rosters"><button type="button" data-rail-sort="recent" class="on" aria-pressed="true" title="Stations: live, then latest connection. Rosters: by name.">Recent</button><button type="button" data-rail-sort="size" aria-pressed="false" title="Most desks first">Size</button><button type="button" data-rail-sort="az" aria-pressed="false" title="By name">A-Z</button></span>
-    <div id="rail-book" class="rail-book" aria-label="Stations and rosters">
-      <div><span class="rail-lbl">Stations</span><div id="rail-desks"><div class="wall-loading" role="status" aria-live="polite" data-wall-loading="1"><span class="wall-loading-spin" aria-hidden="true"></span><span class="wall-loading-ico" aria-hidden="true">&#x231B;</span><span class="wall-loading-lbl">Loading...</span></div></div></div>
-      <div><span class="rail-lbl">Roster</span><div id="rail-roster"><div class="wall-loading" role="status" aria-live="polite" data-wall-loading="1"><span class="wall-loading-spin" aria-hidden="true"></span><span class="wall-loading-ico" aria-hidden="true">&#x231B;</span><span class="wall-loading-lbl">Loading...</span></div></div></div>
+  <aside id="rail" aria-label="Roster and desks">
+    <button type="button" id="rail-toggle" title="Narrow or expand the rail" aria-expanded="true">&laquo;</button>
+    <span id="rail-sort" class="rail-sort" role="group" aria-label="Order desks"><button type="button" data-rail-sort="recent" class="on" aria-pressed="true" title="Live first, then most recently connected">Recent</button><button type="button" data-rail-sort="az" aria-pressed="false" title="By name">A-Z</button></span>
+    <div id="rail-book" class="rail-book" aria-label="Roster and desks">
+      <div id="rail-roster-wrap" class="rail-roster-wrap"><label class="rail-lbl" for="rail-roster">Roster</label><select id="rail-roster" class="rail-select" aria-label="Filter desks by roster"><option value="">All rosters</option></select></div>
+      <div id="rail-desks-wrap" class="rail-desks-wrap"><span class="rail-lbl">Desks</span><div id="rail-desks"><div class="wall-loading" role="status" aria-live="polite" data-wall-loading="1"><span class="wall-loading-spin" aria-hidden="true"></span><span class="wall-loading-ico" aria-hidden="true">&#x231B;</span><span class="wall-loading-lbl">Loading...</span></div></div></div>
     </div>
   <nav class="tabs" aria-label="office panes">
     <button type="button" data-tab="session" class="on" title="Desks on this scope: what each is doing, for how long, and its top priorities">DESKS</button>
@@ -200,7 +200,7 @@
           <div class="help-body">
             <ul>
               <li><b>Glance:</b> who is seated. You do not type mill. Ask your agent if a row looks wrong.</li>
-              <li><b>Rail:</b> a station or a roster. That only changes who is listed. Scores stay on the office.</li>
+              <li><b>Rail:</b> pick a roster from the dropdown, then all desks or one desk below. That only changes who is listed. Scores stay on the office.</li>
               <li><b>Row:</b> how long the desk has been at it, what it is doing, what waits on it, its top 3 priorities (#1 is first), and its doing scores. Open a row for their cards, their letters, a promise when they hold a file, and the diary.</li>
               <li><b>Sort:</b> Urgency puts letters waiting over a day and failed runs first. Disconnected desks seen in the last 7 days sit below, dimmed, with when they were last seen.</li>
               <li><b>Ticker:</b> scores whose Last is off target. On target stays off the ticker.</li>
@@ -320,7 +320,7 @@
         <div class="help-body">
           <ul>
             <li><b>TODO</b> is the work: parked, open, claimed, shipped, done. On Board, drag a column edge. The mark on the heading collapses that column.</li>
-            <li><b>Kanban | List, and Tree:</b> Kanban is the five columns. List is the same cards as a table, one row each: click a heading to sort, pick a desk or a state to filter. Tree is its own view: the trees first, then one tree as an outline, each card under the card it sits under. The +/- folds a branch.</li>
+            <li><b>Kanban | List, and Tree:</b> Kanban is the five columns. List is the same cards as a table, one row each: click a heading to sort, pick a state to filter. Tree is its own view: the trees first, then one tree as an outline, each card under the card it sits under. The +/- folds a branch.</li>
             <li><b>Status chips:</b> lit means the card is full. Click a status to shrink those Kanban cards to the word. Click again for the title. The open card stays full.</li>
             <li><b>Card:</b> click a card, a row or a tree line (or press Enter on it) and it opens: the longer note, who asked, and who holds it.</li>
           </ul>
@@ -483,7 +483,7 @@
 
         <section class="admin-panel" id="admin-stations-panel" aria-label="Every station">
           <h3>STATIONS</h3>
-          <p class="note">Every station, live first. The left rail shows only the last 7 days.</p>
+          <p class="note">Every station, live first.</p>
           <div id="admin-stations-body" class="body"><div class="idle">Loading stations...</div></div>
         </section>
 
@@ -600,12 +600,12 @@
           <p>The boxes under the header <b>are</b> the office. Click one. The selected box gets a border; the pane below is that view. There is no second tab bar.</p>
           <div class="guide-rows">
             <div class="guide-row"><span class="k">DESKS</span><span class="what">Desks on this scope, connected first, then the ones away. Open a desk for their cards, letters, a promise when they hold a file, and the diary.</span></div>
-            <div class="guide-row"><span class="k">COLLAB</span><span class="what">The desks' activity, replayed: letters, card moves and promises of the desks on the picked roster or station, played back over a rolling hour, day or week in two minutes. Desks keeps the desks fixed in one line and sends each activity straight out from its desk; the arrow button turns either subtab from left to right to top to bottom, and each remembers its choice; drag the density chart to slide the window anywhere in the record. Each activity carries its labels, trees, watchers and roster as small chips; a line joins two desks only when a transition moved the activity between them. Activity draws one heart-monitor line per desk. A desk off that pick shows as a cloud.</span></div>
+            <div class="guide-row"><span class="k">COLLAB</span><span class="what">The desks' activity, replayed: letters, card moves and promises of the desks on the picked roster or desk, played back over a rolling hour, day or week in two minutes. Desks keeps the desks fixed in one line and sends each activity straight out from its desk; the arrow button turns either subtab from left to right to top to bottom, and each remembers its choice; drag the density chart to slide the window anywhere in the record. Each activity carries its labels, trees, watchers and roster as small chips; a line joins two desks only when a transition moved the activity between them. Activity draws one heart-monitor line per desk. A desk off that pick shows as a cloud.</span></div>
             <div class="guide-row"><span class="k">TODO</span><span class="what">The work. <b>Board</b> and <b>List</b> are one card: parked, open, claimed, shipped, done. <b>Plan</b> is the plans, then what sits under a card, left to right. Click a box to open that card and every card above it.</span></div>
             <div class="guide-row"><span class="k">MAIL</span><span class="what"><b>Rooms</b> is one conversation: thread and party. <b>Letters</b> is every letter, newest first. Desks and rosters, not a human inbox. Never send to <code>human</code>.</span></div>
             <div class="guide-row"><span class="k">SCORE</span><span class="what">Last vs target. The boxes beside the rail choose the-mill or Office scores. Off target also sits in the ticker. You do not type Last.</span></div>
           </div>
-          <p>The left rail is a station or a roster. It changes who is here. Scores stay on the office. <b>More</b> holds How to, this Guide, Glossary, and the theme.</p>
+          <p>The left rail filters by roster and lets you focus on all desks or one desk. Scores stay on the office. <b>More</b> holds How to, this Guide, Glossary, and the theme.</p>
         </section>
         <section class="guide-sec" id="g-wrong">
           <h2>If it's wrong</h2>
@@ -676,7 +676,7 @@
       <li><button type="button" class="jump" data-tab="priorities" data-hi="pane-priorities"><b>PRIORITIES</b></button> - each desk's ranked list, top five as its connect prints them, with checks.</li>
       <li><button type="button" class="jump" data-tab="score" data-hi="pane-score"><b>SCORE</b></button> - Last against target. Off target also sits in the ticker.</li>
       <li><button type="button" class="jump" data-tab="floor" data-hi="floor-map"><b>COLLAB</b></button> - the desks' activity replayed, as Desks and Activity.</li>
-      <li>The left rail is a station or a roster. It changes who is here. Scores stay on the office.</li>
+      <li>The left rail filters by roster and lets you focus on all desks or one desk. Scores stay on the office.</li>
       <li><button type="button" class="jump" data-tab="guide" data-hi="pane-guide"><b>GUIDE</b></button> and <button type="button" class="jump" data-tab="glossary" data-hi="pane-glossary"><b>GLOSSARY</b></button> are under More, with theme: auto, light, dark, and a palette.</li>
       <li><button type="button" class="jump" data-tab="admin" data-hi="pane-admin"><b>ADMIN</b></button> and <button type="button" class="jump" data-tab="wire" data-hi="pane-wire"><b>WIRE</b></button> are operator tools.</li>
     </ul>
@@ -688,17 +688,17 @@
      Markers: WALL_UI_LIB_POPUP WALL_UI_LIB_DATA WALL_UI_LIB_TABS WALL_UI_LIB_TABLE WALL_UI_LIB_GRAPH WALL_UI_LIB_THEME WALL_UI_LIB_KEYS WALL_UI_DEFAULT_BOARD_CSS WALL_UI_DEFAULT_BOOT -->
 <script defer src="/lib/theme.js"></script>
 <script defer src="/lib/popup.js"></script>
-<script defer src="/lib/data.js?v=wow383"></script>
+<script defer src="/lib/data.js?v=wow389"></script>
 <script defer src="/lib/tabs.js?v=wow346"></script>
 <script defer src="/lib/table.js"></script>
 <script defer src="/lib/graph.js"></script>
 <script defer src="/lib/keys.js"></script>
 <script defer src="/gutter.js"></script>
-  <script defer src="/lib/lazy.js?v=wow383"></script>
+  <script defer src="/lib/lazy.js?v=wow389"></script>
   <!-- WALL_UI_DEFAULT_DOMAINS: floor eager; MAIL/TODO/SCORE lazy on first tab (Wave 2 / #40).
        Inert template keeps src= strings for pack seams; wallEnsureDomain injects live scripts+CSS. -->
   <template id="wall-lazy-domains">
-    <script src="/mail/mail.js?v=wow285"></script>
+    <script src="/mail/mail.js?v=wow389"></script>
     <script src="/score/score.js?v=wow320"></script>
     <script src="/todo/todo.js?v=wow375"></script>
   </template>
@@ -779,9 +779,9 @@
   </form>
 </div>
 <script defer src="/session/desks-rows.js?v=wow349"></script>
-<script defer src="/rd/rd-model.js?v=wow386"></script>
-<script defer src="/rd/rd-view.js?v=wow386"></script>
-<script defer src="/rd/rd-app.js?v=wow386"></script>
-<script defer src="/boot.js?v=wow383"></script>
+<script defer src="/rd/rd-model.js?v=wow388"></script>
+<script defer src="/rd/rd-view.js?v=wow388"></script>
+<script defer src="/rd/rd-app.js?v=wow388"></script>
+<script defer src="/boot.js?v=wow385"></script>
 </body>
 </html>

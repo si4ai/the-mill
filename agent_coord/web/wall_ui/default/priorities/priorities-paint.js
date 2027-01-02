@@ -408,7 +408,13 @@
     }
     var ctx = sample || { rows: _live.rows, desks: seatedDesks() };
     var scroll = box.scrollTop;
-    box.innerHTML = prioHtml(prioModel(ctx));
+    var model = prioModel(ctx);
+    var picked = (typeof global.wallPickedDesk === "function") ? String(global.wallPickedDesk() || "") : "";
+    if (picked && Array.isArray(model.columns)) {
+      var want = picked.toLowerCase();
+      model = Object.assign({}, model, { columns: model.columns.filter(function (c) { return String(c.desk || "").toLowerCase() === want; }) });
+    }
+    box.innerHTML = prioHtml(model);
     box.scrollTop = scroll;
   }
   var _timer = 0;

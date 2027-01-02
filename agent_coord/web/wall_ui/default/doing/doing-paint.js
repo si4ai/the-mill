@@ -71,6 +71,7 @@ function wallDoingSync(force) {
       if (sig !== st.sig || was !== "ok") {
         st.sig = sig;
         wallDoingRepaint();
+        if (typeof window.wallRepaintRailDesks === "function") window.wallRepaintRailDesks();
       }
     })
     .catch(function () { st.state = "down"; st.byOwner = null; st.sig = ""; st.at = Date.now(); })

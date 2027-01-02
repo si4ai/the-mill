@@ -160,3 +160,25 @@ work
 works
 you
 your
+# Wall UI labels, roster vocabulary, and JavaScript built-ins (PR 842).
+array
+boolean
+date
+filter
+flat
+glossary
+guide
+infinity
+kanban
+live
+loading
+more
+narrow
+number
+promise
+rail
+recent
+repaint
+roster
+rosters
+stations

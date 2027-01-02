@@ -1,0 +1,328 @@
+{
+  "agent_coord/web/wall_ui/default/admin/invite.js": {
+    "references": {
+      "agent_coord/web/wall_ui/default/boot.js -> /admin/invite.js": [
+        "?v=wow334"
+      ],
+      "agent_coord/web/wall_ui/lib/lazy.js -> /admin/invite.js": [
+        "?v=wow334"
+      ]
+    },
+    "sha256": "722bdb4429ac2c602fdef0260d745f31607ee3d006ee2f7f467f048dbe369f9e"
+  },
+  "agent_coord/web/wall_ui/default/admin/mint-paint.js": {
+    "references": {
+      "agent_coord/web/wall_ui/lib/lazy.js -> /admin/mint-paint.js": [
+        "?v=wow322"
+      ]
+    },
+    "sha256": "037a37947b98c5787b4714f7955e84a66ce4c1c4791895ae8a7eec84ffa07edc"
+  },
+  "agent_coord/web/wall_ui/default/board.css": {
+    "references": {
+      "agent_coord/web/wall_ui/default/board.html -> /board.css": [
+        "?v=wow389",
+        "?v=wow389"
+      ]
+    },
+    "sha256": "d2344338f6c7ade6e0adfda288d7c42bda22b0c6712cabe88cb9cd710c919595"
+  },
+  "agent_coord/web/wall_ui/default/boot.js": {
+    "references": {
+      "agent_coord/web/static/board.html -> boot.js": [
+        "?v=wow385"
+      ],
+      "agent_coord/web/wall_ui/default/board.html -> /boot.js": [
+        "?v=wow385"
+      ]
+    },
+    "sha256": "0a57449b33b7ad4dcc27545357f445c2c685f17dbf1754db285b2d3207fec6bc"
+  },
+  "agent_coord/web/wall_ui/default/doing/doing-paint.js": {
+    "references": {
+      "agent_coord/web/wall_ui/lib/lazy.js -> /doing/doing-paint.js": [
+        "?v=wow389"
+      ]
+    },
+    "sha256": "0f963b5c3c28851eba332c6f8041f112100b8eb242bab8a6d538311f62fb96e1"
+  },
+  "agent_coord/web/wall_ui/default/doing/doing.css": {
+    "references": {
+      "agent_coord/web/wall_ui/lib/lazy.js -> /doing/doing.css": [
+        "?v=wow381"
+      ]
+    },
+    "sha256": "fbe0f5ebf20099cdd8b7210c0cfcb892d46d2f8ae98c6c2050dcf755605d210d"
+  },
+  "agent_coord/web/wall_ui/default/floor/floor-paint.js": {
+    "references": {
+      "agent_coord/web/wall_ui/lib/lazy.js -> /floor/floor-paint.js": [
+        "?v=wow323"
+      ]
+    },
+    "sha256": "db938210e6bcbf362d56b3c1d1ae02048cf972a79cb3175fdeced3dcfaefc8ff"
+  },
+  "agent_coord/web/wall_ui/default/floor/map-paint.js": {
+    "references": {
+      "agent_coord/web/wall_ui/default/floor/floor-paint.js -> /floor/map-paint.js": [
+        "?v=wow281"
+      ],
+      "agent_coord/web/wall_ui/lib/lazy.js -> /floor/map-paint.js": [
+        "?v=wow320"
+      ]
+    },
+    "sha256": "9faae2488d15f5c389a1c3b5a2cad688007882a9841cbd07c6ea3844c3b0129a"
+  },
+  "agent_coord/web/wall_ui/default/glossary/glossary.js": {
+    "references": {
+      "agent_coord/web/wall_ui/default/boot.js -> /glossary/glossary.js": [
+        "?v=wow280"
+      ],
+      "agent_coord/web/wall_ui/lib/lazy.js -> /glossary/glossary.js": [
+        "?v=wow285"
+      ]
+    },
+    "sha256": "dee3a67879cd116566d1494143f33f558de96cb9d60c2c16f596dda11da61023"
+  },
+  "agent_coord/web/wall_ui/default/lists/lists-paint.js": {
+    "references": {
+      "agent_coord/web/wall_ui/lib/lazy.js -> /lists/lists-paint.js": [
+        "?v=wow321"
+      ]
+    },
+    "sha256": "a266d81231abfc533babb5c634c970047f3e715c837bfbdbad22d2105dd2246e"
+  },
+  "agent_coord/web/wall_ui/default/mail/mail-paint.js": {
+    "references": {
+      "agent_coord/web/wall_ui/lib/lazy.js -> /mail/mail-paint.js": [
+        "?v=wow384"
+      ]
+    },
+    "sha256": "06f25fed8bdbef543b87b10b8b6d5887f63f541201a5d21ba049eceac174f668"
+  },
+  "agent_coord/web/wall_ui/default/mail/mail.css": {
+    "references": {
+      "agent_coord/web/wall_ui/lib/lazy.js -> /mail/mail.css": [
+        "?v=wow384"
+      ]
+    },
+    "sha256": "316d3a69cff2386834f914f3b4d0f06ea1cef1bc14996c386dc01fca15f81fed"
+  },
+  "agent_coord/web/wall_ui/default/mail/mail.js": {
+    "references": {
+      "agent_coord/web/wall_ui/default/board.html -> /mail/mail.js": [
+        "?v=wow389"
+      ],
+      "agent_coord/web/wall_ui/lib/lazy.js -> /mail/mail.js": [
+        "?v=wow389"
+      ]
+    },
+    "sha256": "934abb0300d0a4e79977a3d3b3bd07a2d077ed15838b023f89446d559781e7d4"
+  },
+  "agent_coord/web/wall_ui/default/priorities/priorities-paint.js": {
+    "references": {
+      "agent_coord/web/wall_ui/lib/lazy.js -> /priorities/priorities-paint.js": [
+        "?v=wow384"
+      ]
+    },
+    "sha256": "491eb5920d860fa376af8a12fed84859d640261da2c4780da9c6b110cb42e189"
+  },
+  "agent_coord/web/wall_ui/default/priorities/priorities.css": {
+    "references": {
+      "agent_coord/web/wall_ui/lib/lazy.js -> /priorities/priorities.css": [
+        "?v=wow344"
+      ]
+    },
+    "sha256": "302e9704adaeb7dd7db78eeb373b39b2a425e7c9796095432fcb6528d1eedf91"
+  },
+  "agent_coord/web/wall_ui/default/rd/rd-app.js": {
+    "references": {
+      "agent_coord/web/wall_ui/default/board.html -> /rd/rd-app.js": [
+        "?v=wow388"
+      ]
+    },
+    "sha256": "e7798df94a5354808cbeabe80fb4fa66d146104162bd8f921fc861fe96efe634"
+  },
+  "agent_coord/web/wall_ui/default/rd/rd-model.js": {
+    "references": {
+      "agent_coord/web/wall_ui/default/board.html -> /rd/rd-model.js": [
+        "?v=wow388"
+      ]
+    },
+    "sha256": "488a65ca6229fba1c257ea1357221eaa11fccfc161d74df8ef53a25718202696"
+  },
+  "agent_coord/web/wall_ui/default/rd/rd-view.js": {
+    "references": {
+      "agent_coord/web/wall_ui/default/board.html -> /rd/rd-view.js": [
+        "?v=wow388"
+      ]
+    },
+    "sha256": "7e40c73f6f89969ab9fb7d9e5cf196d6503cb92fdd2c7d598c132e4a1099a101"
+  },
+  "agent_coord/web/wall_ui/default/rd/rd.css": {
+    "references": {
+      "agent_coord/web/wall_ui/default/board.html -> /rd/rd.css": [
+        "?v=wow388"
+      ]
+    },
+    "sha256": "b07ce05878830c6a3ae5f2108a62731141a738b1613e05a1e73e5a6a4dfefad5"
+  },
+  "agent_coord/web/wall_ui/default/score/score-impact.js": {
+    "references": {
+      "agent_coord/web/wall_ui/lib/lazy.js -> /score/score-impact.js": [
+        "?v=wow384"
+      ]
+    },
+    "sha256": "2502c7c79ccd56c21630dcc40cfa50ec12e1821969b38ec94a8462394fafc1b5"
+  },
+  "agent_coord/web/wall_ui/default/score/score-paint.js": {
+    "references": {
+      "agent_coord/web/wall_ui/lib/lazy.js -> /score/score-paint.js": [
+        "?v=wow342"
+      ]
+    },
+    "sha256": "472ce1abe2dc3acb821aee165e4dc930c7cb5d1f797ee727959693165e3a1c36"
+  },
+  "agent_coord/web/wall_ui/default/score/score.css": {
+    "references": {
+      "agent_coord/web/wall_ui/lib/lazy.js -> /score/score.css": [
+        "?v=wow342"
+      ]
+    },
+    "sha256": "a239d97289e387f058a5ebdefb76e7378f36b79d5a663faadb93fb9177d663cc"
+  },
+  "agent_coord/web/wall_ui/default/score/score.js": {
+    "references": {
+      "agent_coord/web/wall_ui/default/board.html -> /score/score.js": [
+        "?v=wow320"
+      ],
+      "agent_coord/web/wall_ui/lib/lazy.js -> /score/score.js": [
+        "?v=wow328"
+      ]
+    },
+    "sha256": "25386d9617f1254ba784968357687e0c069e3fabc54b8a5d90f7a4a61951fcb9"
+  },
+  "agent_coord/web/wall_ui/default/session/desk-paint.js": {
+    "references": {
+      "agent_coord/web/wall_ui/lib/lazy.js -> /session/desk-paint.js": [
+        "?v=wow321"
+      ]
+    },
+    "sha256": "2540bac9dadb0ff4b1d269c005746e80688fc9e3ee3d3b22c1407ead5a800967"
+  },
+  "agent_coord/web/wall_ui/default/session/desks-rows.js": {
+    "references": {
+      "agent_coord/web/wall_ui/default/board.html -> /session/desks-rows.js": [
+        "?v=wow349"
+      ]
+    },
+    "sha256": "7cd9a4ab5de411d8ac5a675429bfccea147110dd7b2fd337ae31f149ca84bc13"
+  },
+  "agent_coord/web/wall_ui/default/session/service-paint.js": {
+    "references": {
+      "agent_coord/web/wall_ui/lib/lazy.js -> /session/service-paint.js": [
+        "?v=wow341"
+      ]
+    },
+    "sha256": "d1c307905ad9ce6c9a8138ca6646cb5d331ceb56f225740945e9283b1d8bcb94"
+  },
+  "agent_coord/web/wall_ui/default/shell-early.js": {
+    "references": {
+      "agent_coord/web/wall_ui/default/board.html -> /shell-early.js": [
+        "?v=wow377"
+      ]
+    },
+    "sha256": "defe8d5543247e067ee609cc464bd255a55bfc330d4ea8786b8d84713d3f172f"
+  },
+  "agent_coord/web/wall_ui/default/shell.css": {
+    "references": {
+      "agent_coord/web/wall_ui/default/board.html -> /shell.css": [
+        "?v=wow389"
+      ]
+    },
+    "sha256": "49632359f60a72ce2fef7137891bf07cb3c004267da5539ad6ff822c715cbd75"
+  },
+  "agent_coord/web/wall_ui/default/todo/todo-paint.js": {
+    "references": {
+      "agent_coord/web/wall_ui/lib/lazy.js -> /todo/todo-paint.js": [
+        "?v=wow384"
+      ]
+    },
+    "sha256": "9c09dcd58693ce07ff1662cbdd4839a68567a9551d0eb058bf1ba2cdf6e46968"
+  },
+  "agent_coord/web/wall_ui/default/todo/todo.css": {
+    "references": {
+      "agent_coord/web/wall_ui/lib/lazy.js -> /todo/todo.css": [
+        "?v=wow376"
+      ]
+    },
+    "sha256": "a8ef472abe5deba60511a7a37efd8f907b2ef48ae8bc06c0dcee9578ea340080"
+  },
+  "agent_coord/web/wall_ui/default/todo/todo.js": {
+    "references": {
+      "agent_coord/web/wall_ui/default/board.html -> /todo/todo.js": [
+        "?v=wow375"
+      ],
+      "agent_coord/web/wall_ui/lib/lazy.js -> /todo/todo.js": [
+        "?v=wow375"
+      ]
+    },
+    "sha256": "7c9666fbf1fd53a44d6f546d0c8a0f00853841f44d74d48e1b9b559a6b20e89c"
+  },
+  "agent_coord/web/wall_ui/default/welcome.css": {
+    "references": {
+      "agent_coord/web/wall_ui/default/board.html -> /welcome.css": [
+        "?v=wow282"
+      ]
+    },
+    "sha256": "2cc22c15fb3049ddc36c27c97ddad89734e5f84e0b2799056a1dc7a59437426e"
+  },
+  "agent_coord/web/wall_ui/lib/board-css.js": {
+    "references": {
+      "agent_coord/web/wall_ui/default/board.html -> /lib/board-css.js": [
+        "?v=wow281"
+      ]
+    },
+    "sha256": "3063192e4962d4936dc0716557ac37dfc388be7efeab2340df690a0c7ac23186"
+  },
+  "agent_coord/web/wall_ui/lib/data.js": {
+    "references": {
+      "agent_coord/web/wall_ui/default/board.html -> /lib/data.js": [
+        "?v=wow389"
+      ]
+    },
+    "sha256": "7bf3cf173c2c1c9d4ee9e0219c541a0bcd910f72684f9b41d115e32df0253734"
+  },
+  "agent_coord/web/wall_ui/lib/lazy.js": {
+    "references": {
+      "agent_coord/web/wall_ui/default/board.html -> /lib/lazy.js": [
+        "?v=wow389"
+      ]
+    },
+    "sha256": "eaab46a05eb5f9ef71e5863b23b736d096bfa34b918d09624ffff52a3cbac158"
+  },
+  "agent_coord/web/wall_ui/lib/perf.js": {
+    "references": {
+      "agent_coord/web/wall_ui/default/shell-early.js -> /lib/perf.js": [
+        "?v=wow164"
+      ]
+    },
+    "sha256": "bf91a271ecc3111a631ad6cb829a10e25031acc1b90d24bb911cb79e15742280"
+  },
+  "agent_coord/web/wall_ui/lib/tabs.js": {
+    "references": {
+      "agent_coord/web/wall_ui/default/board.html -> /lib/tabs.js": [
+        "?v=wow346"
+      ]
+    },
+    "sha256": "1aa5d2949c1756d4981ad3c2e75164c8aadcd97190e60c56bf265cbf1f1ef1d0"
+  },
+  "agent_coord/web/wall_ui/lib/theme.css": {
+    "references": {
+      "agent_coord/web/wall_ui/default/board.html -> /lib/theme.css": [
+        "?v=wow377"
+      ]
+    },
+    "sha256": "c2e169641fd7b8ecfb081ba31c850bdde5caae698f97c90a436a5c7dc57e1f94"
+  }
+}

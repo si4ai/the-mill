@@ -60,11 +60,16 @@
       padding: .12rem .4rem; border-radius: 2px;
     }
     #rail-book { display: contents; }
-    #rail-book > div:first-child { display: contents; }
-    #rail-book > div:first-child > .rail-lbl { grid-column: 1 / -1; grid-row: 2; align-self: center; padding-top: .2rem; }
-    #rail-desks { grid-column: 1 / -1; grid-row: 3; display: flex; flex-direction: column; gap: .28rem; }
-    #rail-book > div:nth-child(2),
-    #rail-book > div:nth-child(3) { grid-column: 1 / -1; }
+    #rail-roster-wrap { grid-column: 1 / -1; grid-row: 2; display: flex; flex-direction: column; gap: .2rem; }
+    #rail-desks-wrap { grid-column: 1 / -1; grid-row: 3; display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+    #rail-desks { display: flex; flex-direction: column; gap: .24rem; }
+    .rail-select {
+      width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box;
+      background: var(--shop); color: var(--ink);
+      border: 1px solid var(--edge); border-radius: 2px;
+      font: inherit; font-size: 11px; padding: .26rem .35rem; cursor: pointer;
+    }
+    .rail-select:focus { outline: none; border-color: var(--amber); }
     #rail-sort {
       grid-column: 1; grid-row: 1; align-self: center; justify-self: start;
       display: inline-flex; border: 1px solid var(--edge); border-radius: 2px; overflow: hidden;
@@ -117,17 +122,30 @@
     .admin-stations th, .admin-stations td { text-align: left; padding: .2rem .4rem; border-bottom: 1px solid var(--edge); }
     .admin-stations th { color: var(--dim); font-weight: 400; }
     .admin-stations tr.never td { color: var(--dim); }
-    .rail-book .live, .rail-book .off {
+    .rail-book .rail-all { border-style: dashed; }
+    .rail-book .rail-all.on { border-style: solid; }
+    .rail-book .rail-dot, .rail-book .live, .rail-book .off {
       width: 7px; height: 7px; border-radius: 50%; flex: 0 0 7px;
     }
-    .rail-book .live { background: var(--green); }
-    .rail-book .off { box-shadow: inset 0 0 0 1px var(--dim); }
+    .rail-book .rail-dot.st-working, .rail-book .live { background: var(--green); }
+    .rail-book .rail-dot.st-waiting { background: var(--amber); }
+    .rail-book .rail-dot.st-idle { background: var(--cyan); }
+    .rail-book .rail-dot.st-wake { background: var(--rd-k-wake, #b48790); }
+    .rail-book .rail-dot.st-disconnected, .rail-book .off { box-shadow: inset 0 0 0 1.25px var(--dim); }
+    .rail-book .rail-st { margin-left: auto; font-size: 10px; white-space: nowrap; color: var(--dim); }
+    .rail-book .rail-st.st-working { color: var(--green); }
+    .rail-book .rail-st.st-waiting { color: var(--amber); }
+    .rail-book .rail-st.st-idle { color: var(--cyan); }
+    .rail-book .rail-st.st-wake { color: var(--rd-k-wake, #b48790); }
     body.rail-narrow .rail-book { display: flex; gap: .15rem; }
+    body.rail-narrow .rail-select { font-size: 10px; padding: .16rem .1rem; }
     body.rail-narrow .rail-book .rail-lbl,
     body.rail-narrow .rail-book .nm,
     body.rail-narrow .rail-book .my,
+    body.rail-narrow .rail-book .rail-st,
     body.rail-narrow .rail-book .live,
     body.rail-narrow .rail-book .off { display: none; }
+    body.rail-narrow .rail-book .rail-dot { display: block; }
     body.rail-narrow #rail .rail-book .rail-row[data-ico] {
       position: static;
       flex-direction: row; align-items: center; justify-content: center;
