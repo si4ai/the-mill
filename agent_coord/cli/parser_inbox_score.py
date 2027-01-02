@@ -195,15 +195,27 @@ def add_inbox_score_parsers(sub) -> None:
         help="clear claimed cards and offline holds idle >= N days (default 7); --dry-run previews",
         description=(
             "sweep stale claimed todo cards and idle holds whose holding desk "
-            "is offline (default: >= 7 days idle). Pass --dry-run to preview candidates without "
+            "is offline (default: >= 7 days idle). Run on the office host: this uses its local database "
+            "and does not support --office. Without --dry-run, it immediately clears every stale claim "
+            "and offline hold without a confirmation prompt. Pass --dry-run to preview candidates without "
             "modifying any card or hold."
         ),
     )
+
+    def _sweep_days(value: str) -> int:
+        from agent_coord.server.records.stale_sweep import DAYS_ERROR, validate_days
+
+        try:
+            return validate_days(int(value))
+        except ValueError:
+            raise argparse.ArgumentTypeError(DAYS_ERROR) from None
+
     swp.add_argument(
         "--days",
-        type=int,
+        type=_sweep_days,
         default=7,
-        help="idle threshold in days (default: 7)",
+        metavar="N",
+        help="idle threshold in days, integer from 1 to 36500 (default: 7)",
     )
     swp.add_argument(
         "--dry-run",

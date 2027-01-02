@@ -19,7 +19,7 @@ next: <concrete action expected from the receiving desk>
 ### required fields
 
 - `outcome:` non-empty single-line status with a pointer (commit SHA, PR URL, artifact path, or version).
-- `claims:` at least one bullet (`- ...`) citing verifiable file evidence in `path:line` or `path:start-end` form.
+- `claims:` at least one bullet (`- ...`) citing verifiable evidence: a file in `path:line` or `path:start-end` form, a mill ID (`todo:42`, `mail:42`, `hold:42`), or a mill command that shows the result (`mill todo --all`).
 
 ### optional fields
 
@@ -32,21 +32,22 @@ Keep handoff letters compact and pointer-first so they stay within the `1500`-ch
 
 ## CLI usage
 
-Print a ready-to-fill template:
+Print a template, then replace its placeholders before sending:
 
 ```bash
 mill handoff --template --from-role builder --to-role validator
 ```
 
-Format a structured handoff body from flags (pipe directly to `mill send` or `mill reply`):
+Format a structured handoff body from flags and save it to a file. `mill send` and `mill reply` read the letter body from `--body-file PATH`, not from a pipe:
 
 ```bash
 mill handoff --from-role builder --to-role validator \
   --outcome "PR #42 ready for pass (abc1234)" \
   --claim "added stale sweep (agent_coord/server/records/stale_sweep.py:1-120)" \
   --constraint "No schema or index changes" \
-  --rationale "reused cmd_unclaim (T4) and mill_hold_release_other (H5)" \
-  --next "run validator pass on PR #42"
+  --rationale "reused cmd_unclaim (T7) and mill_hold_release_other (H5)" \
+  --next "run validator pass on PR #42" \
+  > handoff.md
 ```
 
 Validate a draft file locally or enforce on send/reply:
