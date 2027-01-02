@@ -70,4 +70,18 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     p = _cli()._build_parser()
+    try:
+        from agent_coord.cli.telemetry import identify
+
+        identify(p, raw)
+    except Exception:
+        pass
     return _cli()._run_parsed(p, argv)
+
+
+try:
+    from agent_coord.cli.telemetry import recorded as _recorded
+
+    main = _recorded(main)  # type: ignore[assignment]
+except Exception:
+    pass

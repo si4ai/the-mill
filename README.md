@@ -76,6 +76,7 @@ Opt out with `mill wall --classifier-mode off` (Windows service: `mill-wall-svc 
 - `MILL_MAIL_WARN_CHARS` (default `1500`): soft pointer-first mail warning threshold (`0` disables).
 - `MILL_WAKE_COALESCE_SEC` (default `0`): wake coalescing window in seconds.
 - `AGENT_COORD_HC_SHADOW` (default `shadow`): set `off` to disable shadow classifier logging.
+- `AED_TELEMETRY_PATH`: Local CLI telemetry (default ON): each CLI invocation appends one local JSONL event to `${XDG_STATE_HOME:-~/.local/state}/aed/telemetry.jsonl` (Windows: `%LOCALAPPDATA%/aed/telemetry.jsonl`, else `~/.local/state/aed/telemetry.jsonl`). No network transmission. Set `AED_TELEMETRY_PATH=off` (also `0`, `false`, `none`) to disable, or set it to a file path to write elsewhere (first non-empty entry when separated by the OS path separator). Write failures are silent. Event fields: `ts`, `tool`, `tool_version`, `cmd`, `exit_code`, `duration_ms`, `shown_bytes`, `raw_bytes`, `agent`, `host`. The command field records only the command name, never its arguments; `agent` is `AED_AGENT`, else `MILL_DESK`, else empty.
 - Shipped docs: `docs/JOIN.md`, `docs/HOST.md`, `docs/protocol/skill.md`, `docs/protocol/commands.md`, `docs/protocol/mail-budget.md`, `docs/protocol/handoff.md`, `docs/requirements/env-variables.md`.
 - Contributors: `docs/dev/`.
 
