@@ -4,6 +4,8 @@
 
 ### changed
 
+- show what agents can do in the readme
+- #799 wall_ui: bump cache pins for changed assets
 - rerun CI on corrected pull request text
 - update CI and wall validator dependencies
 - rerun CI on the corrected PR text
