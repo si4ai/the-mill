@@ -403,6 +403,50 @@ def test_windows_newline_translation(tmp_path, env, monkeypatch):
     out.detach()
 
 
+@pytest.mark.parametrize("platform", ["native", "nt"])
+@pytest.mark.parametrize("newline", [None, "", "\n", "\r", "\r\n"])
+@pytest.mark.parametrize("kind", ["seekable", "write-only"])
+def test_counts_respect_initial_stream_newline(tmp_path, monkeypatch, platform, newline, kind):
+    path = tmp_path / "stdout.bin"
+    raw = io.BytesIO() if kind == "seekable" else io.FileIO(path, "wb")
+    out = io.TextIOWrapper(raw, encoding="utf-8", newline=newline)
+    try:
+        out.write("previous")
+        counter = telemetry._Counter(out)
+        text = "a\u03b1\n"
+        rest = ["b\n", "c\r\n"]
+        with monkeypatch.context() as m:
+            if platform == "nt":
+                m.setattr(telemetry, "os", SimpleNamespace(name="nt", linesep="\r\n"))
+            counter.write(text)
+            counter.writelines(rest)
+            counter.buffer.write(b"binary\n")
+            out.flush()
+
+            if newline is None:
+                line_ending = telemetry.os.linesep
+            else:
+                line_ending = newline or "\n"
+            translated = (text + "".join(rest)).replace("\n", line_ending)
+            expected = len(translated.encode("utf-8")) + len(b"binary\n")
+            assert counter.shown == expected
+
+        out.detach()
+        if kind == "seekable":
+            data = raw.getvalue()
+            raw.close()
+        else:
+            raw.close()
+            data = path.read_bytes()
+        payload = data[len(b"previous"):]
+        if platform == "native" or os.name == "nt" or newline is not None:
+            assert counter.shown == len(payload)
+    finally:
+        if not raw.closed:
+            out.detach()
+            raw.close()
+
+
 def test_stringio_without_binary_buffer(tmp_path, env, monkeypatch):
     out = io.StringIO()
     seen = []
