@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.9.9rc1 - 2027-01-01
+
+### changed
+
+- rerun CI on corrected pull request text
+- update CI and wall validator dependencies
+- rerun CI on the corrected PR text
+- lead README with core commands and agent guides
+- allow neutral UI and JavaScript words in hygiene scan
+- remove redundant desk dropdown from todo list
+- filter desks report subtab to picked desk
+- desk pick in the rail filters every tab
+- replace stations rail with roster dropdown and desks list
+- verify/spin: model 0.9.8 stale-claim and hold sweeps
+
+### security & provenance
+
+- **rco security scan:** version `0.4.8`; outcome `not recorded` (findings: not recorded)
+- **scan classifiers:** none
+- **hc / hc-runtime:** version `hc 0.2.4`; verification `not recorded`
+- **shipped classifier bundles:** `mill_topics` (id=`v0001`, manifest_sha256=`db804b9b3ef0c302d7d92d8e7865d0b4d69addfc2d5e7be67a6c25e58b97ce48`, mode=`not recorded`); `mill_wake` (id=`v0001`, manifest_sha256=`a24ddf0c471ea296ba26e213159c7a25177b0bf5eb1320381649950c2b07333c`, mode=`not recorded`)
+
 ## 0.9.8 - 2027-01-01
 
 ### added
