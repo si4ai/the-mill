@@ -64,7 +64,7 @@
   /* WALL_DOMAIN_PINS_WOW182: all domain JS/CSS root-absolute + tip bust. */
   var DOMAINS = {
     mail: {
-      js: "/mail/mail.js?v=wow285",
+      js: "/mail/mail.js?v=wow389",
       css: "/mail/mail.css?v=wow384",
       marker: "WALL_UI_DEFAULT_MAIL",
       modules: ["mailPaint"]
@@ -155,7 +155,7 @@
     },
     /* #818 PR C: the doing view (strip, pill, trails). Loads after the first CONNECTED paint. */
     doingPaint: {
-      js: "/doing/doing-paint.js?v=wow381",
+      js: "/doing/doing-paint.js?v=wow389",
       css: "/doing/doing.css?v=wow381",
       marker: "WALL_UI_DEFAULT_DOING_PAINT"
     },
