@@ -58,7 +58,7 @@ jobs:
       actions: read
       checks: read
       pull-requests: read
-    uses: si4ai/.github/.github/workflows/pytest_os.yml@e5426707b395539b8ff8d7dfde1b31bff4077995
+    uses: si4ai/.github/.github/workflows/pytest_os.yml@556b96ddce5af859aaa845233f15ca4c65db5f35
     with:
       python_versions: ${{ inputs.python_versions || '["3.10", "3.13"]' }}
       daily_os_check: true
